@@ -80,3 +80,44 @@ func TestCompatEndpoint_ApplyAPIKeyKeepsExplicitKey(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"Bearer " + compatKey}, got)
 }
+
+// Through ApplyAPIKey, as a consumer calls it: OPENAI_API_KEY is for
+// api.openai.com alone. A server on a custom base URL gets no key, or the
+// one the user named for it with api_key_env, never the hosted one.
+func TestCompatEndpoint_HostedKeyNotLentByApplyAPIKey(t *testing.T) {
+	cases := []struct {
+		name, yaml string
+		want       []string
+	}{
+		{name: "no key for the endpoint"},
+		{name: "api_key_env", yaml: "providers:\n  openai:\n    api_key_env: MY_VLLM_KEY\n", want: []string{"Bearer " + compatKey}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("XDG_CONFIG_HOME", dir)
+			require.NoError(t, os.MkdirAll(dir+"/hop", 0o750))
+			require.NoError(t, os.WriteFile(dir+"/hop/llm.yaml", []byte(tc.yaml), 0o600))
+			t.Setenv("OPENAI_API_KEY", hostedKey)
+			t.Setenv("LLM_API_KEY", hostedKey)
+			t.Setenv("MY_VLLM_KEY", compatKey)
+			t.Setenv("LLM_BASE_URL", "")
+			var got []string
+			srv := fakeServer(t, func(w http.ResponseWriter, r *http.Request) {
+				got = r.Header.Values("Authorization")
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(completionJSON("ok", "assistant", "stop")))
+			})
+			uri, err := llm.ApplyAPIKey(context.Background(), nil, "openai://m?base_url="+srv.URL)
+			require.NoError(t, err)
+			p, err := llm.Resolve(uri)
+			require.NoError(t, err)
+			_, err = p.(llm.Completer).Complete(context.Background(), llm.Request{
+				Messages: []llm.Message{{Role: "user", Content: "Hi"}},
+			})
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}

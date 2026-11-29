@@ -75,9 +75,12 @@ func TestProviderSettingsFor_OwnBlockWins(t *testing.T) {
 	assert.Equal(t, "fireworks-ai", got.Block)
 	assert.Equal(t, "http://127.0.0.1:9/own", got.BaseURL)
 
-	// The own block sets no key: the alias block's is not merged in.
-	_, err := llm.ApplyAPIKey(context.Background(), nil, "fireworks-ai://m")
-	require.ErrorIs(t, err, llm.ErrMissingKey)
+	// The own block sets no key: the alias block's is not merged in. Its
+	// base_url is a custom endpoint, so no ambient key is lent either and
+	// a missing key is no error.
+	uri, err := llm.ApplyAPIKey(context.Background(), nil, "fireworks-ai://m")
+	require.NoError(t, err)
+	assert.Equal(t, "fireworks-ai://m", uri)
 	cfg, err := llm.LoadConfig("fireworks-ai://m")
 	require.NoError(t, err)
 	assert.Empty(t, cfg.Provider.APIKey)
