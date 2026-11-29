@@ -1018,6 +1018,32 @@ A non-blank key is used as written, surrounding whitespace included.
 
 ### Where a key may go
 
+The `openai` adapter's schemes (`openai`, `openrouter`, `xai`, `lmstudio`,
+`groq`, `together`, `fireworks`, `deepseek`, `mistral`) keep their hosted
+key for their default endpoint. When the URI names another endpoint (a
+host or `base_url`), or `LLM_BASE_URL` or the `llm.yaml` block's
+`base_url` does, loopback included, no provider variable, secret-store
+entry or `LLM_API_KEY` is lent to it: only the URI's `api_key`,
+`llm.yaml` `api_key`, or the variable `llm.yaml` `api_key_env` names
+resolves. No key then is not an error, as a vLLM, llama.cpp or LiteLLM
+server may take none, and nothing is sent. An endpoint with the default's
+origin (scheme, host, port) counts as the default. A key for such a
+server:
+
+```text
+openai://m?base_url=http://gpu-box:8000/v1&api_key=<key>
+```
+
+```yaml
+providers:
+  openai:
+    base_url: http://gpu-box:8000/v1
+    api_key_env: GPU_BOX_KEY
+```
+
+Other adapters (`anthropic`, `google`, `ollama`, ...) are unchanged.
+`Declaration.KeyBoundToDefault` opts an adapter in.
+
 A key kit resolved from `llm.yaml`, a secret store or the environment
 goes to an endpoint the URI names (its `base_url` param or host form)
 only when that endpoint is loopback or shares an origin with the
@@ -1202,7 +1228,7 @@ c, err := llm.LocalOnlyClient(p, llm.WithFallback(q))
 
 | Name | Role |
 |------|------|
-| `llm.Endpoint(uri, opts...)` | the base URL `Resolve` would use, highest first: `base_url` param, `host:port`, the scheme's declared default, the aim catalog; failing those, the adapter's declared `Endpoints[0]`. `ErrNoEndpoint` when none (`openai://m`, `google://m`: the adapter picks its own default). `ParseURI` is unchanged |
+| `llm.Endpoint(uri, opts...)` | the base URL `Resolve` would use, highest first: `base_url` param, `host:port`, the scheme's declared default, the aim catalog; failing those, the adapter's declared `Endpoints[0]`. `ErrNoEndpoint` when none (`google://m`: the adapter picks its own default). `ParseURI` is unchanged |
 | `llm.EndpointLocality(baseURL)` | `loopback`: 127.0.0.0/8, `::1`, `localhost`. `private`: RFC 1918, `fc00::/7`. `remote`: everything else, any DNS name included (never resolved; `*.local` too, as a name can resolve to anything), and CGNAT/tailnet `100.64.0.0/10`, link-local, `0.0.0.0`. Errors on a URL that is not plain http(s) |
 | `llm.LocalOnly(opts...)` | `ResolveOption`: refuse a non-local endpoint with `*NotLocalError` (`errors.Is(err, llm.ErrNotLocal)`), guard the requests, mark the provider local |
 | `llm.AllowPrivate(bool)` | default `true`; `false` keeps to this host |

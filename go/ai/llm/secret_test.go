@@ -182,6 +182,7 @@ func TestApplyAPIKey_InjectsSchemeKey(t *testing.T) {
 
 func TestApplyAPIKey_AppendsToExistingQuery(t *testing.T) {
 	isolateKeys(t)
+	writeLLMConfig(t, "providers:\n  openrouter:\n    api_key_env: OPENROUTER_API_KEY\n")
 	t.Setenv("OPENROUTER_API_KEY", "fake-or")
 	const base = "http://127.0.0.1:1/v1"
 	got, err := llm.ApplyAPIKey(context.Background(), nil, "openrouter://openai/gpt-4.1-nano?base_url="+base)
@@ -265,7 +266,7 @@ func TestApplyAPIKey_MissingKey(t *testing.T) {
 	isolateKeys(t)
 	t.Setenv("OPENAI_API_KEY", "fake-openai") // must not satisfy openrouter
 
-	_, err := llm.ApplyAPIKey(context.Background(), nil, "openrouter://openai/gpt-4.1-nano?base_url=http://127.0.0.1:1/v1")
+	_, err := llm.ApplyAPIKey(context.Background(), nil, "openrouter://openai/gpt-4.1-nano")
 	require.Error(t, err)
 	assert.ErrorIs(t, err, llm.ErrMissingKey)
 	assert.ErrorIs(t, err, secret.ErrNotFound)
@@ -440,6 +441,9 @@ func TestApplyAPIKey_ErrorsNeverCarryKeys(t *testing.T) {
 // key once ApplyAPIKey has run.
 func TestApplyAPIKey_ReachesProviderAuthenticated(t *testing.T) {
 	isolateKeys(t)
+	// The server is a custom endpoint: the hosted OPENROUTER_API_KEY is
+	// not lent to it, but the variable api_key_env names is.
+	writeLLMConfig(t, "providers:\n  openrouter:\n    api_key_env: OPENROUTER_API_KEY\n")
 	t.Setenv("OPENROUTER_API_KEY", "fake-or")
 	t.Setenv("OPENAI_API_KEY", "fake-openai")
 

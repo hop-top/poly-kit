@@ -50,6 +50,19 @@ type Declaration struct {
 	// receive the scheme's key when a URI names them: the adapter's own
 	// default when it picks one itself. Compared by origin.
 	Endpoints []string
+
+	// KeyBoundToDefault makes the scheme's ambient credentials (its
+	// provider variables, the secret store under their names, and
+	// LLM_API_KEY) belong to BaseURL alone. When the URI names another
+	// endpoint (a host or base_url param), or LLM_BASE_URL or the
+	// llm.yaml block's base_url does, none of them is lent: only a key
+	// the caller set for that endpoint resolves, namely the URI's
+	// api_key, llm.yaml api_key, or the variable llm.yaml api_key_env
+	// names. No key then is no error: a compatible server may take
+	// none. An endpoint sharing BaseURL's origin (scheme, host, port)
+	// counts as the default. Needs BaseURL; set it for adapters whose
+	// hosted key must not reach a self-hosted compatible server.
+	KeyBoundToDefault bool
 }
 
 // Registry maps URI schemes to adapter factories.

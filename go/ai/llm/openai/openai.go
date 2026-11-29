@@ -78,11 +78,17 @@ var protocols = []string{
 	"groq", "xai", "togetherai", "mistral",
 }
 
+// hostedBaseURL is OpenAI's own endpoint, the openai scheme's default.
+const hostedBaseURL = "https://api.openai.com/v1"
+
 // declaration is what this adapter states about scheme s.
 func declaration(s string) llm.Declaration {
-	d := llm.Declaration{BaseURL: defaultBaseURLs[s]}
+	// The hosted key belongs to the hosted endpoint: a server named by
+	// another base URL (vLLM, llama.cpp, LiteLLM) gets only a key set for it.
+	d := llm.Declaration{BaseURL: defaultBaseURLs[s], KeyBoundToDefault: true}
 	switch s {
 	case "openai":
+		d.BaseURL = hostedBaseURL
 		d.Protocols = protocols
 	case "lmstudio":
 		// LM Studio's local server takes no key: none is sent even when
@@ -159,7 +165,7 @@ func New(cfg llm.ResolvedConfig) (llm.Provider, error) {
 		if u, ok := defaultBaseURLs[cfg.URI.Scheme]; ok {
 			base = u
 		} else {
-			base = "https://api.openai.com/v1"
+			base = hostedBaseURL
 		}
 	}
 	if cfg.URI.Scheme == "lmstudio" || cfg.URI.Scheme == "openai" && isHostForm(cfg) {

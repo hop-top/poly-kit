@@ -89,7 +89,9 @@ func (r KeyResolution) GoString() string { return r.String() }
 // The key resolves highest precedence first: the URI's api_key param;
 // llm.yaml api_key, then the variable api_key_env names; the names of
 // [ProviderKeyFor], each from store (nil skips it) then environment;
-// [FallbackEnvKey] for a required key only. A blank value (empty or
+// [FallbackEnvKey] for a required key only. For a scheme declaring
+// [Declaration.KeyBoundToDefault], an endpoint other than its default
+// leaves just the first three: no provider variable, no LLM_API_KEY. A blank value (empty or
 // only whitespace) counts as unset at every source, the URI's api_key
 // included: resolution goes on to the next source.
 //
@@ -127,10 +129,19 @@ func (r *Registry) resolveKey(ctx context.Context, store secret.Store, parsed UR
 		return res, nil
 	}
 	names := plan.key.EnvVars
+	required := plan.known && !plan.key.Optional
+	if plan.customEndpoint(parsed) {
+		// The ambient key is the default endpoint's: only the variable
+		// llm.yaml api_key_env names is the user's for this one, and a
+		// compatible server may take no key.
+		names, required = nil, false
+		if plan.envVar != "" {
+			names = []string{plan.envVar}
+		}
+	}
 	if len(names) == 0 {
 		return res, nil
 	}
-	required := plan.known && !plan.key.Optional
 	res.Value, res.Source, res.StoreErr = lookupKey(ctx, store, names, required)
 	if res.Value == "" && required {
 		return res, &MissingKeyError{

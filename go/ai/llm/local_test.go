@@ -40,9 +40,10 @@ func TestEndpoint(t *testing.T) {
 		})
 	}
 
-	t.Run("adapter picks its own default", func(t *testing.T) {
-		_, err := llm.Endpoint("openai://gpt-4o")
-		assert.ErrorIs(t, err, llm.ErrNoEndpoint)
+	t.Run("openai declares its hosted endpoint", func(t *testing.T) {
+		got, err := llm.Endpoint("openai://gpt-4o")
+		require.NoError(t, err)
+		assert.Equal(t, "https://api.openai.com/v1", got)
 	})
 	t.Run("unknown scheme", func(t *testing.T) {
 		_, err := llm.Endpoint("nope://m")

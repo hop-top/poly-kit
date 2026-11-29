@@ -239,6 +239,9 @@ func TestApplyAPIKey_DropsBlankURIParam(t *testing.T) {
 	for in, want := range cases {
 		t.Run(in, func(t *testing.T) {
 			isolateKeys(t)
+			// api_key_env is how a custom endpoint gets a key from the
+			// environment; the hosted key is not lent to it.
+			writeLLMConfig(t, "providers:\n  openai:\n    api_key_env: OPENAI_API_KEY\n")
 			t.Setenv("OPENAI_API_KEY", "fake-env")
 			got, err := llm.ApplyAPIKey(context.Background(), nil, in)
 			require.NoError(t, err)
@@ -259,6 +262,7 @@ func TestApplyAPIKey_DropsBlankURIParam(t *testing.T) {
 	// The request reaches the provider with the resolved key only.
 	t.Run("request carries the resolved key", func(t *testing.T) {
 		isolateKeys(t)
+		writeLLMConfig(t, "providers:\n  openai:\n    api_key_env: OPENAI_API_KEY\n")
 		t.Setenv("OPENAI_API_KEY", "fake-env")
 		uri, err := llm.ApplyAPIKey(context.Background(), nil, "openai://m?api_key=&base_url=http://127.0.0.1:9/v1")
 		require.NoError(t, err)

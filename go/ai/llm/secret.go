@@ -47,6 +47,37 @@ type keyPlan struct {
 	block string
 	// key lists envVar first, then the layered provider key.
 	key ProviderKey
+	// bound is [Declaration.KeyBoundToDefault]: the ambient key
+	// belongs to defaultBase. blockBase is the block's base_url.
+	bound                  bool
+	defaultBase, blockBase string
+}
+
+// customEndpoint reports whether a bound scheme's request goes to an
+// endpoint other than its default: the one the URI names (base_url
+// param, else host), else LLM_BASE_URL, else the block's base_url, in
+// the order [LoadConfig] applies them. Origins are compared; an
+// endpoint that does not parse is custom.
+func (p keyPlan) customEndpoint(u URI) bool {
+	if !p.bound {
+		return false
+	}
+	cand := uriEndpoint(u)
+	if cand == "" {
+		cand = os.Getenv("LLM_BASE_URL")
+	}
+	if cand == "" {
+		cand = p.blockBase
+	}
+	if cand == "" {
+		return false
+	}
+	c, ok := parseEndpoint(cand)
+	if !ok {
+		return true
+	}
+	d, ok := parseEndpoint(p.defaultBase)
+	return !ok || c.origin() != d.origin()
 }
 
 // keyPlan resolves scheme's credential, highest precedence first:
@@ -70,6 +101,9 @@ func (r *Registry) keyPlan(ctx context.Context, scheme string) keyPlan {
 	// that key is its own, not lent.
 	fp, block, _ := findBlock(loadConfigFile(), blockNames(scheme, rt, ok))
 	plan.literal, plan.block = fp.APIKey, block
+	if ok && rt.decl.KeyBoundToDefault {
+		plan.bound, plan.defaultBase, plan.blockBase = true, rt.decl.BaseURL, fp.BaseURL
+	}
 	if !blankKey(fp.APIKeyEnv) {
 		plan.envVar = fp.APIKeyEnv
 		vars := []string{plan.envVar}
