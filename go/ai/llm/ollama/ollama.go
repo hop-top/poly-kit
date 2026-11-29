@@ -13,6 +13,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,6 +21,7 @@ import (
 
 	"hop.top/kit/go/ai/llm"
 	llmerrors "hop.top/kit/go/ai/llm/errors"
+	"hop.top/kit/go/ai/llm/internal/secret"
 )
 
 const (
@@ -135,11 +137,14 @@ type toolFunction struct {
 }
 
 type chatResponse struct {
-	Message       chatMessage `json:"message"`
-	Done          bool        `json:"done"`
-	TotalDuration int64       `json:"total_duration,omitempty"`
-	EvalCount     int         `json:"eval_count,omitempty"`
-	PromptEval    int         `json:"prompt_eval_count,omitempty"`
+	Message chatMessage `json:"message"`
+	Done    bool        `json:"done"`
+	// DoneReason is why generation ended: "stop", "length" (the output
+	// limit was hit), "load" or "unload". Absent from an old daemon.
+	DoneReason    string `json:"done_reason,omitempty"`
+	TotalDuration int64  `json:"total_duration,omitempty"`
+	EvalCount     int    `json:"eval_count,omitempty"`
+	PromptEval    int    `json:"prompt_eval_count,omitempty"`
 	// Logprobs is absent unless asked for, and from a daemon too old
 	// to know the field: null and [] differ.
 	Logprobs json.RawMessage `json:"logprobs,omitempty"`
@@ -211,9 +216,19 @@ func (a *Adapter) Complete(
 			CompletionTokens: cr.EvalCount,
 			TotalTokens:      cr.PromptEval + cr.EvalCount,
 		},
-		FinishReason: "stop",
+		FinishReason: finishReason(cr.DoneReason),
 		Logprobs:     lps,
 	}, nil
+}
+
+// finishReason maps Ollama's done_reason to the finish-reason words the
+// other adapters use: "stop" and "length" pass through. An absent
+// reason (an old daemon) is "stop"; any other value is kept verbatim.
+func finishReason(doneReason string) string {
+	if doneReason == "" {
+		return "stop"
+	}
+	return doneReason
 }
 
 // SupportsLogprobs implements [llm.LogprobCompleter]: /api/chat takes
@@ -477,45 +492,69 @@ func mapOllamaMessage(ctx context.Context, m llm.Message) (chatMessage, error) {
 	}, nil
 }
 
+// maxErrBody caps how much of an error response is read and quoted.
+const maxErrBody = 4 << 10
+
+// detailedError adds the server's error text to a typed error. The
+// typed error stays reachable with errors.As / errors.Is.
+type detailedError struct {
+	err    error
+	detail string
+}
+
+func (e *detailedError) Error() string { return e.err.Error() + ": " + e.detail }
+func (e *detailedError) Unwrap() error { return e.err }
+
 func (a *Adapter) checkStatus(resp *http.Response, model string) error {
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return nil
 	}
 
-	body, _ := io.ReadAll(resp.Body)
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrBody))
 
-	// Try to parse Ollama error body.
+	// Ollama's {"error": "..."} text when present, else the raw body.
+	detail := strings.TrimSpace(string(body))
 	var errResp errorResponse
 	if json.Unmarshal(body, &errResp) == nil && errResp.Error != "" {
-		if isModelNotFound(errResp.Error) {
-			return llmerrors.NewModel(model, "ollama")
+		detail = strings.TrimSpace(errResp.Error)
+	}
+	return secret.Scrub(a.statusError(resp, model, detail), secret.Of(a.apiKey))
+}
+
+func (a *Adapter) statusError(resp *http.Response, model, detail string) error {
+	with := func(err error) error {
+		if detail == "" {
+			return err
 		}
+		return &detailedError{err: err, detail: detail}
+	}
+
+	if isModelNotFound(detail) {
+		return with(llmerrors.NewModel(model, "ollama"))
 	}
 
 	// Map HTTP status codes to typed errors.
 	switch {
 	case resp.StatusCode == 401:
-		return llmerrors.NewAuth(
-			"ollama", fmt.Errorf("%s", resp.Status),
-		)
+		return llmerrors.NewAuth("ollama", errors.New(joinDetail(resp.Status, detail)))
 	case resp.StatusCode == 403:
-		return llmerrors.NewPermissionDenied(
-			"ollama", fmt.Errorf("%s", resp.Status),
-		)
+		return llmerrors.NewPermissionDenied("ollama", errors.New(joinDetail(resp.Status, detail)))
 	case resp.StatusCode == 404:
-		return llmerrors.NewModel(model, "ollama")
+		return with(llmerrors.NewModel(model, "ollama"))
 	case resp.StatusCode == 429:
-		return llmerrors.NewRateLimit("ollama", 0)
+		return with(llmerrors.NewRateLimit("ollama", 0))
 	case resp.StatusCode >= 500:
-		return llmerrors.NewHTTPStatusError(
-			resp.StatusCode, resp.Status,
-		)
+		return with(llmerrors.NewHTTPStatusError(resp.StatusCode, resp.Status))
 	default:
-		return fmt.Errorf(
-			"ollama: unexpected status %d: %s",
-			resp.StatusCode, string(body),
-		)
+		return fmt.Errorf("ollama: unexpected status %d: %s", resp.StatusCode, detail)
 	}
+}
+
+func joinDetail(status, detail string) string {
+	if detail == "" {
+		return status
+	}
+	return status + ": " + detail
 }
 
 func isModelNotFound(msg string) bool {
