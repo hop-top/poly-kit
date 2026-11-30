@@ -99,7 +99,8 @@ export function scrubSecrets(msg: string, secrets: readonly string[]): string {
 
 // ─── Endpoints ───────────────────────────────────────────────────────────────
 
-interface Endpoint {
+/** @internal */
+export interface Endpoint {
   scheme: string;
   host: string;
   port: string;
@@ -112,7 +113,7 @@ interface Endpoint {
  * percent-escape, whitespace or a control character: forms where
  * parsers disagree on the host.
  */
-function parseEndpoint(raw: string): Endpoint | undefined {
+export function parseEndpoint(raw: string): Endpoint | undefined {
   if (/[\\%]/.test(raw) || /[\u0000- \u007f\s]/.test(raw)) {
     return undefined;
   }
@@ -135,7 +136,8 @@ function parseEndpoint(raw: string): Endpoint | undefined {
   return { scheme, host: u.hostname.toLowerCase(), port };
 }
 
-function origin(e: Endpoint): string {
+/** @internal */
+export function origin(e: Endpoint): string {
   return `${e.scheme}://${e.host}:${e.port}`;
 }
 
@@ -185,6 +187,22 @@ export interface ProviderKey {
 export interface Declaration {
   endpoints?: string[];
   key?: ProviderKey;
+  /** The scheme's default endpoint; see {@link keyBoundToDefault}. */
+  baseURL?: string;
+  /**
+   * Makes the scheme's ambient credentials (its provider variables and
+   * `LLM_API_KEY`) belong to {@link baseURL} alone. When the URI names
+   * another endpoint (a host or `base_url` param), or `LLM_BASE_URL` or
+   * the llm.yaml block's `base_url` does, none of them is lent: only a
+   * key the caller set for that endpoint resolves, namely the URI's
+   * `api_key`, llm.yaml `api_key`, or the variable llm.yaml
+   * `api_key_env` names. No key then is no error: a compatible server
+   * may take none. An endpoint sharing `baseURL`'s origin counts as the
+   * default; one that does not parse counts as custom. Needs
+   * `baseURL`; set it for adapters whose hosted key must not reach a
+   * self-hosted compatible server.
+   */
+  keyBoundToDefault?: boolean;
 }
 
 const declarations = new Map<string, Declaration>();
@@ -241,7 +259,8 @@ export function trustedOrigin(
   const e = parseEndpoint(baseURL);
   if (!e) return false;
   if (isLoopback(e.host)) return true;
-  const trusted = [...(declarations.get(scheme)?.endpoints ?? []), ...extra];
+  const decl = declarations.get(scheme);
+  const trusted = [...(decl?.baseURL ? [decl.baseURL] : []), ...(decl?.endpoints ?? []), ...extra];
   if (ambient) {
     const file = providerBlock(readLLMFile(), scheme)?.baseURL;
     if (file) trusted.push(file);

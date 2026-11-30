@@ -61,7 +61,10 @@ beforeEach(() => {
     },
     { endpoints: ["https://api.specprobe.test/v1"] }
   );
-  register("speckey", () => ({ close: () => undefined }));
+  register("speckey", () => ({ close: () => undefined }), {
+    baseURL: "https://api.speckey.test/v1",
+    keyBoundToDefault: true,
+  });
 });
 afterEach(async () => {
   restoreEnv();
@@ -287,6 +290,18 @@ describe("a Spec resolves as the equivalent URI", () => {
       uri: `specprobe://m?base_url=http://remote.test/v1&api_key=${KEY}`,
       refused: true,
     },
+    {
+      name: "bound hosted key off default",
+      spec: { scheme: "speckey", model: "m", baseURL: "http://127.0.0.1:9/v1" },
+      uri: "speckey://m?base_url=http://127.0.0.1:9/v1",
+      env: { SPECKEY_API_KEY: KEY },
+    },
+    {
+      name: "bound hosted key on default",
+      spec: { scheme: "speckey", model: "m" },
+      uri: "speckey://m",
+      env: { SPECKEY_API_KEY: KEY },
+    },
   ];
   for (const tc of cases) {
     it(tc.name, () => {
@@ -306,6 +321,12 @@ describe("a Spec resolves as the equivalent URI", () => {
       expect(loadConfigSpec(tc.spec)).toEqual(loadConfig(tc.uri));
     });
   }
+
+  it("a bound scheme's hosted key stays off a custom endpoint", () => {
+    process.env["SPECKEY_API_KEY"] = KEY;
+    const cfg = loadConfigSpec({ scheme: "speckey", model: "m", baseURL: "http://127.0.0.1:9/v1" });
+    expect(cfg.provider.apiKey).toBeUndefined();
+  });
 });
 
 describe("applyAPIKey escapes the key", () => {

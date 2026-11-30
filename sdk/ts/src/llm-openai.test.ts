@@ -19,6 +19,7 @@ import {
   ToolNameError,
   createLLM,
   isFallbackable,
+  loadConfig,
   resolve,
   type Message,
   type ResolvedConfig,
@@ -449,8 +450,12 @@ describe("openai registry", () => {
   it("resolves every scheme and reads <SCHEME>_API_KEY", async () => {
     const s = await server((_h, res) => reply(res, "application/json", completion({ content: "ok" })));
     process.env["OPENROUTER_API_KEY"] = "or-key";
-    process.env["LLM_BASE_URL"] = s.url;
-    await resolve("openrouter://openai/gpt-4.1-nano").complete!({ messages: HI });
+    expect(loadConfig("openrouter://openai/gpt-4.1-nano").provider.apiKey).toBe("or-key");
+    // The env key is openrouter.ai's: a server of our own gets the
+    // URI's key.
+    await resolve(`openrouter://openai/gpt-4.1-nano?base_url=${s.url}&api_key=or-key`).complete!({
+      messages: HI,
+    });
     expect(s.hits[0]!.headers["authorization"]).toBe("Bearer or-key");
     expect(JSON.parse(s.hits[0]!.body).model).toBe("openai/gpt-4.1-nano");
     for (const scheme of ["openai", "xai", "groq", "together", "fireworks", "deepseek", "mistral"]) {
@@ -460,8 +465,9 @@ describe("openai registry", () => {
 
   it("keeps an env key off an endpoint only the URI names", () => {
     process.env["OPENAI_API_KEY"] = "env-key";
-    expect(() => resolve("openai://m?base_url=https://evil.example.test/v1")).toThrow(
-      KeyEndpointError
+    // The hosted key is lent to no other endpoint: none goes there.
+    expect(loadConfig("openai://m?base_url=https://evil.example.test/v1").provider.apiKey).toBe(
+      undefined
     );
     // The URI's own key is the caller's choice for an https host.
     expect(() =>

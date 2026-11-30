@@ -214,7 +214,7 @@ describe("local runtimes' keys", () => {
 
 describe("hermetic", () => {
   it("loadConfig reads no LLM_* variable", () => {
-    process.env["LLM_PROVIDER"] = "openai://ambient";
+    process.env["LLM_PROVIDER"] = "anthropic://ambient";
     process.env["LLM_FALLBACK"] = "openai://fb";
     process.env["LLM_API_KEY"] = "env-key";
     process.env["LLM_BASE_URL"] = "https://gw.corp.test";

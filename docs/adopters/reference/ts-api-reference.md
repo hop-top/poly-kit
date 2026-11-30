@@ -1174,7 +1174,14 @@ Same as Go ([`llm.md`](llm.md)), pinned by `contracts/llm-v1`
   variable `api_key_env` names; the scheme's variable (table above);
   `LLM_API_KEY` for a scheme whose adapter requires a key. Blank is
   unset everywhere. A scheme no adapter serves gets only its own
-  llm.yaml key. No secret store.
+  llm.yaml key. No secret store. The openai-family schemes (`openai`,
+  `openrouter`, `xai`, `lmstudio`, `groq`, `together`, `fireworks`,
+  `deepseek`, `mistral`) keep their variable and `LLM_API_KEY` for
+  their default endpoint (same origin counts): on any other (URI
+  `base_url` or host, `LLM_BASE_URL`, llm.yaml `base_url`, loopback
+  included) only the URI's `api_key`, llm.yaml `api_key` and
+  `api_key_env` apply, and no key is no error. An adapter opts in with
+  `register(scheme, factory, { baseURL, keyBoundToDefault: true })`.
 - Base URL: the URI's `base_url`; its host (`http://host:port`);
   `LLM_BASE_URL`; llm.yaml `base_url`. URI: the argument;
   `LLM_PROVIDER`; llm.yaml `default`. Fallbacks: `LLM_FALLBACK`;
