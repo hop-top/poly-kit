@@ -10,6 +10,8 @@
 //!   [`Registry::apply_api_key`], [`Registry::load_config`] read
 //!   llm.yaml, the environment and a [`SecretStore`] through
 //!   [`Sources`], with Go's precedence.
+//! - [`Spec`]: a provider named by its parts; [`Spec::uri`] escapes them,
+//!   so a model name cannot add params.
 //! - [`Client`]: fallback chain and bus events.
 //! - [`LlmError`]: Go's error taxonomy; [`LlmError::is_fallbackable`].
 //! - [`ToolChoice`]: `auto`, `any`, `none` or one named tool on a
@@ -42,6 +44,7 @@ mod keys;
 mod pool;
 mod provider;
 mod registry;
+mod spec;
 mod toolchoice;
 mod toolnames;
 pub mod types;
@@ -84,6 +87,7 @@ pub use keys::{AsyncSecretStore, KeyResolution, KeySource, KeySourceKind, FALLBA
 pub use pool::{load_pool, resolve_pool, PoolEntry};
 pub use provider::{BoxFuture, Capability, Provider, TokenStream};
 pub use registry::{default_registry, Declaration, Factory, ProviderKey, Registry, ResolveOptions};
+pub use spec::Spec;
 pub use toolchoice::{check_tool_choice, ToolChoice, ToolChoiceMode};
 pub use toolnames::{
     ToolNameMode, ToolNameRule, ToolNames, ANTHROPIC_TOOL_NAMES, GEMINI_TOOL_NAMES,
@@ -126,6 +130,23 @@ pub fn apply_api_key(store: Option<&dyn SecretStore>, uri: &str) -> Result<Strin
         },
         uri,
     )
+}
+
+/// [`Registry::load_config_spec`] on the default registry, with llm.yaml
+/// from disk, the process environment and no secret store.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn load_config_spec(spec: &Spec) -> Result<ResolvedConfig, LlmError> {
+    load_config(&spec.uri()?)
+}
+
+/// [`Registry::resolve_spec`] on the default registry.
+pub fn resolve_spec(spec: &Spec) -> Result<Box<dyn Provider>, LlmError> {
+    default_registry().resolve_spec(spec)
+}
+
+/// [`Registry::resolve_spec_with`] on the default registry.
+pub fn resolve_spec_with(spec: &Spec, opts: ResolveOptions) -> Result<Box<dyn Provider>, LlmError> {
+    default_registry().resolve_spec_with(spec, opts)
 }
 
 /// [`Registry::resolve`] on the default registry.

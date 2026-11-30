@@ -12,7 +12,7 @@ use super::config::{ProviderConfig, ResolvedConfig, SecretStore, Sources};
 use super::error::{LlmError, MissingKeyError};
 use super::provider::BoxFuture;
 use super::registry::{ProviderKey, Registry};
-use super::uri::{is_blank, parse_uri, strip_param, Uri};
+use super::uri::{escape_param, is_blank, parse_uri, strip_param, Uri};
 
 /// The universal key variable, consulted last and for required keys only.
 pub const FALLBACK_ENV_KEY: &str = "LLM_API_KEY";
@@ -188,8 +188,9 @@ impl Registry {
 
     /// `uri` with its key set as the `api_key` param, where
     /// [`Registry::resolve`] reads it. A non-blank `api_key` already
-    /// there wins; a blank one is removed first. The result holds the
-    /// key: never log it.
+    /// there wins; a blank one is removed first. The key is appended
+    /// percent-escaped, so one holding `&`, `?`, `#` or `%` reaches
+    /// [`parse_uri`] intact. The result holds the key: never log it.
     pub fn apply_api_key(&self, src: &Sources<'_>, uri: &str) -> Result<String, LlmError> {
         let parsed = parse_uri(uri).map_err(|_| {
             LlmError::invalid("llm: apply API key: provider URI must be scheme://model")
@@ -203,14 +204,10 @@ impl Registry {
         if res.source.kind == KeySourceKind::Uri || res.value.is_empty() {
             return Ok(out);
         }
-        if res.value.contains(['&', '?', '#']) {
-            return Err(LlmError::invalid(format!(
-                "llm: {} API key contains a character a provider URI cannot carry (& ? #)",
-                parsed.scheme
-            )));
-        }
+        // The value travels escaped: parse_uri decodes it, so a key
+        // holding a separator or a `%` arrives intact.
         let sep = if out.contains('?') { '&' } else { '?' };
-        Ok(format!("{out}{sep}api_key={}", res.value))
+        Ok(format!("{out}{sep}api_key={}", escape_param(&res.value)))
     }
 
     /// The credential `uri`'s scheme takes, and whether an adapter

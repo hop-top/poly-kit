@@ -70,6 +70,11 @@ kept to the provider's default endpoint, the base URL checks.
 `ApplyAPIKey` escapes the key it adds, so one holding `&`, `?`, `#` or
 `%` reaches the adapter intact.
 
+Rust has the same parts as `llm::Spec { scheme, model, base_url, api_key,
+params }` with `uri()`, `resolve_spec` and `load_config_spec` (on
+`Registry` and the default registry); the Rust SDK has no hosted-key
+binding to a default endpoint yet, so that guard is Go's alone.
+
 ### Local servers
 
 Local schemes default to the server's documented address, so a bare

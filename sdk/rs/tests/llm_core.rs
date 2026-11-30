@@ -304,20 +304,6 @@ fn unknown_scheme_borrows_no_credential() {
 }
 
 #[test]
-fn apply_api_key_rejects_separators_in_a_key() {
-    let r = registry();
-    let file = ConfigFile::default();
-    let env = env_of(&[("OPENROUTER_API_KEY", "a&b")]);
-    let src = Sources {
-        file: &file,
-        env: &env,
-        store: None,
-    };
-    let err = r.apply_api_key(&src, "openrouter://m").unwrap_err();
-    assert!(!err.to_string().contains("a&b"));
-}
-
-#[test]
 fn bad_uri_errors_never_echo_a_key() {
     let r = registry();
     let file = ConfigFile::default();
