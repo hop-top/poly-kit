@@ -6,8 +6,10 @@ with :func:`resolve_spec` and :func:`load_config_spec`.
 
 URIs parse as Go ``ParseURI`` (pinned by ``contracts/llm-v1``,
 ``parse_uri``). A key resolves from the URI's ``api_key`` param,
-``LLM_API_KEY``, llm.yaml ``providers.<scheme>.api_key`` or
-``<SCHEME>_API_KEY``, and goes only where kit trusts it to (``key_endpoint``).
+``LLM_API_KEY``, llm.yaml ``providers.<scheme>.api_key``, the variable its
+``api_key_env`` names or ``<SCHEME>_API_KEY``, and goes only where kit trusts
+it to (``key_endpoint``). A scheme registered ``key_bound_to_default`` lends
+its ambient keys to its default endpoint alone.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from urllib.parse import quote, unquote
 
 import yaml
 
+from hop_top_kit import llm
 from hop_top_kit.llm import (
     URI,
     KeyEndpointError,
@@ -36,6 +39,7 @@ from hop_top_kit.llm_endpoint import (
     credential_param,
     credentials_trusted,
     is_blank,
+    parse_endpoint,
     redact_uri,
 )
 from hop_top_kit.xdg import config_dir
@@ -168,20 +172,54 @@ def _resolve_key(parsed: URI, section: dict[str, Any]) -> tuple[str, bool]:
     """The key for *parsed* and whether the URI itself carried it.
 
     Order: the URI's ``api_key`` param, ``LLM_API_KEY``, llm.yaml
-    ``providers.<scheme>.api_key``, then ``<SCHEME>_API_KEY``. A blank
-    value counts as unset.
+    ``providers.<scheme>.api_key``, the variable its ``api_key_env``
+    names, then ``<SCHEME>_API_KEY``. A blank value counts as unset.
+
+    For a scheme declaring ``key_bound_to_default`` whose request goes to
+    a custom endpoint (:func:`_custom_endpoint`), the ambient keys
+    (``LLM_API_KEY``, ``<SCHEME>_API_KEY``) are not lent: only the
+    URI's ``api_key``, llm.yaml ``api_key`` and ``api_key_env`` apply, and
+    no key is no error.
     """
     v = parsed.params.get("api_key", "")
     if not is_blank(v):
         return v, True
-    for cand in (
-        os.environ.get("LLM_API_KEY", ""),
-        str(section.get("api_key", "") or ""),
-        os.environ.get(_env_key_name(parsed.scheme), ""),
-    ):
+    yaml_key = str(section.get("api_key", "") or "")
+    env_name = str(section.get("api_key_env", "") or "").strip()
+    named = os.environ.get(env_name, "") if env_name else ""
+    if _custom_endpoint(parsed, section):
+        cands = (yaml_key, named)
+    else:
+        cands = (
+            os.environ.get("LLM_API_KEY", ""),
+            yaml_key,
+            named,
+            os.environ.get(_env_key_name(parsed.scheme), ""),
+        )
+    for cand in cands:
         if not is_blank(cand):
             return cand, False
     return "", False
+
+
+def _custom_endpoint(parsed: URI, section: dict[str, Any]) -> bool:
+    """Whether a bound scheme's request goes to an endpoint other than its
+    default: the one the URI names (``base_url`` param, else host), else
+    ``LLM_BASE_URL``, else the llm.yaml block's ``base_url``, the order
+    :func:`load_config` applies them. Origins are compared; an endpoint
+    that does not parse is custom. Go ``keyPlan.customEndpoint``."""
+    default = llm.key_bound_base_url(parsed.scheme)
+    if not default:
+        return False
+    cand = (
+        _uri_endpoint(parsed)
+        or os.environ.get("LLM_BASE_URL", "")
+        or str(section.get("base_url", "") or "")
+    )
+    if not cand:
+        return False
+    c, d = parse_endpoint(cand), parse_endpoint(default)
+    return c is None or d is None or c.origin != d.origin
 
 
 def _uri_endpoint(u: URI) -> str:

@@ -901,6 +901,9 @@ _registry: dict[str, Factory] = {}
 # Endpoints each scheme's adapter declares: where a key kit resolved
 # itself may go besides loopback, llm.yaml base_url and LLM_BASE_URL.
 _endpoints: dict[str, tuple[str, ...]] = {}
+# Schemes declaring ``key_bound_to_default``, each with its default base
+# URL: their ambient key belongs to that endpoint alone.
+_key_bound: dict[str, str] = {}
 
 # Built-in adapters, imported the first time their scheme is needed so
 # importing this module stays light. Each registers its schemes.
@@ -923,7 +926,14 @@ _BUILTIN_ADAPTERS: dict[str, str] = {
 }
 
 
-def register(scheme: str, factory: Factory, *, endpoints: Iterable[str] = ()) -> None:
+def register(
+    scheme: str,
+    factory: Factory,
+    *,
+    endpoints: Iterable[str] = (),
+    base_url: str = "",
+    key_bound_to_default: bool = False,
+) -> None:
     """Register a provider factory for *scheme*.
 
     *endpoints* are the API base URLs the adapter talks to by default; a
@@ -931,12 +941,28 @@ def register(scheme: str, factory: Factory, *, endpoints: Iterable[str] = ()) ->
     endpoint the URI names only when it shares an origin with one of
     them (or is loopback, llm.yaml ``base_url`` or ``LLM_BASE_URL``).
 
+    *key_bound_to_default* (Go ``Declaration.KeyBoundToDefault``) makes
+    the scheme's ambient credentials (``LLM_API_KEY`` and its
+    ``<SCHEME>_API_KEY``) belong to *base_url*, its default endpoint,
+    alone. When the URI names another endpoint (a host or ``base_url``
+    param), or ``LLM_BASE_URL`` or the llm.yaml block's ``base_url`` does,
+    none is lent: only the URI's ``api_key``, llm.yaml ``api_key`` or the
+    variable llm.yaml ``api_key_env`` names resolves, and no key is no
+    error. An endpoint with *base_url*'s origin (scheme, host, port)
+    counts as the default. Needs *base_url*.
+
     Raises :class:`LLMError` if *scheme* is already registered.
     """
     if scheme in _registry:
         raise LLMError(f"scheme {scheme!r} already registered")
     _registry[scheme] = factory
     _endpoints[scheme] = tuple(endpoints)
+    if key_bound_to_default:
+        if not base_url:
+            raise LLMError(f"scheme {scheme!r}: key_bound_to_default needs base_url")
+        _key_bound[scheme] = base_url
+    else:
+        _key_bound.pop(scheme, None)
 
 
 def _ensure_builtin(scheme: str) -> None:
@@ -952,6 +978,13 @@ def declared_endpoints(scheme: str) -> tuple[str, ...]:
     """The endpoints *scheme*'s adapter declared at registration."""
     _ensure_builtin(scheme)
     return _endpoints.get(scheme, ())
+
+
+def key_bound_base_url(scheme: str) -> str:
+    """The default endpoint *scheme*'s ambient key is bound to, or ``""``
+    when the scheme does not declare ``key_bound_to_default``."""
+    _ensure_builtin(scheme)
+    return _key_bound.get(scheme, "")
 
 
 def resolve(uri: str, *, hermetic: bool = False) -> Any:

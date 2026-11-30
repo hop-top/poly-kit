@@ -644,10 +644,12 @@ class TestConfig:
         assert cfg.provider.api_key == "inline"
         assert cfg.provider.base_url == "https://gw.example.test/v1"
 
-    def test_env_key_not_sent_to_uri_named_host(self, monkeypatch):
+    def test_env_key_not_lent_to_uri_named_host(self, monkeypatch):
+        # openai keeps its hosted key for its default endpoint: a custom
+        # one gets no key, and that is no error.
         monkeypatch.setenv("OPENAI_API_KEY", "env-key")
-        with pytest.raises(llm.KeyEndpointError):
-            llm.load_config("openai://m?base_url=https://evil.example.test")
+        cfg = llm.load_config("openai://m?base_url=https://evil.example.test")
+        assert cfg.provider.api_key == ""
 
     def test_env_key_to_declared_endpoint(self, monkeypatch):
         monkeypatch.setenv("OPENAI_API_KEY", "env-key")
