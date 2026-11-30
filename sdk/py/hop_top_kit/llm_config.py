@@ -1,7 +1,8 @@
 """
 hop_top_kit.llm_config — provider URI parsing and configuration loading
 for :mod:`hop_top_kit.llm`, which re-exports :func:`parse_uri`,
-:func:`load_config` and :func:`apply_api_key`.
+:func:`load_config` and :func:`apply_api_key`, and the typed :class:`Spec`
+with :func:`resolve_spec` and :func:`load_config_spec`.
 
 URIs parse as Go ``ParseURI`` (pinned by ``contracts/llm-v1``,
 ``parse_uri``). A key resolves from the URI's ``api_key`` param,
@@ -12,7 +13,11 @@ URIs parse as Go ``ParseURI`` (pinned by ``contracts/llm-v1``,
 from __future__ import annotations
 
 import os
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import quote, unquote
 
 import yaml
 
@@ -24,27 +29,40 @@ from hop_top_kit.llm import (
     ResolvedConfig,
     _go_quote,
     declared_endpoints,
+    resolve,
 )
 from hop_top_kit.llm_endpoint import (
     check_key_endpoint,
+    credential_param,
     credentials_trusted,
     is_blank,
     redact_uri,
 )
 from hop_top_kit.xdg import config_dir
 
-__all__ = ["apply_api_key", "load_config", "parse_uri"]
+__all__ = ["Spec", "apply_api_key", "load_config", "load_config_spec", "parse_uri", "resolve_spec"]
 
 
 def parse_uri(raw: str) -> URI:
     """Parse a provider URI: ``scheme://[host:port/]model[?params]``.
 
     ``openai://gpt-4?temperature=0.5``, ``ollama://localhost:11434/llama3``
-    (host form: a ``host:port`` before the first slash) and
-    slash-containing models (``openrouter://openai/gpt-4.1-nano``). The
-    query splits on ``&`` and is not unescaped; a param without ``=``
-    is ``""``. Errors quote *raw* with credentials masked. Go
-    ``ParseURI``, pinned by ``contracts/llm-v1`` (``parse_uri``).
+    (host form: a ``host:port`` before the first slash, found on the raw
+    text) and slash-containing models (``openrouter://openai/gpt-4.1-nano``).
+
+    The URI is split first; the model and each param name and value are
+    percent-decoded after, so an escaped ``?``, ``&`` or ``#`` is text,
+    never a separator: ``x%3Fbase_url%3Dhttps%3A%2F%2Fevil`` is a model of
+    that literal text and sets no ``base_url``. Only ``%XX`` decodes;
+    ``+`` stays ``+``, so a key holding one survives. A malformed escape
+    is an error, as is a ``base_url`` or credential param (``api_key``,
+    ``token``, ...) named twice, whatever its spelling; other repeats
+    keep the last. A param without ``=`` is ``""``. Build a URI from parts
+    with :meth:`Spec.uri`, never by concatenation: a raw ``?`` or ``&``
+    in a part still splits.
+
+    Errors quote *raw* with credentials masked. Go ``ParseURI``, pinned
+    by ``contracts/llm-v1`` (``parse_uri``).
     """
     if not raw:
         raise LLMError("empty URI")
@@ -58,10 +76,10 @@ def parse_uri(raw: str) -> URI:
     params: dict[str, str] = {}
     q = rest.find("?")
     if q >= 0:
-        for pair in rest[q + 1 :].split("&") if rest[q + 1 :] else []:
-            k, _, v = pair.partition("=")
-            if k:
-                params[k] = v
+        try:
+            params = _parse_query(rest[q + 1 :])
+        except _QueryError as e:
+            raise LLMError(f"{e} in URI {_go_quote(redact_uri(raw))}") from None
         rest = rest[:q]
     host, model = "", rest
     slash = rest.find("/")
@@ -71,7 +89,54 @@ def parse_uri(raw: str) -> URI:
             h, port = hp
             host = f"[{h}]:{port}" if ":" in h else f"{h}:{port}"
             model = rest[slash + 1 :]
-    return URI(scheme=scheme, model=model, host=host, params=params)
+    # Split first, decode after: an escaped separator stays text.
+    dm = _unescape(model)
+    if dm is None:
+        raise LLMError(f"{_MALFORMED} in URI {_go_quote(redact_uri(raw))}")
+    return URI(scheme=scheme, model=dm, host=host, params=params)
+
+
+_MALFORMED = "malformed percent-escape"
+_HEX2 = re.compile(r"%[0-9A-Fa-f]{2}")
+
+
+class _QueryError(Exception):
+    pass
+
+
+def _unescape(s: str) -> str | None:
+    """Go ``url.PathUnescape``: ``%XX`` decodes, ``+`` stays; ``None`` for
+    a ``%`` not followed by two hex digits (or text that is not UTF-8
+    once decoded, which a Python ``str`` cannot hold)."""
+    if "%" not in s:
+        return s
+    i = s.find("%")
+    while i >= 0:
+        if not _HEX2.fullmatch(s, i, i + 3):
+            return None
+        i = s.find("%", i + 3)
+    try:
+        return unquote(s, errors="strict")
+    except UnicodeDecodeError:
+        return None
+
+
+def _parse_query(q: str) -> dict[str, str]:
+    """Split ``k=v&k2=v2`` into a dict, percent-decoding names and values.
+    A ``base_url`` or credential param named twice is an error: which one
+    wins must never depend on what a caller appended."""
+    m: dict[str, str] = {}
+    for pair in q.split("&") if q else []:
+        rk, _, rv = pair.partition("=")
+        if not rk:
+            continue
+        k, v = _unescape(rk), _unescape(rv)
+        if k is None or v is None:
+            raise _QueryError(_MALFORMED)
+        if k in m and (k == "base_url" or credential_param(k)):
+            raise _QueryError(f"duplicate {_go_quote(k)} param")
+        m[k] = v
+    return m
 
 
 def _split_host_port(hp: str) -> tuple[str, str] | None:
@@ -237,7 +302,8 @@ def apply_api_key(uri: str) -> str:
 
     A URI with its own non-blank ``api_key``, or for which no key
     resolves, comes back unchanged (a blank ``api_key`` param is
-    dropped). Go ``ApplyAPIKey`` without a secret store.
+    dropped). The key is added percent-escaped. Go ``ApplyAPIKey`` without
+    a secret store.
     """
     try:
         parsed = parse_uri(uri)
@@ -252,20 +318,24 @@ def apply_api_key(uri: str) -> str:
     _guard_key_endpoint(parsed, key, from_uri, str(section.get("base_url", "") or ""))
     if from_uri or not key:
         return uri
-    if any(c in key for c in "&?#"):
-        raise LLMError(
-            f"llm: {parsed.scheme} API key contains a character a provider URI cannot carry (& ? #)"
-        )
-    return f"{uri}{'&' if '?' in uri else '?'}api_key={key}"
+    # The key travels escaped: parse_uri decodes it, so one holding a
+    # separator or a "%" arrives intact.
+    return f"{uri}{'&' if '?' in uri else '?'}api_key={_escape_param(key)}"
 
 
 def _strip_param(raw: str, name: str) -> str:
-    """*raw* without any *name* param; the ``?`` goes too when nothing is left."""
+    """*raw* without any param whose decoded name is *name*; the ``?`` goes
+    too when nothing is left."""
     s = raw.find("://")
     q = raw.find("?", s + 3) if s >= 0 else -1
     if q < 0:
         return raw
-    kept = [p for p in raw[q + 1 :].split("&") if p.partition("=")[0] != name]
+    kept = []
+    for p in raw[q + 1 :].split("&"):
+        k = p.partition("=")[0]
+        dk = _unescape(k)
+        if (k if dk is None else dk) != name:
+            kept.append(p)
     return f"{raw[:q]}?{'&'.join(kept)}" if kept else raw[:q]
 
 
@@ -277,3 +347,92 @@ def _load_yaml_config() -> dict[str, Any]:
     with open(cfg_path) as fh:
         data = yaml.safe_load(fh)
     return data if isinstance(data, dict) else {}
+
+
+# ---------------------------------------------------------------------------
+# Spec
+# ---------------------------------------------------------------------------
+
+
+def _escape_model(s: str) -> str:
+    """Percent-escape all but unreserved characters, ``/`` and ``@``, so
+    ``:`` cannot pass for a host:port and ``?``, ``&``, ``#`` and ``%``
+    stay text."""
+    return quote(s, safe="/@")
+
+
+def _escape_param(s: str) -> str:
+    """Percent-escape a param name or value as :func:`parse_uri` decodes
+    it: ``&``, ``#``, ``%``, ``+`` and ``=`` are escaped, ``:`` ``/`` ``@``
+    kept for readability."""
+    return quote(s, safe=":/@")
+
+
+def _scheme_ok(c: str) -> bool:
+    return c.isascii() and (c.isalnum() or c in "-._+")
+
+
+@dataclass(frozen=True)
+class Spec:
+    """A provider named by its parts, not by a URI string.
+
+    Building ``"scheme://" + model + "?base_url=" + u`` by hand lets a
+    model name holding ``?`` or ``&`` add params of its own, among them a
+    ``base_url`` that takes the API key to another host. A ``Spec`` keeps
+    each part where it is: :meth:`uri` escapes them, and
+    :func:`resolve_spec` and :func:`load_config_spec` run the same
+    pipeline, with the same guards (key endpoint, base URL checks), as
+    the URI they stand for. Go ``Spec``.
+
+    *base_url* is the ``base_url`` param (empty: the provider's own);
+    *api_key* the ``api_key`` param (empty: resolve it as
+    :func:`apply_api_key` does). *params* are the other params: naming
+    ``base_url`` or ``api_key`` there is an error.
+    """
+
+    scheme: str = ""
+    model: str = ""
+    base_url: str = ""
+    api_key: str = ""
+    params: Mapping[str, str] = field(default_factory=dict)
+
+    def uri(self) -> str:
+        """Render as an escaped provider URI that :func:`parse_uri` reads
+        back as the same parts. It holds the key when *api_key* is set:
+        never log it (see :func:`redact_uri`)."""
+        if not self.scheme:
+            raise LLMError("llm: spec: empty scheme")
+        if not all(_scheme_ok(c) for c in self.scheme):
+            raise LLMError(f"llm: spec: invalid scheme {_go_quote(self.scheme)}")
+        for k in self.params:
+            if k == "":
+                raise LLMError("llm: spec: empty param name")
+            if k == "base_url":
+                raise LLMError("llm: spec: set base_url in base_url, not params")
+            if k == "api_key":
+                raise LLMError("llm: spec: set api_key in api_key, not params")
+        pairs = [(k, self.params[k]) for k in sorted(self.params, key=_utf8)]
+        if self.base_url:
+            pairs.append(("base_url", self.base_url))
+        if self.api_key:
+            pairs.append(("api_key", self.api_key))
+        uri = f"{self.scheme}://{_escape_model(self.model)}"
+        if pairs:
+            uri += "?" + "&".join(f"{_escape_param(k)}={_escape_param(v)}" for k, v in pairs)
+        return uri
+
+
+def _utf8(s: str) -> bytes:
+    """Sort key: byte order, as Go sorts strings."""
+    return s.encode("utf-8", "surrogatepass")
+
+
+def resolve_spec(spec: Spec, *, hermetic: bool = False) -> Any:
+    """:func:`hop_top_kit.llm.resolve` for a :class:`Spec`."""
+    return resolve(spec.uri(), hermetic=hermetic)
+
+
+def load_config_spec(spec: Spec, *, hermetic: bool = False) -> ResolvedConfig:
+    """:func:`load_config` for a :class:`Spec`. A zero ``Spec`` is not the
+    default provider: it has no scheme, which is an error."""
+    return load_config(spec.uri(), hermetic=hermetic)

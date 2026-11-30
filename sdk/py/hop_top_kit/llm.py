@@ -62,6 +62,9 @@ __all__ = [  # noqa: RUF022 — grouped by category
     "parse_uri",
     "load_config",
     "apply_api_key",
+    "Spec",
+    "resolve_spec",
+    "load_config_spec",
     # Registry
     "register",
     "resolve",
@@ -1240,7 +1243,10 @@ def _resolve_from_config(cfg: ResolvedConfig) -> Any:
 # URI parsing and configuration live in hop_top_kit.llm_config, which
 # needs the types and errors above; re-exported here as before.
 from hop_top_kit.llm_config import (  # noqa: E402
+    Spec,
     apply_api_key,
     load_config,
+    load_config_spec,
     parse_uri,
+    resolve_spec,
 )
