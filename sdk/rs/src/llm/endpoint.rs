@@ -55,7 +55,7 @@ pub fn is_loopback_url(u: &Url) -> bool {
     }
 }
 
-fn same_origin(a: &Url, b: &Url) -> bool {
+pub(crate) fn same_origin(a: &Url, b: &Url) -> bool {
     a.scheme() == b.scheme()
         && a.host() == b.host()
         && a.port_or_known_default() == b.port_or_known_default()
@@ -112,7 +112,7 @@ pub fn credentials_trusted(url: &Url, trusted: &[String]) -> bool {
 }
 
 /// The endpoint a URI itself names: `base_url`, else its host.
-fn uri_endpoint(u: &Uri) -> Option<String> {
+pub(crate) fn uri_endpoint(u: &Uri) -> Option<String> {
     match u.params.get("base_url").filter(|v| !v.is_empty()) {
         Some(b) => Some(b.clone()),
         None if !u.host.is_empty() => Some(format!("http://{}", u.host)),

@@ -72,8 +72,9 @@ kept to the provider's default endpoint, the base URL checks.
 
 Rust has the same parts as `llm::Spec { scheme, model, base_url, api_key,
 params }` with `uri()`, `resolve_spec` and `load_config_spec` (on
-`Registry` and the default registry); the Rust SDK has no hosted-key
-binding to a default endpoint yet, so that guard is Go's alone.
+`Registry` and the default registry). Rust binds the hosted key alike:
+`Declaration::key_bound_to_default` is set for every `openai` adapter
+scheme.
 
 ### Local servers
 
@@ -1098,7 +1099,8 @@ providers:
 ```
 
 Other adapters (`anthropic`, `google`, `ollama`, ...) are unchanged.
-`Declaration.KeyBoundToDefault` opts an adapter in.
+`Declaration.KeyBoundToDefault` opts an adapter in (Rust:
+`Declaration::key_bound_to_default`).
 
 A key kit resolved from `llm.yaml`, a secret store or the environment
 goes to an endpoint the URI names (its `base_url` param or host form)

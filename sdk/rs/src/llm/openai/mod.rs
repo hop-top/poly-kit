@@ -13,7 +13,11 @@
 //! `openai` scheme, `OPENAI_ORG_ID` and `OPENAI_PROJECT_ID` become the
 //! `OpenAI-Organization` and `OpenAI-Project` headers, as the Go SDK
 //! does; [`Builder::hermetic`] (or [`ResolvedConfig::hermetic`]) reads
-//! neither. Native only.
+//! neither. Every scheme declares `key_bound_to_default`: its hosted key
+//! (provider variable, store, `LLM_API_KEY`) goes to its default
+//! endpoint only; a server named by another base URL gets just a key set
+//! for it (URI `api_key`, llm.yaml `api_key` or `api_key_env`). Native
+//! only.
 //!
 //! Tool names follow [`OPENAI_TOOL_NAMES`]: sanitized on the way out and
 //! restored on returned calls, per the `tool_names` provider param
@@ -433,11 +437,18 @@ impl Provider for Adapter {
 fn declaration(scheme: &str) -> Declaration {
     let mut d = Declaration {
         base_url: default_base_url(scheme).unwrap_or_default().to_string(),
+        // The hosted key belongs to the hosted endpoint: a server named
+        // by another base URL (vLLM, llama.cpp, LiteLLM) gets only a key
+        // set for it.
+        key_bound_to_default: true,
         ..Declaration::default()
     };
     match scheme {
         // OpenAI's own default may receive the scheme's key.
-        "openai" => d.endpoints = vec![DEFAULT_BASE_URL.to_string()],
+        "openai" => {
+            d.base_url = DEFAULT_BASE_URL.to_string();
+            d.endpoints = vec![DEFAULT_BASE_URL.to_string()];
+        }
         // LM Studio's local server takes no key: none is sent even when
         // LMSTUDIO_API_KEY is set.
         "lmstudio" => {

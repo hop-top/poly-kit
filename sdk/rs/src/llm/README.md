@@ -31,7 +31,7 @@ Routing on top: the model [`picker/`](picker/README.md) with the llm.yaml pool (
 - you force or forbid tool use → `Request::tool_choice = Some(ToolChoice::tool("pane.open"))` (`auto`, `any`, `none`)
 - you tell a bad key from a key without access → `LlmError::PermissionDenied` (403) before `LlmError::Auth` (401); `is_auth()` matches both
 - you pick a model by capability, size and budget → [`picker/`](picker/README.md); you route by prompt score → [`router/`](router/README.md)
-- you add a provider → implement `Provider`, then `Registry::register(scheme, factory, Declaration)`
+- you add a provider → implement `Provider`, then `Registry::register(scheme, factory, Declaration)`; set `key_bound_to_default` (with `base_url`) when its hosted key must not reach a self-hosted compatible server
 - you build a URI from a model name or key you do not control → `Spec { scheme, model, base_url, api_key, params }`, then `resolve_spec`, `Registry::load_config_spec` or `spec.uri()`; never concatenate, a raw `?` or `&` in a part still splits
 - you print a URI or base URL → `redact_uri(uri)`; config types and errors already mask keys
 - your tool ids are dotted or namespaced (`pane.open`) → nothing to do; adapters sanitize them and return your names. Already valid and want them checked, never rewritten → `?tool_names=strict`
@@ -65,6 +65,7 @@ let calls = &s.outcome().unwrap().tool_calls; // replay with Message::assistant_
 - `Request::tool_choice` (`ToolChoiceMode` `auto`, `any`, `none`, `tool` + `name`): sent on tool calls, the named tool by its wire name; `check_tool_choice` failures (unknown mode, no tools, missing, stray or unknown name) reject the request before sending.
 - Errors: 401 `Auth`, 403 / `permission_error` `PermissionDenied` (`is_auth()` true for both), neither fallbackable.
 - Key precedence: URI `api_key`; llm.yaml `api_key`; `api_key_env`; the scheme's names, store then env; `LLM_API_KEY` for required keys only. Blank is unset everywhere.
+- Bound keys: a scheme with `Declaration::key_bound_to_default` (every `openai` adapter scheme) lends its hosted key (provider variables, store, `LLM_API_KEY`) to its default `base_url` only. A custom endpoint (URI `base_url` or host, `LLM_BASE_URL`, llm.yaml `base_url`; loopback included) gets just the URI `api_key`, llm.yaml `api_key` or `api_key_env`; no key is no error. Same origin counts as the default, an unparseable endpoint as custom. Set `base_url` when you opt an adapter in.
 - URI parsing splits first, then percent-decodes the model and each param name and value (`%XX` only, `+` stays `+`); host:port is detected on the raw text. A malformed escape, or a `base_url` or credential param (`api_key`, `token`, ...) named twice, is an error; other repeats are last-wins. `apply_api_key` appends the key escaped; `Spec::uri` escapes every part. A `Spec` resolves as the URI it renders to, with the same guards.
 - Base URL: `base_url` param, URI host, `LLM_BASE_URL`, llm.yaml. `Registry::resolve` reads the URI alone, as Go's `Resolve`. `ResolveOptions::hermetic` sets `ResolvedConfig::hermetic`: the adapter reads no environment variable and no llm.yaml either (proxy variables stay the HTTP client's, as in Go).
 - `SecretStore` is blocking: called on the caller's thread, one name at a time. `AsyncSecretStore` (boxed future, dropped to cancel) asks the same names in the same order.

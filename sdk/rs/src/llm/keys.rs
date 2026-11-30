@@ -5,10 +5,18 @@
 //! variable `api_key_env` names, then the scheme's key names, each from
 //! the store then the environment; `LLM_API_KEY` for a required key
 //! only. A blank value is unset at every source.
+//!
+//! A scheme declaring [`Declaration::key_bound_to_default`](super::Declaration::key_bound_to_default) (every
+//! `openai` adapter scheme) lends its ambient key to its default
+//! endpoint alone: where the URI, `LLM_BASE_URL` or the llm.yaml block
+//! names another endpoint, loopback included, only the first three
+//! sources apply (the URI's `api_key`, llm.yaml `api_key`, the variable
+//! `api_key_env` names), and no key is no error.
 
 use std::fmt;
 
 use super::config::{ProviderConfig, ResolvedConfig, SecretStore, Sources};
+use super::endpoint::{parse_endpoint, same_origin, uri_endpoint};
 use super::error::{LlmError, MissingKeyError};
 use super::provider::BoxFuture;
 use super::registry::{ProviderKey, Registry};
@@ -78,7 +86,53 @@ struct Plan {
     known: bool,
     literal: String,
     block: String,
+    /// llm.yaml `api_key_env` of the block, blank when unset.
+    env_var: String,
     key: ProviderKey,
+    /// `Declaration::key_bound_to_default`: the ambient key belongs to
+    /// `default_base`. `block_base` is the block's `base_url`.
+    bound: bool,
+    default_base: String,
+    block_base: String,
+}
+
+impl Plan {
+    /// Whether a bound scheme's request goes to an endpoint other than
+    /// its default: the one the URI names (`base_url` param, else host),
+    /// else `LLM_BASE_URL`, else the block's `base_url`, in the order
+    /// [`Registry::load_config`] applies them. Origins are compared; an
+    /// endpoint that does not parse is custom.
+    fn custom_endpoint(&self, src: &Sources<'_>, uri: &Uri) -> bool {
+        if !self.bound {
+            return false;
+        }
+        let cand = uri_endpoint(uri)
+            .or_else(|| src.env("LLM_BASE_URL"))
+            .or_else(|| Some(self.block_base.clone()).filter(|b| !b.is_empty()));
+        let Some(cand) = cand else {
+            return false;
+        };
+        match (parse_endpoint(&cand), parse_endpoint(&self.default_base)) {
+            (Some(c), Some(d)) => !same_origin(&c, &d),
+            _ => true,
+        }
+    }
+
+    /// The names the ambient lookup asks, and whether a miss is an
+    /// error. A custom endpoint is not lent the ambient key: only the
+    /// variable llm.yaml `api_key_env` names is the user's for it, and a
+    /// compatible server may take no key.
+    fn lookup_names(&self, src: &Sources<'_>, uri: &Uri) -> (Vec<String>, bool) {
+        if self.custom_endpoint(src, uri) {
+            let names = if self.env_var.is_empty() {
+                Vec::new()
+            } else {
+                vec![self.env_var.clone()]
+            };
+            return (names, false);
+        }
+        (self.key.env_vars.clone(), self.known && !self.key.optional)
+    }
 }
 
 /// `<SCHEME>_API_KEY`, non-alphanumerics as `_`.
@@ -99,6 +153,13 @@ impl Registry {
             known: decl.is_some(),
             literal: String::new(),
             block: String::new(),
+            env_var: String::new(),
+            bound: decl.as_ref().is_some_and(|d| d.key_bound_to_default),
+            default_base: decl
+                .as_ref()
+                .map(|d| d.base_url.clone())
+                .unwrap_or_default(),
+            block_base: String::new(),
             key: match decl {
                 Some(d) => d.key.unwrap_or_else(|| ProviderKey {
                     env_vars: vec![convention_key(scheme)],
@@ -110,7 +171,9 @@ impl Registry {
         if let Some((name, b)) = src.file.block(&[scheme]) {
             plan.literal = b.api_key.clone();
             plan.block = name.to_string();
+            plan.block_base = b.base_url.clone();
             if !is_blank(&b.api_key_env) {
+                plan.env_var = b.api_key_env.clone();
                 let mut vars = vec![b.api_key_env.clone()];
                 vars.extend(
                     plan.key
@@ -146,13 +209,12 @@ impl Registry {
             };
             return Ok(res);
         }
-        let names = &plan.key.env_vars;
+        let (names, required) = plan.lookup_names(src, uri);
         if names.is_empty() {
             return Ok(res);
         }
-        let required = plan.known && !plan.key.optional;
         let mut failed = Vec::new();
-        let found = lookup(src, names, required, &mut failed);
+        let found = lookup(src, &names, required, &mut failed);
         if !failed.is_empty() {
             res.store_err = Some(format!("secret store: {}", failed.join("; ")));
         }
@@ -163,7 +225,7 @@ impl Registry {
                 Ok(res)
             }
             None if required => {
-                let mut env_vars = names.clone();
+                let mut env_vars = names;
                 env_vars.push(FALLBACK_ENV_KEY.to_string());
                 Err(MissingKeyError {
                     scheme: uri.scheme.clone(),
@@ -325,7 +387,7 @@ impl Registry {
         if uri.key().is_some() || !is_blank(&plan.literal) {
             return Vec::new();
         }
-        plan.key.env_vars
+        plan.lookup_names(src, uri).0
     }
 
     /// Ask `store` what the sync resolution of `uri` would, in its order:
