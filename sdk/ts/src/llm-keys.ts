@@ -19,7 +19,7 @@ import {
 import { LLMError } from "./llm-error";
 import { KeyEndpointError, MissingKeyError } from "./llm-errors";
 import { providerBlock, readLLMFile, type LLMFile } from "./llm-file";
-import { parseURI } from "./llm-uri";
+import { escapeParam, parseURI, percentDecode } from "./llm-uri";
 
 /** The universal key variable, lent to a scheme that requires a key. */
 export const FALLBACK_ENV_KEY = "LLM_API_KEY";
@@ -115,7 +115,10 @@ export function dropBlankURIKey(u: URI): void {
   if (Object.keys(u.params!).length === 0) delete u.params;
 }
 
-/** `raw` without any `name` param; the `?` goes too when none is left. */
+/**
+ * `raw` without any `name` param, names compared decoded; the `?` goes
+ * too when none is left.
+ */
 function stripURIParam(raw: string, name: string): string {
   const s = raw.indexOf("://");
   if (s < 0) return raw;
@@ -124,7 +127,10 @@ function stripURIParam(raw: string, name: string): string {
   const kept = raw
     .slice(q + 1)
     .split("&")
-    .filter((p) => p.split("=", 1)[0] !== name);
+    .filter((p) => {
+      const k = p.split("=", 1)[0]!;
+      return (percentDecode(k) ?? k) !== name;
+    });
   return kept.length === 0 ? raw.slice(0, q) : `${raw.slice(0, q + 1)}${kept.join("&")}`;
 }
 
@@ -137,7 +143,8 @@ function stripURIParam(raw: string, name: string): string {
  * names none. A required key found nowhere throws a
  * {@link MissingKeyError}. Go `ApplyAPIKey` without a secret store.
  *
- * The result holds the key: never log it. Errors never carry it.
+ * The key is added escaped, as {@link parseURI} decodes it. The result
+ * holds the key: never log it. Errors never carry it.
  */
 export function applyAPIKey(uri: string): string {
   let parsed: URI;
@@ -156,12 +163,7 @@ export function applyAPIKey(uri: string): string {
   if (key.missing) throw key.missing;
   guardKeyEndpoint(parsed, key.value, key.source);
   if (key.source === "uri" || key.value === "") return uri;
-  // The query splits on & and is not unescaped: a key holding a
-  // separator cannot travel as a param intact.
-  if (/[&?#]/.test(key.value)) {
-    throw new LLMError(
-      `llm: ${parsed.scheme} API key contains a character a provider URI cannot carry (& ? #)`
-    );
-  }
-  return `${uri}${uri.includes("?") ? "&" : "?"}api_key=${key.value}`;
+  // The value travels escaped: parseURI decodes it, so a key holding a
+  // separator or a "%" arrives intact.
+  return `${uri}${uri.includes("?") ? "&" : "?"}api_key=${escapeParam(key.value)}`;
 }

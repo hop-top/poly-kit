@@ -6,7 +6,7 @@
  */
 
 import type { URI } from "./llm";
-import { redactURI } from "./llm-endpoint";
+import { credentialParam, redactURI } from "./llm-endpoint";
 import { LLMError } from "./llm-error";
 import { goQuote } from "./llm-quote";
 
@@ -18,13 +18,24 @@ import { goQuote } from "./llm-quote";
  * `ollama://[::1]:11434/llama3`) when it splits as `host:port` with a
  * non-empty port; otherwise the whole path is the model
  * (`openrouter://openai/gpt-4.1-nano`). The query splits on `&`, each
- * pair on its first `=`, and is not percent-decoded; a param without
- * `=` is `""`, one with an empty name is dropped. `params` is absent
- * when none is left.
+ * pair on its first `=`; a param without `=` is `""`, one with an
+ * empty name is dropped. `params` is absent when none is left.
+ *
+ * The model and each param name and value are percent-decoded after
+ * the URI is split, so an escaped `?`, `&` or `#` is part of the text,
+ * never a separator: `x%3Fbase_url%3Dhttps%3A%2F%2Fevil` is a model of
+ * that literal text and sets no `base_url`. Only `%XX` is decoded; `+`
+ * stays `+`, so a key holding one survives. A malformed escape (or one
+ * that does not decode to UTF-8) is an error, as is a `base_url` or
+ * credential param (`api_key`, `token`, ...) named twice, whichever
+ * value would win; other params are last-wins. Build a URI from parts
+ * with {@link specURI}, never by concatenation: a raw `?` or `&` in a
+ * part still splits.
  *
  * Throws an {@link LLMError} (`empty URI`, `missing scheme in URI
- * "..."`, `empty scheme in URI "..."`) quoting `raw` with its
- * credentials masked by {@link redactURI}.
+ * "..."`, `empty scheme in URI "..."`, `malformed percent-escape in
+ * URI "..."`, `duplicate "name" param in URI "..."`) quoting `raw` with
+ * its credentials masked by {@link redactURI}.
  */
 export function parseURI(raw: string): URI {
   if (raw === "") throw new LLMError("empty URI");
@@ -37,7 +48,7 @@ export function parseURI(raw: string): URI {
   let params: Record<string, string> | undefined;
   const q = rest.indexOf("?");
   if (q >= 0) {
-    params = parseQuery(rest.slice(q + 1));
+    params = parseQuery(rest.slice(q + 1), raw);
     rest = rest.slice(0, q);
   }
 
@@ -52,24 +63,97 @@ export function parseURI(raw: string): URI {
     }
   }
 
-  const uri: URI = { scheme, model };
+  // Split first, decode after: an escaped separator stays text.
+  const decoded = percentDecode(model);
+  if (decoded === undefined) throw malformed(raw);
+  const uri: URI = { scheme, model: decoded };
   if (host !== "") uri.host = host;
   if (params && Object.keys(params).length > 0) uri.params = params;
   return uri;
 }
 
-function parseQuery(qs: string): Record<string, string> | undefined {
+function parseQuery(qs: string, raw: string): Record<string, string> | undefined {
   if (qs === "") return undefined;
   const m: Record<string, string> = {};
   for (const pair of qs.split("&")) {
     const eq = pair.indexOf("=");
-    const k = eq < 0 ? pair : pair.slice(0, eq);
-    const v = eq < 0 ? "" : pair.slice(eq + 1);
-    if (k === "") continue;
+    const rk = eq < 0 ? pair : pair.slice(0, eq);
+    const rv = eq < 0 ? "" : pair.slice(eq + 1);
+    if (rk === "") continue;
+    const k = percentDecode(rk);
+    const v = percentDecode(rv);
+    if (k === undefined || v === undefined) throw malformed(raw);
+    // Which of two security params wins must never depend on what a
+    // caller appended.
+    if (Object.prototype.hasOwnProperty.call(m, k) && (k === "base_url" || credentialParam(k))) {
+      throw new LLMError(`duplicate ${goQuote(k)} param in URI ${goQuote(redactURI(raw))}`);
+    }
     // An own property even for "__proto__": never the prototype.
     Object.defineProperty(m, k, { value: v, enumerable: true, writable: true, configurable: true });
   }
   return m;
+}
+
+function malformed(raw: string): LLMError {
+  return new LLMError(`malformed percent-escape in URI ${goQuote(redactURI(raw))}`);
+}
+
+/**
+ * Percent-decodes `s`: `%XX` only, `+` stays `+`. Undefined for an
+ * escape that is not two hex digits or whose bytes are not UTF-8.
+ *
+ * @internal
+ */
+export function percentDecode(s: string): string | undefined {
+  if (!s.includes("%")) return s;
+  if (/%(?![0-9A-Fa-f]{2})/.test(s)) return undefined;
+  try {
+    return s.replace(/(?:%[0-9A-Fa-f]{2})+/g, (run) => decodeURIComponent(run));
+  } catch {
+    return undefined;
+  }
+}
+
+const UNRESERVED = /[A-Za-z0-9\-._~]/;
+const enc = new TextEncoder();
+
+/**
+ * Percent-escapes everything but unreserved characters and those in
+ * `keep`, as UTF-8.
+ *
+ * @internal
+ */
+export function escapeExcept(s: string, keep: string): string {
+  let out = "";
+  for (const ch of s) {
+    if (UNRESERVED.test(ch) || (ch.length === 1 && keep.includes(ch))) {
+      out += ch;
+      continue;
+    }
+    for (const b of enc.encode(ch)) out += `%${b.toString(16).toUpperCase().padStart(2, "0")}`;
+  }
+  return out;
+}
+
+/**
+ * Escapes a param name or value as {@link parseURI} decodes it: `&`,
+ * `#`, `%`, `+` and `=` are escaped, `:` `/` `@` kept for readability.
+ *
+ * @internal
+ */
+export function escapeParam(s: string): string {
+  return escapeExcept(s, ":/@");
+}
+
+/**
+ * Escapes a model: everything but unreserved characters, `/` and `@`,
+ * so `:` cannot pass for a host:port and `?`, `&`, `#` and `%` stay
+ * text.
+ *
+ * @internal
+ */
+export function escapeModel(s: string): string {
+  return escapeExcept(s, "/@");
 }
 
 /** Go `net.SplitHostPort`: undefined where Go returns an error. */
