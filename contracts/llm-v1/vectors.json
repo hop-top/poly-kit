@@ -2546,6 +2546,162 @@
       },
       "want_uri": "anthropic://m?base_url=http://127.10.0.1:8080&api_key=fake-env-key",
       "refused": false
+    },
+    {
+      "name": "bound: default endpoint gets the env key",
+      "op": "apply",
+      "uri": "openai://m",
+      "yaml": "",
+      "env": {
+        "OPENAI_API_KEY": "fake-env-key"
+      },
+      "want_uri": "openai://m?api_key=fake-env-key",
+      "refused": false
+    },
+    {
+      "name": "bound: LLM_API_KEY on the default endpoint",
+      "op": "apply",
+      "uri": "openai://m",
+      "yaml": "",
+      "env": {
+        "LLM_API_KEY": "fake-universal-key"
+      },
+      "want_uri": "openai://m?api_key=fake-universal-key",
+      "refused": false
+    },
+    {
+      "name": "bound: same origin base_url counts as default",
+      "op": "apply",
+      "uri": "openai://m?base_url=https://API.openai.com:443/other",
+      "yaml": "",
+      "env": {
+        "OPENAI_API_KEY": "fake-env-key"
+      },
+      "want_uri": "openai://m?base_url=https://API.openai.com:443/other&api_key=fake-env-key",
+      "refused": false
+    },
+    {
+      "name": "bound: loopback base_url gets no key",
+      "op": "apply",
+      "uri": "openai://m?base_url=http://127.0.0.1:9/v1",
+      "yaml": "",
+      "env": {
+        "OPENAI_API_KEY": "fake-env-key"
+      },
+      "want_uri": "openai://m?base_url=http://127.0.0.1:9/v1",
+      "refused": false
+    },
+    {
+      "name": "bound: loopback URI host gets no key",
+      "op": "apply",
+      "uri": "openai://localhost:8000/m",
+      "yaml": "",
+      "env": {
+        "OPENAI_API_KEY": "fake-env-key"
+      },
+      "want_uri": "openai://localhost:8000/m",
+      "refused": false
+    },
+    {
+      "name": "bound: remote https base_url gets no key",
+      "op": "apply",
+      "uri": "openai://m?base_url=https://llm.corp.test/v1",
+      "yaml": "",
+      "env": {
+        "OPENAI_API_KEY": "fake-env-key"
+      },
+      "want_uri": "openai://m?base_url=https://llm.corp.test/v1",
+      "refused": false
+    },
+    {
+      "name": "bound: LLM_BASE_URL custom endpoint gets no key",
+      "op": "apply",
+      "uri": "openai://m",
+      "yaml": "",
+      "env": {
+        "OPENAI_API_KEY": "fake-env-key",
+        "LLM_BASE_URL": "http://127.0.0.1:9/v1"
+      },
+      "want_uri": "openai://m",
+      "refused": false
+    },
+    {
+      "name": "bound: llm.yaml base_url custom endpoint gets no key",
+      "op": "apply",
+      "uri": "openai://m",
+      "yaml": "providers:\n  openai:\n    base_url: https://llm.corp.test/v1\n",
+      "env": {
+        "OPENAI_API_KEY": "fake-env-key"
+      },
+      "want_uri": "openai://m",
+      "refused": false
+    },
+    {
+      "name": "bound: LLM_API_KEY not lent to a custom endpoint",
+      "op": "apply",
+      "uri": "openai://m?base_url=http://127.0.0.1:9/v1",
+      "yaml": "",
+      "env": {
+        "LLM_API_KEY": "fake-universal-key"
+      },
+      "want_uri": "openai://m?base_url=http://127.0.0.1:9/v1",
+      "refused": false
+    },
+    {
+      "name": "bound: api_key_env applies on a custom endpoint",
+      "op": "apply",
+      "uri": "openai://m?base_url=http://127.0.0.1:9/v1",
+      "yaml": "providers:\n  openai:\n    api_key_env: MY_COMPAT_KEY\n",
+      "env": {
+        "OPENAI_API_KEY": "fake-env-key",
+        "MY_COMPAT_KEY": "fake-compat-key"
+      },
+      "want_uri": "openai://m?base_url=http://127.0.0.1:9/v1&api_key=fake-compat-key",
+      "refused": false
+    },
+    {
+      "name": "bound: inline key outranks on a custom endpoint",
+      "op": "apply",
+      "uri": "openai://m?api_key=fake-inline&base_url=http://127.0.0.1:9/v1",
+      "yaml": "",
+      "env": {
+        "OPENAI_API_KEY": "fake-env-key"
+      },
+      "want_uri": "openai://m?api_key=fake-inline&base_url=http://127.0.0.1:9/v1",
+      "refused": false
+    },
+    {
+      "name": "bound: load on a custom endpoint, no key, not refused",
+      "op": "load",
+      "uri": "openai://m?base_url=http://127.0.0.1:9/v1",
+      "yaml": "",
+      "env": {
+        "OPENAI_API_KEY": "fake-env-key"
+      },
+      "want_uri": "",
+      "refused": false
+    },
+    {
+      "name": "bound: another openai-family scheme, loopback gets no key",
+      "op": "apply",
+      "uri": "groq://m?base_url=http://127.0.0.1:9/v1",
+      "yaml": "",
+      "env": {
+        "GROQ_API_KEY": "fake-env-key"
+      },
+      "want_uri": "groq://m?base_url=http://127.0.0.1:9/v1",
+      "refused": false
+    },
+    {
+      "name": "bound: another openai-family scheme, default endpoint",
+      "op": "apply",
+      "uri": "groq://m",
+      "yaml": "",
+      "env": {
+        "GROQ_API_KEY": "fake-env-key"
+      },
+      "want_uri": "groq://m?api_key=fake-env-key",
+      "refused": false
     }
   ],
   "credential_headers": [

@@ -646,7 +646,16 @@ func TestConformanceAnthropicError(t *testing.T) {
 func TestConformanceKeyEndpoint(t *testing.T) {
 	f := loadAnthropicConf(t)
 	require.NotEmpty(t, f.KeyEndpoint)
+	ran := 0
 	for _, v := range f.KeyEndpoint {
+		// The other schemes' vectors run in their adapter's package
+		// (go/ai/llm/openai), which holds that scheme's registration.
+		u, err := llm.ParseURI(v.URI)
+		require.NoError(t, err, v.Name)
+		if u.Scheme != "anthropic" {
+			continue
+		}
+		ran++
 		t.Run(v.Name, func(t *testing.T) {
 			clearAnthropicEnv(t)
 			unsetenv(t, "LLM_BASE_URL")
@@ -683,6 +692,7 @@ func TestConformanceKeyEndpoint(t *testing.T) {
 			assert.NoError(t, err)
 		})
 	}
+	require.NotZero(t, ran)
 }
 
 func TestConformanceCredentialHeaders(t *testing.T) {
