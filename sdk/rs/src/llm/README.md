@@ -2,10 +2,7 @@
 
 ## What it answers
 
-How a Rust tool talks to an LLM provider through one seam: completions,
-streaming, tool calls, selected by a `scheme://model` URI, with keys from
-the URI, llm.yaml, a secret store or the environment, a fallback chain and
-bus events. A port of Go `ai/llm` core, with the adapters below.
+How a Rust tool talks to an LLM provider through one seam: completions, streaming, tool calls, selected by a `scheme://model` URI, with keys from the URI, llm.yaml, a secret store or the environment, a fallback chain and bus events. A port of Go `ai/llm` core, with the adapters below.
 
 | Scheme | Module | Feature |
 |--------|--------|---------|
