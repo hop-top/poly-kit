@@ -1057,6 +1057,34 @@ llm.yaml. `llm.parse_router_config(extras, hermetic=True)` ignores the
 modes. In in-process mode the `routellm` Controller library may still
 read its own environment.
 
+`llm.parse_uri` splits the URI, then percent-decodes the model and every
+param name and value (`%XX` only: `+` stays `+`). An escaped separator is
+text: `x%3Fbase_url%3Dhttps%3A%2F%2Fevil` is a model of that literal name
+and sets no `base_url`. A malformed escape is an `llm.LLMError`, and so is
+a `base_url` or credential param (`api_key`, `token`, ...) named twice,
+whatever the spelling of its name; other repeats keep the last. Build a
+URI from parts with a `llm.Spec`, never by concatenation (a raw `?` or
+`&` in a model still adds params, and an `api_key` after a `base_url`
+follows it to that host):
+
+```python
+spec = llm.Spec(
+    scheme="openai",
+    model=user_model,  # any text
+    base_url="https://llm.corp.test/v1",
+    api_key=key,
+    params={"temperature": "0.2"},
+)
+provider = llm.resolve_spec(spec)    # as llm.resolve
+cfg = llm.load_config_spec(spec)     # as llm.load_config
+uri = spec.uri()                     # escaped; feeds apply_api_key etc.
+```
+
+A `Spec` resolves as the URI it renders to, with the same guards (where a
+key may go, base URL checks). `base_url` and `api_key` go in their own
+fields, not `params`. `llm.apply_api_key` escapes the key it adds, so one
+holding `&`, `?`, `#` or `%` reaches the adapter intact.
+
 The Python `Client` publishes no bus events: `on_request` and
 `on_response` run in process with the full request and response.
 `hop_top_kit.llm_events` builds the metadata-only payloads Go publishes
