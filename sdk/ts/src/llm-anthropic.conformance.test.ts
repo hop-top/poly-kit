@@ -49,6 +49,8 @@ import {
   type Usage,
 } from "./llm";
 import { AnthropicAdapter } from "./llm-anthropic";
+// Registers the openai-family schemes the key_endpoint vectors name.
+import "./llm-openai";
 import {
   fakeServer,
   isolateEnv,

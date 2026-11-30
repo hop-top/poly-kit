@@ -78,6 +78,9 @@ export const LLM_ENV = [
   "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
   "ANTHROPIC_WORKSPACE_ID", "LLM_BASE_URL", "LLM_API_KEY", "LLM_PROVIDER",
   "LLM_FALLBACK", "OPENAI_API_KEY", "ROUTELLM_BASE_URL",
+  // The other openai-family schemes' key variables.
+  "OPENROUTER_API_KEY", "XAI_API_KEY", "LMSTUDIO_API_KEY", "GROQ_API_KEY",
+  "TOGETHER_API_KEY", "FIREWORKS_API_KEY", "DEEPSEEK_API_KEY", "MISTRAL_API_KEY",
 ];
 
 /** Snapshots `keys`, clears them, and returns a restore function. */

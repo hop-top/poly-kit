@@ -36,7 +36,11 @@ export interface LoadOptions {
  *   variables (`<SCHEME>_API_KEY` unless its adapter declares others);
  *   `LLM_API_KEY` for a registered scheme that requires a key. Blank is
  *   unset everywhere; a blank `api_key` param is dropped. Found
- *   nowhere, it is left unset: the adapter reports it.
+ *   nowhere, it is left unset: the adapter reports it. A scheme
+ *   declaring `keyBoundToDefault` (the openai family) lends the last
+ *   two only on its default endpoint: on any other, only the URI's
+ *   `api_key`, llm.yaml `api_key` and `api_key_env` apply, and no key
+ *   is no error.
  * - baseURL: the URI's `base_url`; its host (`http://host:port`);
  *   `LLM_BASE_URL`; llm.yaml `base_url`.
  * - model: the URI's; llm.yaml `model`. extras: the block's other keys.

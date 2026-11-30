@@ -13,12 +13,14 @@ import {
   checkKeyEndpoint,
   declarationOf,
   isRegistered,
+  origin,
+  parseEndpoint,
   redactURI,
   trustedOrigin,
 } from "./llm-endpoint";
 import { LLMError } from "./llm-error";
 import { KeyEndpointError, MissingKeyError } from "./llm-errors";
-import { providerBlock, readLLMFile, type LLMFile } from "./llm-file";
+import { providerBlock, readLLMFile, type LLMFile, type LLMFileProvider } from "./llm-file";
 import { escapeParam, parseURI, percentDecode } from "./llm-uri";
 
 /** The universal key variable, lent to a scheme that requires a key. */
@@ -53,7 +55,10 @@ export function uriKey(u: URI): string | undefined {
  * {@link ProviderKey} or `<SCHEME>_API_KEY`); `LLM_API_KEY` for a
  * registered scheme that requires a key. A scheme no adapter serves
  * takes only what its own llm.yaml block names. Blank counts as unset
- * everywhere.
+ * everywhere. For a scheme declaring `keyBoundToDefault`, an endpoint
+ * other than its default leaves just the URI's `api_key`, llm.yaml
+ * `api_key` and the variable `api_key_env` names: no provider
+ * variable, no `LLM_API_KEY`, and no key is no error.
  */
 export function resolveKey(u: URI, file: LLMFile): ResolvedKey {
   const own = uriKey(u);
@@ -66,12 +71,19 @@ export function resolveKey(u: URI, file: LLMFile): ResolvedKey {
   if (block && !blankKey(block.apiKeyEnv)) {
     names = [block.apiKeyEnv, ...names.filter((n) => n !== block.apiKeyEnv)];
   }
+  let required = known && decl?.optional !== true;
+  if (customEndpoint(u, block)) {
+    // The ambient key is the default endpoint's: only the variable
+    // llm.yaml api_key_env names is the user's for this one, and a
+    // compatible server may take no key.
+    names = block && !blankKey(block.apiKeyEnv) ? [block.apiKeyEnv] : [];
+    required = false;
+  }
   if (names.length === 0) return { value: "", source: "" };
   for (const n of names) {
     const v = process.env[n];
     if (v !== undefined && !blankKey(v)) return { value: v, source: "env" };
   }
-  const required = known && decl?.optional !== true;
   if (!required) return { value: "", source: "" };
   const fb = process.env[FALLBACK_ENV_KEY];
   if (fb !== undefined && !blankKey(fb)) return { value: fb, source: "fallback" };
@@ -80,6 +92,24 @@ export function resolveKey(u: URI, file: LLMFile): ResolvedKey {
     source: "",
     missing: new MissingKeyError(u.scheme, u.model, [...names, FALLBACK_ENV_KEY]),
   };
+}
+
+/**
+ * Whether a request for `u` goes to an endpoint other than the default
+ * of a scheme declaring `keyBoundToDefault`: the one the URI names
+ * (`base_url` param, else host), else `LLM_BASE_URL`, else the llm.yaml
+ * block's `base_url`, in the order {@link loadConfig} applies them.
+ * Origins are compared; an endpoint that does not parse is custom.
+ */
+function customEndpoint(u: URI, block: LLMFileProvider | undefined): boolean {
+  const decl = declarationOf(u.scheme);
+  if (!decl?.keyBoundToDefault || !decl.baseURL) return false;
+  const cand = uriEndpoint(u) || process.env["LLM_BASE_URL"] || block?.baseURL || "";
+  if (cand === "") return false;
+  const c = parseEndpoint(cand);
+  if (!c) return true;
+  const d = parseEndpoint(decl.baseURL);
+  return !d || origin(c) !== origin(d);
 }
 
 /** The endpoint a URI itself names: its `base_url`, else its host. */

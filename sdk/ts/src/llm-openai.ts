@@ -700,8 +700,14 @@ function openaiFactory(cfg: ResolvedConfig): Provider {
 }
 
 for (const s of OPENAI_SCHEMES) {
+  const base = OPENAI_BASE_URLS[s] ?? OPENAI_DEFAULT_BASE_URL;
   register(s, openaiFactory, {
-    endpoints: [OPENAI_BASE_URLS[s] ?? OPENAI_DEFAULT_BASE_URL],
+    endpoints: [base],
+    // The hosted key belongs to the hosted endpoint: a server named by
+    // another base URL (vLLM, llama.cpp, LiteLLM) gets only a key set
+    // for it.
+    baseURL: base,
+    keyBoundToDefault: true,
     // LM Studio's local server takes no key: none is resolved for it.
     ...(s === "lmstudio" ? { key: { envVars: [], optional: true } } : {}),
   });
