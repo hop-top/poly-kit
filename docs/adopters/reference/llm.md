@@ -36,6 +36,40 @@ scheme://model[?param=val]
 | `routellm` | RouteLLM | Complete, Stream (routed) |
 | `triton` | NVIDIA Triton | Score (inference) |
 
+### Building a URI from parts
+
+`ParseURI` splits the query on the first `?` and each `&`, then
+percent-decodes the model and every param name and value (`%XX` only:
+`+` stays `+`, so a key holding one survives). An escaped separator is
+text: `x%3Fbase_url%3Dhttps%3A%2F%2Fevil` is a model of that literal
+name and sets no `base_url`. A malformed escape is an error, and so is
+a `base_url` or credential param (`api_key`, `token`, ...) named twice.
+
+Decoding cannot protect a URI built by concatenation: a model name
+holding a raw `?base_url=...&` still adds params, and an `api_key`
+after it follows `base_url` to that host. Name the parts in a
+`llm.Spec` instead; nothing is concatenated:
+
+```go
+spec := llm.Spec{
+    Scheme:  "openai",
+    Model:   userModel, // any text
+    BaseURL: "https://llm.corp.test/v1",
+    APIKey:  key,
+    Params:  map[string]string{"temperature": "0.2"},
+}
+p, err := llm.ResolveSpec(spec)        // as llm.Resolve
+cfg, err := llm.LoadConfigSpec(spec)   // as llm.LoadConfig
+uri, err := spec.URI()                 // escaped; feeds ApplyAPIKey etc.
+```
+
+A `Spec` resolves as the URI it renders to, with every guard of the
+URI path: [where a key may go](#where-a-key-may-go), the hosted key
+kept to the provider's default endpoint, the base URL checks.
+`base_url` and `api_key` go in `BaseURL` and `APIKey`, not `Params`.
+`ApplyAPIKey` escapes the key it adds, so one holding `&`, `?`, `#` or
+`%` reaches the adapter intact.
+
 ### Local servers
 
 Local schemes default to the server's documented address, so a bare

@@ -329,16 +329,13 @@ func ApplyAPIKey(ctx context.Context, store secret.Store, uri string) (string, e
 	}
 	value := res.Value
 
-	// ParseURI splits the query on & and does not unescape, so a key
-	// holding either separator cannot travel as a param intact.
-	if strings.ContainsAny(value, "&?#") {
-		return "", fmt.Errorf("llm: %s API key contains a character a provider URI cannot carry (& ? #)", parsed.Scheme)
-	}
+	// The value travels escaped: ParseURI decodes it, so a key holding
+	// a separator or a "%" arrives intact.
 	sep := "?"
 	if strings.Contains(uri, "?") {
 		sep = "&"
 	}
-	return uri + sep + "api_key=" + value, nil
+	return uri + sep + "api_key=" + escapeParam(value), nil
 }
 
 // lookupKey consults store then environment for each name, then the

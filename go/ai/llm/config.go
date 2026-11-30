@@ -7,9 +7,11 @@ package llm
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -103,6 +105,16 @@ type PoolEntry struct {
 // The scheme is required. The model may be empty. Host:port is detected
 // when the authority portion contains a colon followed by digits.
 //
+// The model and each param name and value are percent-decoded after
+// the URI is split, so an escaped "?", "&" or "#" is part of the text,
+// never a separator: "x%3Fbase_url%3Dhttps%3A%2F%2Fevil" is a model
+// of that literal text and sets no base_url. Only %XX is decoded; "+"
+// stays "+", so a key holding one survives. A malformed escape is an
+// error, as is a base_url or credential param (api_key, token, ...)
+// named twice, whichever value would win. Build a URI from parts with
+// [Spec.URI], never by concatenation: a raw "?" or "&" in a part
+// still splits.
+//
 // Errors quote raw with its credentials masked by [RedactURI].
 func ParseURI(raw string) (URI, error) {
 	if raw == "" {
@@ -124,7 +136,10 @@ func ParseURI(raw string) (URI, error) {
 	// Split off query params.
 	var params map[string]string
 	if qIdx := strings.Index(rest, "?"); qIdx >= 0 {
-		params = parseQuery(rest[qIdx+1:])
+		var err error
+		if params, err = parseQuery(rest[qIdx+1:]); err != nil {
+			return URI{}, fmt.Errorf("%w in URI %q", err, RedactURI(raw))
+		}
 		rest = rest[:qIdx]
 	}
 
@@ -144,6 +159,12 @@ func ParseURI(raw string) (URI, error) {
 		model = rest
 	}
 
+	// Split first, decode after: an escaped separator stays text.
+	model, err := url.PathUnescape(model)
+	if err != nil {
+		return URI{}, fmt.Errorf("malformed percent-escape in URI %q", RedactURI(raw))
+	}
+
 	return URI{
 		Scheme: scheme,
 		Model:  model,
@@ -152,19 +173,33 @@ func ParseURI(raw string) (URI, error) {
 	}, nil
 }
 
-// parseQuery splits key=val&key2=val2 into a map.
-func parseQuery(q string) map[string]string {
+// parseQuery splits key=val&key2=val2 into a map, percent-decoding
+// names and values. A base_url or credential param named twice is an
+// error: which one wins must never depend on what a caller appended.
+func parseQuery(q string) (map[string]string, error) {
 	if q == "" {
-		return nil
+		return nil, nil
 	}
 	m := make(map[string]string)
 	for _, pair := range strings.Split(q, "&") {
-		k, v, _ := strings.Cut(pair, "=")
-		if k != "" {
-			m[k] = v
+		rk, rv, _ := strings.Cut(pair, "=")
+		if rk == "" {
+			continue
 		}
+		k, err := url.PathUnescape(rk)
+		if err != nil {
+			return nil, errors.New("malformed percent-escape")
+		}
+		v, err := url.PathUnescape(rv)
+		if err != nil {
+			return nil, errors.New("malformed percent-escape")
+		}
+		if _, dup := m[k]; dup && (k == "base_url" || credentialParam(k)) {
+			return nil, fmt.Errorf("duplicate %q param", k)
+		}
+		m[k] = v
 	}
-	return m
+	return m, nil
 }
 
 // LoadConfig resolves the full provider configuration for uri. Each

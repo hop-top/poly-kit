@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -194,7 +195,11 @@ func stripURIParam(raw, name string) string {
 	q += scheme + 3
 	var kept []string
 	for _, pair := range strings.Split(raw[q+1:], "&") {
-		if k, _, _ := strings.Cut(pair, "="); k != name {
+		k, _, _ := strings.Cut(pair, "=")
+		if dk, err := url.PathUnescape(k); err == nil {
+			k = dk
+		}
+		if k != name {
 			kept = append(kept, pair)
 		}
 	}

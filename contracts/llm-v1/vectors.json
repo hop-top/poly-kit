@@ -2355,7 +2355,7 @@
     {
       "name": "adversarial: percent-encoded host",
       "op": "apply",
-      "uri": "anthropic://m?base_url=https://api%2Eanthropic.com",
+      "uri": "anthropic://m?base_url=https://api%252Eanthropic.com",
       "yaml": "",
       "env": {
         "ANTHROPIC_API_KEY": "fake-env-key"
