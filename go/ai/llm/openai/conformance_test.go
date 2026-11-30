@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -612,4 +613,127 @@ func TestConformanceOpenAILimits(t *testing.T) {
 			assert.NoError(t, err)
 		})
 	}
+}
+
+// keyEndpointVector is one key_endpoint vector.
+type keyEndpointVector struct {
+	Name    string            `json:"name"`
+	Op      string            `json:"op"`
+	URI     string            `json:"uri"`
+	YAML    string            `json:"yaml"`
+	Env     map[string]string `json:"env"`
+	WantURI string            `json:"want_uri"`
+	Refused bool              `json:"refused"`
+}
+
+// loadKeyEndpointConf decodes the key_endpoint section strictly.
+func loadKeyEndpointConf(t *testing.T) []keyEndpointVector {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Clean(openaiConfPath))
+	require.NoError(t, err)
+	var all map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(raw, &all))
+	dec := json.NewDecoder(bytes.NewReader(all["key_endpoint"]))
+	dec.DisallowUnknownFields()
+	var vs []keyEndpointVector
+	require.NoError(t, dec.Decode(&vs))
+	require.NotEmpty(t, vs)
+	return vs
+}
+
+// keyEndpointRunner reports which Go runner takes a key_endpoint
+// vector by its scheme: the anthropic package runs "anthropic", this
+// one every scheme this adapter registers. Anything else has no runner.
+func keyEndpointRunner(t *testing.T, v keyEndpointVector) string {
+	t.Helper()
+	u, err := llm.ParseURI(v.URI)
+	require.NoError(t, err, v.Name)
+	switch {
+	case u.Scheme == "anthropic":
+		return "anthropic"
+	case slices.Contains(llm.Schemes(), u.Scheme):
+		return "openai"
+	}
+	return ""
+}
+
+// Every key_endpoint vector runs in exactly one Go runner.
+func TestConformanceKeyEndpointCovered(t *testing.T) {
+	for _, v := range loadKeyEndpointConf(t) {
+		assert.NotEmpty(t, keyEndpointRunner(t, v),
+			"%s: scheme of %q is covered by no Go runner", v.Name, v.URI)
+	}
+}
+
+// clearKeyEnv unsets every variable that could carry a key or an
+// endpoint into a vector: the universal ones, each openai-family
+// scheme's own and OPENAI_*, and any the vectors set themselves.
+func clearKeyEnv(t *testing.T, vs []keyEndpointVector) {
+	t.Helper()
+	names := []string{llm.FallbackEnvKey, "LLM_BASE_URL", "LLM_PROVIDER",
+		"OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_ORG_ID", "OPENAI_PROJECT_ID"}
+	for _, s := range llm.Schemes() {
+		up := strings.ToUpper(strings.ReplaceAll(s, "-", "_"))
+		names = append(names, up+"_API_KEY", up+"_BASE_URL")
+		if k, ok := llm.ProviderKeyFor(s + "://m"); ok {
+			names = append(names, k.EnvVars...)
+		}
+	}
+	for _, v := range vs {
+		for k := range v.Env {
+			names = append(names, k)
+		}
+	}
+	for _, k := range names {
+		t.Setenv(k, "")
+		require.NoError(t, os.Unsetenv(k))
+	}
+}
+
+func TestConformanceKeyEndpoint(t *testing.T) {
+	vs := loadKeyEndpointConf(t)
+	ran := 0
+	for _, v := range vs {
+		if keyEndpointRunner(t, v) != "openai" {
+			continue
+		}
+		ran++
+		t.Run(v.Name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("XDG_CACHE_HOME", t.TempDir()) // no aim catalog
+			llm.ResetDefaultRegistry()
+			t.Cleanup(llm.ResetDefaultRegistry)
+			clearKeyEnv(t, vs)
+			dir := t.TempDir()
+			t.Setenv("XDG_CONFIG_HOME", dir)
+			if v.YAML != "" {
+				require.NoError(t, os.MkdirAll(filepath.Join(dir, "hop"), 0o750))
+				require.NoError(t, os.WriteFile(filepath.Join(dir, "hop", "llm.yaml"), []byte(v.YAML), 0o600))
+			}
+			for k, val := range v.Env {
+				t.Setenv(k, val)
+			}
+			var err error
+			switch v.Op {
+			case "apply":
+				var got string
+				got, err = llm.ApplyAPIKey(context.Background(), nil, v.URI)
+				if !v.Refused {
+					assert.Equal(t, v.WantURI, got)
+				}
+			case "load":
+				_, err = llm.LoadConfig(v.URI)
+			case "resolve":
+				_, err = llm.Resolve(v.URI)
+			default:
+				t.Fatalf("unknown op %q", v.Op)
+			}
+			if v.Refused {
+				assert.ErrorIs(t, err, llm.ErrKeyEndpoint)
+				return
+			}
+			assert.NoError(t, err)
+		})
+	}
+	require.NotZero(t, ran)
 }

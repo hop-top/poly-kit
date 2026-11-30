@@ -84,13 +84,26 @@ _ERROR_FIELDS = {"reason", "name", "other"}
 # The key error vectors run with; no error text may hold it.
 CONF_KEY = "conf-key-must-not-leak"
 
-# Environment the anthropic adapter and config loading read; cleared so
-# the host's own settings never reach a vector.
+# Environment the adapters and config loading read; cleared so the
+# host's own settings never reach a vector. Any other variable a
+# key_endpoint vector names is cleared too (see ``clean_env``).
 _ENV_VARS = (
     "ANTHROPIC_API_KEY",
     "ANTHROPIC_BASE_URL",
     "ANTHROPIC_AUTH_TOKEN",
     "ANTHROPIC_WORKSPACE_ID",
+    "OPENAI_API_KEY",
+    "OPENAI_BASE_URL",
+    "OPENAI_ORG_ID",
+    "OPENAI_PROJECT_ID",
+    "OPENROUTER_API_KEY",
+    "XAI_API_KEY",
+    "GROQ_API_KEY",
+    "TOGETHER_API_KEY",
+    "FIREWORKS_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "MISTRAL_API_KEY",
+    "LMSTUDIO_API_KEY",
     "LLM_API_KEY",
     "LLM_BASE_URL",
     "LLM_PROVIDER",
@@ -118,7 +131,8 @@ def _cases(section: str) -> list[Any]:
 
 @pytest.fixture
 def clean_env(monkeypatch, tmp_path):
-    for k in _ENV_VARS:
+    named = {k for v in _VECTORS["key_endpoint"] for k in v["env"]}
+    for k in (*_ENV_VARS, *sorted(named)):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     return tmp_path

@@ -1184,6 +1184,11 @@ mod anthropic {
         let c = load();
         assert!(!c.key_endpoint.is_empty());
         for v in &c.key_endpoint {
+            // The openai-family schemes are registered by feature
+            // `llm-openai`; without it only the anthropic vectors can run.
+            if !cfg!(feature = "llm-openai") && !v.uri.starts_with("anthropic://") {
+                continue;
+            }
             let file = ConfigFile::parse(&v.yaml).unwrap();
             let vars = v.env.clone();
             let env = move |k: &str| vars.get(k).cloned();
