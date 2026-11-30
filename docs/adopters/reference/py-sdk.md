@@ -1098,7 +1098,15 @@ llm.yaml.
 Transport rules, every adapter:
 
 - **Keys**: `api_key` URI param, `LLM_API_KEY`, llm.yaml
-  `providers.<scheme>.api_key`, then `<SCHEME>_API_KEY`. A key not from
+  `providers.<scheme>.api_key`, the variable its `api_key_env` names,
+  then `<SCHEME>_API_KEY`. The `openai` adapter's schemes keep their
+  hosted key (`LLM_API_KEY`, `<SCHEME>_API_KEY`) for their default
+  endpoint: when the URI (`base_url`, host form), `LLM_BASE_URL` or the
+  llm.yaml block's `base_url` names another endpoint, loopback included,
+  only the URI's `api_key`, llm.yaml `api_key` and `api_key_env` apply,
+  and no key is no error. An endpoint with the default's origin counts
+  as the default; an unparseable one is custom. `llm.register(...,
+  base_url=, key_bound_to_default=True)` opts an adapter in. A key not from
   the URI reaches an endpoint the URI names (`?base_url=`, host form)
   only when it is loopback or the same origin as the adapter's default,
   llm.yaml `base_url` or `LLM_BASE_URL`; no key goes over plain http to a

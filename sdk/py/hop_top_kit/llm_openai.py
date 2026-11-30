@@ -708,7 +708,11 @@ def _register() -> None:
 
     for s in SCHEMES:
         with contextlib.suppress(llm.LLMError):
-            llm.register(s, _factory, endpoints=[DEFAULT_BASE_URLS.get(s, OPENAI_BASE_URL)])
+            base = DEFAULT_BASE_URLS.get(s, OPENAI_BASE_URL)
+            # The hosted key belongs to the hosted endpoint: a server named
+            # by another base URL (vLLM, llama.cpp, LiteLLM) gets only a key
+            # set for it.
+            llm.register(s, _factory, endpoints=[base], base_url=base, key_bound_to_default=True)
 
 
 _register()
