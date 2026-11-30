@@ -127,9 +127,9 @@ func New(cfg llm.ResolvedConfig) (llm.Provider, error) {
 		Hermetic:  cfg.Hermetic,
 		Transport: cfg.Transport,
 	}
-	// The inner adapter applies the tool-name mode and the size caps
-	// the URI asks for.
-	for _, k := range []string{llm.ToolNamesParam, "max_body_bytes", "max_event_bytes"} {
+	// The inner adapter applies the tool-name mode, the size caps and
+	// the retry count the URI asks for.
+	for _, k := range []string{llm.ToolNamesParam, "max_body_bytes", "max_event_bytes", llm.MaxRetriesParam} {
 		if v, ok := cfg.Provider.Params[k]; ok {
 			if innerCfg.Provider.Params == nil {
 				innerCfg.Provider.Params = map[string]string{}

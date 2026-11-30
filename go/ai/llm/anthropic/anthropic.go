@@ -83,6 +83,13 @@ func New(cfg llm.ResolvedConfig) (llm.Provider, error) {
 		// host the server names.
 		option.WithHTTPClient(httpClient(cfg)),
 	}
+	retries, retriesSet, err := llm.MaxRetriesOf(cfg.Provider.Params)
+	if err != nil {
+		return nil, fmt.Errorf("anthropic: %w", err)
+	}
+	if retriesSet {
+		opts = append(opts, option.WithMaxRetries(retries))
+	}
 	// A hermetic adapter reads no environment variable.
 	env := os.LookupEnv
 	if cfg.Hermetic {

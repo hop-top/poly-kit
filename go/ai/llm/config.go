@@ -180,8 +180,9 @@ func parseQuery(q string) map[string]string {
 //     ("http://host:port"); LLM_BASE_URL; llm.yaml base_url. The
 //     adapter's own default is left to [Resolve] and the adapter.
 //   - Model: the URI's model; llm.yaml model.
-//   - Params: the URI's query params. Extras: the llm.yaml block's
-//     other keys.
+//   - Params: the URI's query params, plus max_retries from the llm.yaml
+//     block where the URI sets none (a value that is not a non-negative
+//     integer is an error). Extras: the llm.yaml block's other keys.
 //
 // The llm.yaml block is the one [ProviderSettingsFor] finds, so an
 // alias ("fireworks-ai") reads its provider's block.
@@ -218,9 +219,12 @@ func LoadConfig(uri string) (ResolvedConfig, error) {
 	// The config file block configuring the scheme, an alias's
 	// included (see ProviderSettingsFor).
 	var pc ProviderConfig
+	var fileRetries string
+	var fileRetriesSet bool
 	if fp, _, ok := findBlock(cf, DefaultRegistry.blockNamesFor(ctx, parsed.Scheme)); ok {
 		pc.BaseURL = fp.BaseURL
 		pc.Model = fp.Model
+		fileRetries, fileRetriesSet = blockMaxRetries(fp.Extra)
 		if len(fp.Extra) > 0 {
 			pc.Extras = fp.Extra
 		}
@@ -254,6 +258,17 @@ func LoadConfig(uri string) (ResolvedConfig, error) {
 		for k, v := range parsed.Params {
 			pc.Params[k] = v
 		}
+	}
+
+	// max_retries: the URI's param outranks the file's.
+	if _, inURI := parsed.Params[MaxRetriesParam]; !inURI && fileRetriesSet {
+		if pc.Params == nil {
+			pc.Params = map[string]string{}
+		}
+		pc.Params[MaxRetriesParam] = fileRetries
+	}
+	if _, _, err := MaxRetriesOf(pc.Params); err != nil {
+		return ResolvedConfig{}, fmt.Errorf("llm: %s: %w", parsed.Scheme, err)
 	}
 
 	if err := CheckKeyEndpoint(parsed.Scheme, pc.APIKey, pc.BaseURL); err != nil {
