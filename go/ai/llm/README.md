@@ -49,6 +49,7 @@ fmt.Println(resp.Content)
   instead of sending it as plain text:
   [Tool calling](../../../docs/adopters/reference/llm.md#tool-calling).
 - Tool names: any `ToolDef.Name` (`pane.open`) goes out in a form the provider accepts and comes back original in every `ToolCall`; empty, duplicate and colliding names fail with `*errors.ErrToolName` before sending; `?tool_names=strict` checks instead of rewriting: [Tool names](../../../docs/adopters/reference/llm.md#tool-names).
+- Retries: `anthropic`, `openai` and `routellm` let the SDK retry (twice by default); `?max_retries=N` or `llm.yaml` `max_retries` sets the count, `0` sends each call once with no retry sleep: [Retries](../../../docs/adopters/reference/llm.md#retries).
 - Replay `resp.ToolCalls` verbatim: `ToolCall.ProviderData` holds
   provider-opaque state keyed by adapter (Gemini thought signatures
   under `google`) that the provider requires back; each adapter reads

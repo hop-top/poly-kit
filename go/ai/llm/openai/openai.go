@@ -152,6 +152,13 @@ func New(cfg llm.ResolvedConfig) (llm.Provider, error) {
 		// host the server names.
 		option.WithHTTPClient(httpClient(cfg)),
 	}
+	retries, retriesSet, err := llm.MaxRetriesOf(cfg.Provider.Params)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", provider, err)
+	}
+	if retriesSet {
+		opts = append(opts, option.WithMaxRetries(retries))
+	}
 	if cfg.Hermetic {
 		// The SDK reads these from OPENAI_ORG_ID and OPENAI_PROJECT_ID;
 		// a hermetic adapter sends neither.

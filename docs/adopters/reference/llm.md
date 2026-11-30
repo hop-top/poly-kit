@@ -404,6 +404,22 @@ and fails a name the provider rejects with reason `invalid`, before
 sending. `tool_names=sanitize` is the default; any other value fails
 `Resolve`.
 
+### Retries
+
+`anthropic`, `openai` (every scheme it serves) and `routellm`, through
+its `openai` adapter, let their SDK retry a failed request (connection
+error, 408, 409, 429, 5xx): twice by default, sleeping 0.5s then 1s
+without regard to the context. The `max_retries` provider param sets
+the count: `openai://gpt-4o?max_retries=0` sends each call once, with no
+retry sleep. Unset keeps the SDK default. The value is a non-negative
+integer; anything else fails `Resolve` (and `LoadConfig`).
+
+Set it in the URI or in a `llm.yaml` provider block
+(`providers.openai.max_retries: 0`, read by `LoadConfig`); the URI
+outranks the file. The other adapters (`google`, `ollama`, `triton`)
+never retry: the param is ignored there, as any param an adapter does
+not read is.
+
 ### Thinking and prompt caching
 
 `Request.Thinking = &llm.ThinkingConfig{BudgetTokens: n}` enables
@@ -859,6 +875,7 @@ Each field, highest precedence first:
 | `APIKey` | as [Provider keys](#provider-keys) resolves it, no secret store: URI `api_key`, `llm.yaml` `api_key` / `api_key_env`, the provider's variables, `LLM_API_KEY` (required keys only); empty when found nowhere. A [blank](#blank-keys) URI `api_key` is dropped from `URI.Params` and `Params` |
 | `BaseURL` | URI `?base_url=`, URI host (`http://host:port`), `LLM_BASE_URL`, `llm.yaml` `base_url` |
 | `Model` | URI model, `llm.yaml` `model` |
+| `Params["max_retries"]` | URI `?max_retries=`, `llm.yaml` `max_retries`; a value that is not a non-negative integer fails `LoadConfig` |
 
 The URI is the caller's own choice and outranks everything, as in
 `llm.Resolve`, which reads the URI alone: for a URI naming its key or
