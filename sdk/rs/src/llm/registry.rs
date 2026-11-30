@@ -37,6 +37,19 @@ pub struct Declaration {
     /// Further base URLs that may receive the scheme's key when a URI
     /// names them, such as the adapter's own default. Compared by origin.
     pub endpoints: Vec<String>,
+    /// Makes the scheme's ambient credentials (its provider variables,
+    /// the secret store under their names, and `LLM_API_KEY`) belong to
+    /// [`Declaration::base_url`] alone (Go `KeyBoundToDefault`). When the
+    /// URI names another endpoint (a host or `base_url` param), or
+    /// `LLM_BASE_URL` or the llm.yaml block's `base_url` does, none of
+    /// them is lent: only a key the caller set for that endpoint
+    /// resolves, namely the URI's `api_key`, llm.yaml `api_key`, or the
+    /// variable llm.yaml `api_key_env` names. No key then is no error: a
+    /// compatible server may take none. An endpoint sharing `base_url`'s
+    /// origin (scheme, host, port) counts as the default; one that does
+    /// not parse is custom. Needs `base_url`; set it for adapters whose
+    /// hosted key must not reach a self-hosted compatible server.
+    pub key_bound_to_default: bool,
 }
 
 #[derive(Clone)]

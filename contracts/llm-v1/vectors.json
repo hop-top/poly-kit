@@ -2256,6 +2256,18 @@
       "refused": false
     },
     {
+      "name": "unbound scheme keeps its env key with a loopback LLM_BASE_URL",
+      "op": "apply",
+      "uri": "anthropic://m",
+      "yaml": "",
+      "env": {
+        "ANTHROPIC_API_KEY": "fake-env-key",
+        "LLM_BASE_URL": "http://127.0.0.1:9/v1"
+      },
+      "want_uri": "anthropic://m?api_key=fake-env-key",
+      "refused": false
+    },
+    {
       "name": "loopback http base_url",
       "op": "apply",
       "uri": "anthropic://m?base_url=http://127.0.0.1:8080",
