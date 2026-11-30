@@ -373,6 +373,11 @@ describe("llm-v1 conformance: key_endpoint", () => {
     it(v.name, () => {
       strictKeys(v, ["name", "op", "uri", "yaml", "env", "want_uri", "refused"], v.name);
       useLLMYaml(v.yaml);
+      // Whatever a vector sets is cleared first and restored after, so
+      // a variable outside the isolated list (api_key_env names) never
+      // leaks between vectors.
+      const restoreVec = isolateEnv(Object.keys(v.env));
+      cleanups.push(restoreVec);
       Object.assign(process.env, v.env);
       let got: string | undefined;
       let err: unknown;

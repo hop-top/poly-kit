@@ -217,11 +217,9 @@ describe("applyAPIKey", () => {
     );
   });
 
-  it("refuses a key a URI cannot carry", () => {
+  it("carries a key holding separators escaped", () => {
     process.env["KITA_API_KEY"] = "k&x";
-    expect(() => applyAPIKey("kita://m")).toThrow(
-      "llm: kita API key contains a character a provider URI cannot carry (& ? #)"
-    );
+    expect(applyAPIKey("kita://m")).toBe("kita://m?api_key=k%26x");
   });
 
   it("never quotes its input on a parse error", () => {

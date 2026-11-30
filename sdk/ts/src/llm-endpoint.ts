@@ -74,7 +74,8 @@ const CREDENTIAL_SUFFIXES = [
   "_signature", "_credential", "_credentials",
 ];
 
-function credentialParam(name: string): boolean {
+/** @internal Whether a param named `name` carries a credential. */
+export function credentialParam(name: string): boolean {
   try {
     name = decodeURIComponent(name.replace(/\+/g, " "));
   } catch {

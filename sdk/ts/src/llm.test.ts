@@ -110,9 +110,9 @@ describe("parseURI", () => {
     expect(() => parseURI("")).toThrow("empty URI");
   });
 
-  it("keeps param values as written: no percent-decoding", () => {
+  it("percent-decodes param values", () => {
     const uri = parseURI("openai://gpt-4?base_url=https%3A%2F%2Fx.test&flag");
-    expect(uri.params).toEqual({ base_url: "https%3A%2F%2Fx.test", flag: "" });
+    expect(uri.params).toEqual({ base_url: "https://x.test", flag: "" });
   });
 
   it("takes an IPv6 host form", () => {

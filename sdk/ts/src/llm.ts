@@ -57,6 +57,7 @@ import {
 } from "./llm-endpoint";
 import { loadConfig, type LoadOptions } from "./llm-config";
 import { parseURI } from "./llm-uri";
+import { specURI, type Spec } from "./llm-spec";
 export {
   checkKeyEndpoint,
   credentialsTrusted,
@@ -65,6 +66,7 @@ export {
 } from "./llm-endpoint";
 export { loadConfig, parseURI, type LoadOptions };
 export { applyAPIKey } from "./llm-keys";
+export { loadConfigSpec, specURI, type Spec } from "./llm-spec";
 export {
   requestStartedPayload,
   responseReceivedPayload,
@@ -755,6 +757,14 @@ export function resolve(uriStr: string, opts: LoadOptions = {}): Provider {
     throw new ProviderNotFoundError(cfg.uri.scheme);
   }
   return factory(cfg);
+}
+
+/**
+ * {@link resolve} for a {@link Spec}: the Spec's parts are escaped
+ * into the URI, so no part can add a param of its own.
+ */
+export function resolveSpec(s: Spec, opts: LoadOptions = {}): Provider {
+  return resolve(specURI(s), opts);
 }
 
 /** Clear the registry (for tests). */

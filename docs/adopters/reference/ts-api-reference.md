@@ -1150,10 +1150,22 @@ Same as Go ([`llm.md`](llm.md)), pinned by `contracts/llm-v1`
 
 - `parseURI('scheme://[host:port/]model[?params]')`: the model may be
   empty; a first segment that splits as `host:port` is the host
-  (`ollama://[::1]:11434/llama3`). The query splits on `&` and is not
-  percent-decoded; `?flag` is `flag: ""`. Errors (`LLMError`): `empty
-  URI`, `missing scheme in URI "..."`, `empty scheme in URI "..."`,
-  quoting the input with credentials masked.
+  (`ollama://[::1]:11434/llama3`). The query splits on `&`; `?flag` is
+  `flag: ""`. The model and each param name and value are
+  percent-decoded after the split (`%XX` only, `+` stays `+`), so an
+  escaped `?`, `&` or `#` is text, never a separator. A `base_url` or
+  credential param (`api_key`, `token`, ...) named twice is an error;
+  other repeats are last-wins. Errors (`LLMError`): `empty URI`,
+  `missing scheme in URI "..."`, `empty scheme in URI "..."`,
+  `malformed percent-escape in URI "..."`, `duplicate "name" param in
+  URI "..."`, quoting the input with credentials masked.
+- `Spec` (`{ scheme, model?, baseURL?, apiKey?, params? }`) names a
+  provider by its parts: build a URI from parts with `specURI(spec)`,
+  never by concatenation, or a model holding `?` or `&` injects params
+  (a `base_url` that takes the key elsewhere). `resolveSpec(spec)` and
+  `loadConfigSpec(spec)` are `resolve` and `loadConfig` for the URI it
+  renders, with the same guards. `base_url` and `api_key` in `params`
+  are an error.
 - `loadConfig(uri?)` reads `{configDir('hop')}/llm.yaml` (`default`,
   `fallback`, `providers.<scheme>`: `api_key`, `api_key_env`,
   `base_url`, `model`; other keys become `provider.extras`) on each
@@ -1169,8 +1181,8 @@ Same as Go ([`llm.md`](llm.md)), pinned by `contracts/llm-v1`
   llm.yaml `fallback`.
 - `resolve(uri)` is `loadConfig` plus the adapter, so it resolves the
   key too (Go: `ApplyAPIKey`, then `Resolve`).
-- `applyAPIKey(uri)` returns `uri` with the resolved key appended as
-  `api_key` (unchanged when it has one or the scheme takes none); a
+- `applyAPIKey(uri)` returns `uri` with the resolved key appended,
+  escaped, as `api_key` (unchanged when it has one or the scheme takes none); a
   required key found nowhere throws `MissingKeyError` (`envVars` lists
   every variable consulted).
 
