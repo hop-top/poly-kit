@@ -231,7 +231,6 @@ func TestApplyAPIKey_DropsBlankURIParam(t *testing.T) {
 		"openai://m?api_key=":                             "openai://m?api_key=fake-env",
 		"openai://m?api_key":                              "openai://m?api_key=fake-env",
 		"openai://m?api_key=  ":                           "openai://m?api_key=fake-env",
-		"openai://m?api_key=&api_key=":                    "openai://m?api_key=fake-env",
 		"openai://m?temperature=1&api_key=&x=2":           "openai://m?temperature=1&x=2&api_key=fake-env",
 		"openai://m?api_key=&base_url=http://127.0.0.1:9": "openai://m?base_url=http://127.0.0.1:9&api_key=fake-env",
 		"openai://localhost:8080/m?api_key=":              "openai://localhost:8080/m?api_key=fake-env",

@@ -431,10 +431,14 @@ func TestApplyAPIKey_ErrorsNeverCarryKeys(t *testing.T) {
 	assert.NotErrorIs(t, err, llm.ErrMissingKey)
 	assert.NotContains(t, err.Error(), "fake-secret-in-uri")
 
+	// A key holding a separator travels escaped, and decodes intact.
 	t.Setenv("OPENAI_API_KEY", "fake&secret")
-	_, err = llm.ApplyAPIKey(ctx, nil, "openai://gpt-4.1-nano")
-	require.Error(t, err, "a key that would split the query is rejected")
-	assert.NotContains(t, err.Error(), "fake&secret")
+	got, err := llm.ApplyAPIKey(ctx, nil, "openai://gpt-4.1-nano")
+	require.NoError(t, err)
+	assert.NotContains(t, got, "fake&secret")
+	u, err := llm.ParseURI(got)
+	require.NoError(t, err)
+	assert.Equal(t, "fake&secret", u.Params["api_key"])
 }
 
 // End to end: a URI-form model reaches the provider with the scheme's
