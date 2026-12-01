@@ -1,0 +1,902 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hop.top/kit/contracts/kv-v1/atomic.json",
+  "version": "v1",
+  "note": "Atomic compare-and-swap and bounded int64 increment for kit/storage/kv (Go memory and sqlite CompareAndSwapper and Incrementer). Every port replays each scenario against a fresh store: steps run in order. `cas` expects `expected_hex` (null = no live entry) and reports `swapped`; `incr` adds `delta` and reports `applied` and `value` (the new value, or the current one when refused), or fails with `error` (`not_integer` or `overflow`); `ceiling` omitted means none; `ttl_ms` 0 means no expiry. int64 fields are decimal strings so every JSON parser keeps them exact. `get` expects `value_hex` (null = absent); `put` is a plain no-expiry write; `sleep_ms` waits real time. Short expiry is a 1 ms TTL plus a 50 ms sleep, as in ttl.json. Keys and values are hex.",
+  "scenarios": [
+    {
+      "name": "cas_absent_on_absent_swaps",
+      "note": "Expecting absent on a key nobody holds: the swap wins.",
+      "steps": [
+        {
+          "op": "cas",
+          "key_hex": "6b",
+          "expected_hex": null,
+          "value_hex": "6669727374",
+          "ttl_ms": 0,
+          "swapped": true
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": "6669727374"
+        }
+      ]
+    },
+    {
+      "name": "cas_absent_on_present_fails",
+      "note": "Expecting absent on a live key: refused, value untouched.",
+      "steps": [
+        {
+          "op": "put",
+          "key_hex": "6b",
+          "value_hex": "6f6c64"
+        },
+        {
+          "op": "cas",
+          "key_hex": "6b",
+          "expected_hex": null,
+          "value_hex": "6e6577",
+          "ttl_ms": 0,
+          "swapped": false
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": "6f6c64"
+        }
+      ]
+    },
+    {
+      "name": "cas_match_swaps",
+      "note": "The live value equals the expectation: replaced.",
+      "steps": [
+        {
+          "op": "put",
+          "key_hex": "6b",
+          "value_hex": "6f6c64"
+        },
+        {
+          "op": "cas",
+          "key_hex": "6b",
+          "expected_hex": "6f6c64",
+          "value_hex": "6e6577",
+          "ttl_ms": 0,
+          "swapped": true
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": "6e6577"
+        }
+      ]
+    },
+    {
+      "name": "cas_mismatch_fails",
+      "note": "The live value differs from the expectation: refused, value untouched.",
+      "steps": [
+        {
+          "op": "put",
+          "key_hex": "6b",
+          "value_hex": "6f6c64"
+        },
+        {
+          "op": "cas",
+          "key_hex": "6b",
+          "expected_hex": "6f74686572",
+          "value_hex": "6e6577",
+          "ttl_ms": 0,
+          "swapped": false
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": "6f6c64"
+        }
+      ]
+    },
+    {
+      "name": "cas_value_on_absent_fails",
+      "note": "Expecting a value on a key nobody holds: refused, nothing created.",
+      "steps": [
+        {
+          "op": "cas",
+          "key_hex": "6b",
+          "expected_hex": "6f6c64",
+          "value_hex": "6e6577",
+          "ttl_ms": 0,
+          "swapped": false
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": null
+        }
+      ]
+    },
+    {
+      "name": "cas_expired_counts_as_absent",
+      "note": "An expired entry is absent: a value expectation fails, an absent expectation wins.",
+      "steps": [
+        {
+          "op": "cas",
+          "key_hex": "6b",
+          "expected_hex": null,
+          "value_hex": "6f6c64",
+          "ttl_ms": 1,
+          "swapped": true
+        },
+        {
+          "op": "sleep_ms",
+          "ms": 50
+        },
+        {
+          "op": "cas",
+          "key_hex": "6b",
+          "expected_hex": "6f6c64",
+          "value_hex": "78",
+          "ttl_ms": 0,
+          "swapped": false
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": null
+        },
+        {
+          "op": "cas",
+          "key_hex": "6b",
+          "expected_hex": null,
+          "value_hex": "6e6577",
+          "ttl_ms": 0,
+          "swapped": true
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": "6e6577"
+        }
+      ]
+    },
+    {
+      "name": "cas_empty_value_is_present",
+      "note": "An empty value is a live entry, distinct from absent, and can be expected.",
+      "steps": [
+        {
+          "op": "cas",
+          "key_hex": "6b",
+          "expected_hex": null,
+          "value_hex": "",
+          "ttl_ms": 0,
+          "swapped": true
+        },
+        {
+          "op": "cas",
+          "key_hex": "6b",
+          "expected_hex": null,
+          "value_hex": "78",
+          "ttl_ms": 0,
+          "swapped": false
+        },
+        {
+          "op": "cas",
+          "key_hex": "6b",
+          "expected_hex": "",
+          "value_hex": "79",
+          "ttl_ms": 0,
+          "swapped": true
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": "79"
+        }
+      ]
+    },
+    {
+      "name": "cas_new_value_carries_ttl",
+      "note": "The swapped-in value takes the ttl given with it.",
+      "steps": [
+        {
+          "op": "put",
+          "key_hex": "6b",
+          "value_hex": "6f6c64"
+        },
+        {
+          "op": "cas",
+          "key_hex": "6b",
+          "expected_hex": "6f6c64",
+          "value_hex": "6e6577",
+          "ttl_ms": 1,
+          "swapped": true
+        },
+        {
+          "op": "sleep_ms",
+          "ms": 50
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": null
+        }
+      ]
+    },
+    {
+      "name": "cas_keys_are_independent",
+      "note": "Another key's value does not satisfy the expectation; a swap on one key leaves the other.",
+      "steps": [
+        {
+          "op": "put",
+          "key_hex": "61",
+          "value_hex": "31"
+        },
+        {
+          "op": "put",
+          "key_hex": "62",
+          "value_hex": "32"
+        },
+        {
+          "op": "cas",
+          "key_hex": "61",
+          "expected_hex": "32",
+          "value_hex": "33",
+          "ttl_ms": 0,
+          "swapped": false
+        },
+        {
+          "op": "cas",
+          "key_hex": "61",
+          "expected_hex": "31",
+          "value_hex": "33",
+          "ttl_ms": 0,
+          "swapped": true
+        },
+        {
+          "op": "get",
+          "key_hex": "61",
+          "value_hex": "33"
+        },
+        {
+          "op": "get",
+          "key_hex": "62",
+          "value_hex": "32"
+        }
+      ]
+    },
+    {
+      "name": "incr_missing_counts_as_zero",
+      "note": "A missing key starts at 0; the stored value is canonical ASCII decimal.",
+      "steps": [
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "5",
+          "ttl_ms": 0,
+          "applied": true,
+          "value": "5"
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": "35"
+        }
+      ]
+    },
+    {
+      "name": "incr_accumulates_and_goes_negative",
+      "note": "Deltas add; a negative delta subtracts below zero.",
+      "steps": [
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "5",
+          "ttl_ms": 0,
+          "applied": true,
+          "value": "5"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "3",
+          "ttl_ms": 0,
+          "applied": true,
+          "value": "8"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "-10",
+          "ttl_ms": 0,
+          "applied": true,
+          "value": "-2"
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": "2d32"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "0",
+          "ttl_ms": 0,
+          "applied": true,
+          "value": "-2"
+        }
+      ]
+    },
+    {
+      "name": "incr_zero_on_missing_stores_zero",
+      "note": "A zero delta on a missing key stores 0.",
+      "steps": [
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "0",
+          "ttl_ms": 0,
+          "applied": true,
+          "value": "0"
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": "30"
+        }
+      ]
+    },
+    {
+      "name": "incr_expired_counts_as_zero",
+      "note": "An expired entry is absent, whatever it held: counting restarts at 0.",
+      "steps": [
+        {
+          "op": "cas",
+          "key_hex": "6b",
+          "expected_hex": null,
+          "value_hex": "616263",
+          "ttl_ms": 1,
+          "swapped": true
+        },
+        {
+          "op": "incr",
+          "key_hex": "6a",
+          "delta": "7",
+          "ttl_ms": 1,
+          "applied": true,
+          "value": "7"
+        },
+        {
+          "op": "sleep_ms",
+          "ms": 50
+        },
+        {
+          "op": "get",
+          "key_hex": "6a",
+          "value_hex": null
+        },
+        {
+          "op": "incr",
+          "key_hex": "6a",
+          "delta": "1",
+          "ttl_ms": 0,
+          "applied": true,
+          "value": "1"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "2",
+          "ttl_ms": 0,
+          "applied": true,
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "name": "incr_ceiling_refuses_and_reports_current",
+      "note": "A positive delta that would pass the ceiling is refused, changes nothing and reports the current value; reaching the ceiling exactly is allowed.",
+      "steps": [
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "8",
+          "ttl_ms": 0,
+          "ceiling": "10",
+          "applied": true,
+          "value": "8"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "3",
+          "ttl_ms": 0,
+          "ceiling": "10",
+          "applied": false,
+          "value": "8"
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": "38"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "2",
+          "ttl_ms": 0,
+          "ceiling": "10",
+          "applied": true,
+          "value": "10"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "1",
+          "ttl_ms": 0,
+          "ceiling": "10",
+          "applied": false,
+          "value": "10"
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": "3130"
+        }
+      ]
+    },
+    {
+      "name": "incr_ceiling_refusal_on_missing_creates_nothing",
+      "note": "Refused on a missing key: reports 0 and the key stays absent.",
+      "steps": [
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "11",
+          "ttl_ms": 60000,
+          "ceiling": "10",
+          "applied": false,
+          "value": "0"
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": null
+        }
+      ]
+    },
+    {
+      "name": "incr_ceiling_does_not_bound_decrements",
+      "note": "Zero and negative deltas are never refused by the ceiling, even above it.",
+      "steps": [
+        {
+          "op": "put",
+          "key_hex": "6b",
+          "value_hex": "3135"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "-2",
+          "ttl_ms": 0,
+          "ceiling": "10",
+          "applied": true,
+          "value": "13"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "0",
+          "ttl_ms": 0,
+          "ceiling": "10",
+          "applied": true,
+          "value": "13"
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": "3133"
+        }
+      ]
+    },
+    {
+      "name": "incr_overflow_is_error",
+      "note": "A result outside int64 is an error, not a wrap, and changes nothing; it is checked before the ceiling.",
+      "steps": [
+        {
+          "op": "put",
+          "key_hex": "6869",
+          "value_hex": "39323233333732303336383534373735383037"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6869",
+          "delta": "1",
+          "ttl_ms": 0,
+          "error": "overflow"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6869",
+          "delta": "1",
+          "ttl_ms": 0,
+          "ceiling": "10",
+          "error": "overflow"
+        },
+        {
+          "op": "get",
+          "key_hex": "6869",
+          "value_hex": "39323233333732303336383534373735383037"
+        },
+        {
+          "op": "put",
+          "key_hex": "6c6f",
+          "value_hex": "2d39323233333732303336383534373735383038"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6c6f",
+          "delta": "-1",
+          "ttl_ms": 0,
+          "error": "overflow"
+        },
+        {
+          "op": "get",
+          "key_hex": "6c6f",
+          "value_hex": "2d39323233333732303336383534373735383038"
+        },
+        {
+          "op": "incr",
+          "key_hex": "7a",
+          "delta": "9223372036854775807",
+          "ttl_ms": 0,
+          "applied": true,
+          "value": "9223372036854775807"
+        },
+        {
+          "op": "incr",
+          "key_hex": "7a",
+          "delta": "0",
+          "ttl_ms": 0,
+          "applied": true,
+          "value": "9223372036854775807"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6d",
+          "delta": "-9223372036854775808",
+          "ttl_ms": 0,
+          "applied": true,
+          "value": "-9223372036854775808"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6d",
+          "delta": "9223372036854775807",
+          "ttl_ms": 0,
+          "applied": true,
+          "value": "-1"
+        }
+      ]
+    },
+    {
+      "name": "incr_not_integer_is_error",
+      "note": "A live value that is not canonical decimal int64 (optional '-', no leading zeros, no '+', no spaces, no '-0', in range) is an error and changes nothing; checked before the ceiling.",
+      "steps": [
+        {
+          "op": "put",
+          "key_hex": "6e30",
+          "value_hex": "616263"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6e30",
+          "delta": "1",
+          "ttl_ms": 0,
+          "error": "not_integer"
+        },
+        {
+          "op": "get",
+          "key_hex": "6e30",
+          "value_hex": "616263"
+        },
+        {
+          "op": "put",
+          "key_hex": "6e31",
+          "value_hex": ""
+        },
+        {
+          "op": "incr",
+          "key_hex": "6e31",
+          "delta": "1",
+          "ttl_ms": 0,
+          "error": "not_integer"
+        },
+        {
+          "op": "get",
+          "key_hex": "6e31",
+          "value_hex": ""
+        },
+        {
+          "op": "put",
+          "key_hex": "6e32",
+          "value_hex": "303037"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6e32",
+          "delta": "1",
+          "ttl_ms": 0,
+          "error": "not_integer"
+        },
+        {
+          "op": "get",
+          "key_hex": "6e32",
+          "value_hex": "303037"
+        },
+        {
+          "op": "put",
+          "key_hex": "6e33",
+          "value_hex": "2b31"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6e33",
+          "delta": "1",
+          "ttl_ms": 0,
+          "error": "not_integer"
+        },
+        {
+          "op": "get",
+          "key_hex": "6e33",
+          "value_hex": "2b31"
+        },
+        {
+          "op": "put",
+          "key_hex": "6e34",
+          "value_hex": "2031"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6e34",
+          "delta": "1",
+          "ttl_ms": 0,
+          "error": "not_integer"
+        },
+        {
+          "op": "get",
+          "key_hex": "6e34",
+          "value_hex": "2031"
+        },
+        {
+          "op": "put",
+          "key_hex": "6e35",
+          "value_hex": "3120"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6e35",
+          "delta": "1",
+          "ttl_ms": 0,
+          "error": "not_integer"
+        },
+        {
+          "op": "get",
+          "key_hex": "6e35",
+          "value_hex": "3120"
+        },
+        {
+          "op": "put",
+          "key_hex": "6e36",
+          "value_hex": "2d30"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6e36",
+          "delta": "1",
+          "ttl_ms": 0,
+          "error": "not_integer"
+        },
+        {
+          "op": "get",
+          "key_hex": "6e36",
+          "value_hex": "2d30"
+        },
+        {
+          "op": "put",
+          "key_hex": "6e37",
+          "value_hex": "312e35"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6e37",
+          "delta": "1",
+          "ttl_ms": 0,
+          "error": "not_integer"
+        },
+        {
+          "op": "get",
+          "key_hex": "6e37",
+          "value_hex": "312e35"
+        },
+        {
+          "op": "put",
+          "key_hex": "6e38",
+          "value_hex": "39323233333732303336383534373735383038"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6e38",
+          "delta": "1",
+          "ttl_ms": 0,
+          "error": "not_integer"
+        },
+        {
+          "op": "get",
+          "key_hex": "6e38",
+          "value_hex": "39323233333732303336383534373735383038"
+        },
+        {
+          "op": "put",
+          "key_hex": "6e39",
+          "value_hex": "2d39323233333732303336383534373735383039"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6e39",
+          "delta": "1",
+          "ttl_ms": 0,
+          "error": "not_integer"
+        },
+        {
+          "op": "get",
+          "key_hex": "6e39",
+          "value_hex": "2d39323233333732303336383534373735383039"
+        },
+        {
+          "op": "put",
+          "key_hex": "6e3130",
+          "value_hex": "30783130"
+        },
+        {
+          "op": "incr",
+          "key_hex": "6e3130",
+          "delta": "1",
+          "ttl_ms": 0,
+          "error": "not_integer"
+        },
+        {
+          "op": "get",
+          "key_hex": "6e3130",
+          "value_hex": "30783130"
+        },
+        {
+          "op": "put",
+          "key_hex": "63",
+          "value_hex": "616263"
+        },
+        {
+          "op": "incr",
+          "key_hex": "63",
+          "delta": "1",
+          "ttl_ms": 0,
+          "ceiling": "0",
+          "error": "not_integer"
+        }
+      ]
+    },
+    {
+      "name": "incr_then_cas",
+      "note": "Compare-and-swap sees the exact bytes increment stored, and increment reads what compare-and-swap wrote.",
+      "steps": [
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "1",
+          "ttl_ms": 0,
+          "applied": true,
+          "value": "1"
+        },
+        {
+          "op": "cas",
+          "key_hex": "6b",
+          "expected_hex": "31",
+          "value_hex": "3431",
+          "ttl_ms": 0,
+          "swapped": true
+        },
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "1",
+          "ttl_ms": 0,
+          "applied": true,
+          "value": "42"
+        },
+        {
+          "op": "cas",
+          "key_hex": "6b",
+          "expected_hex": "3432",
+          "value_hex": "78",
+          "ttl_ms": 0,
+          "swapped": true
+        },
+        {
+          "op": "incr",
+          "key_hex": "6b",
+          "delta": "1",
+          "ttl_ms": 0,
+          "error": "not_integer"
+        }
+      ]
+    },
+    {
+      "name": "ttl_on_live_entries",
+      "note": "Increment's ttl applies only when it creates the entry: a live counter keeps its expiry (a), and one with no expiry keeps none (b). Compare-and-swap replaces the expiry: ttl 0 stores with none (c). 1100 ms lives through the second step even where expiry has second granularity; 2100 ms is past it everywhere.",
+      "steps": [
+        {
+          "op": "incr",
+          "key_hex": "61",
+          "delta": "1",
+          "ttl_ms": 1100,
+          "applied": true,
+          "value": "1"
+        },
+        {
+          "op": "incr",
+          "key_hex": "61",
+          "delta": "1",
+          "ttl_ms": 60000,
+          "applied": true,
+          "value": "2"
+        },
+        {
+          "op": "put",
+          "key_hex": "62",
+          "value_hex": "35"
+        },
+        {
+          "op": "incr",
+          "key_hex": "62",
+          "delta": "1",
+          "ttl_ms": 1,
+          "applied": true,
+          "value": "6"
+        },
+        {
+          "op": "cas",
+          "key_hex": "63",
+          "expected_hex": null,
+          "value_hex": "78",
+          "ttl_ms": 1100,
+          "swapped": true
+        },
+        {
+          "op": "cas",
+          "key_hex": "63",
+          "expected_hex": "78",
+          "value_hex": "79",
+          "ttl_ms": 0,
+          "swapped": true
+        },
+        {
+          "op": "sleep_ms",
+          "ms": 2100
+        },
+        {
+          "op": "get",
+          "key_hex": "61",
+          "value_hex": null
+        },
+        {
+          "op": "get",
+          "key_hex": "62",
+          "value_hex": "36"
+        },
+        {
+          "op": "get",
+          "key_hex": "63",
+          "value_hex": "79"
+        }
+      ]
+    }
+  ]
+}

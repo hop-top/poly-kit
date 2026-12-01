@@ -9,6 +9,7 @@ opened through `go/storage/sqldb`. Wrong package for write-heavy Go-only state (
 
 - `kv.Config{Backend: "sqlite", Path: "cache.db"}` after a blank import of this package; `Path` is required
 - `PutWithTTL`: `*Store` is a `kv.TTLStore`; expired rows are swept lazily on writes. The only cross-language `kv` backend.
+- counters or values several processes update: `*Store` is a `kv.CompareAndSwapper` (one `UPDATE`/upsert statement) and `kv.Incrementer` (one `BEGIN IMMEDIATE` transaction), atomic across processes sharing the file under WAL
 
 ## Quick start
 
@@ -32,6 +33,7 @@ fmt.Println(keys)
 ## Contract
 
 - Registered as `"sqlite"` via `kv.RegisterBackendContext`. No dial, so an offline context never refuses it. Tests: embedded, `go test ./go/storage/kv/sqlite/`.
+- Values, counters included, bind as BLOB; a counter is ASCII decimal (`"42"`), so `Get` and other ports read it. `atomic_test.go` races helper processes on one file. Corpus: [`contracts/kv-v1/atomic.json`](../../../../contracts/kv-v1/atomic.json).
 - Keys bind as TEXT, never BLOB. Corpus: [`contracts/kv-v1/keys.json`](../../../../contracts/kv-v1/keys.json); `crosslang_test.go` exchanges it with Rust under `KV_CROSSLANG=1` (`make test-parity-kv`, needs `cargo`). The storage-class case always runs.
 
 ## Neighbours

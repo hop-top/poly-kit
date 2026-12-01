@@ -7,6 +7,7 @@
 package memory
 
 import (
+	"bytes"
 	"container/list"
 	"context"
 	"errors"
@@ -14,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"hop.top/kit/go/storage/kv"
 )
 
 // DefaultMaxBytes is the budget a Store holds when [WithMaxBytes] does
@@ -42,7 +45,8 @@ func WithMaxBytes(n int64) Option {
 	}
 }
 
-// Store implements kv.Store and kv.TTLStore in memory. Safe for
+// Store implements kv.Store, kv.TTLStore, kv.TTLInserter,
+// kv.CompareAndSwapper and kv.Incrementer in memory. Safe for
 // concurrent use.
 type Store struct {
 	mu       sync.Mutex
@@ -123,15 +127,94 @@ func (s *Store) put(ctx context.Context, key string, value []byte, ttl time.Dura
 	return s.putLocked(key, value, ttl)
 }
 
+// CompareAndSwap stores value under key until ttl has passed (zero or
+// less: no expiry) if the key's live entry matches the expectation —
+// absent when exists is false, equal to old when it is true — and
+// reports whether it stored. The check and the write happen under one
+// lock.
+func (s *Store) CompareAndSwap(ctx context.Context, key string, old []byte, exists bool, value []byte, ttl time.Duration) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return false, ErrClosed
+	}
+	e := s.liveLocked(key)
+	if (e != nil) != exists || (e != nil && !bytes.Equal(e.value, old)) {
+		return false, nil
+	}
+	if err := s.putLocked(key, value, ttl); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// Increment adds delta to the integer under key, refusing a positive
+// delta that would pass ceiling, as [kv.Incrementer] specifies. The
+// read and the write happen under one lock.
+func (s *Store) Increment(ctx context.Context, key string, delta, ceiling int64, ttl time.Duration) (int64, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, false, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return 0, false, ErrClosed
+	}
+	var cur int64
+	var expires time.Time
+	if e := s.liveLocked(key); e != nil {
+		n, err := kv.DecodeInt(e.value)
+		if err != nil {
+			return 0, false, err
+		}
+		cur, expires = n, e.expires
+	} else if ttl > 0 {
+		expires = s.now().Add(ttl)
+	}
+	next, applied, err := kv.AddInt(cur, delta, ceiling)
+	if err != nil || !applied {
+		return next, applied, err
+	}
+	if err := s.storeLocked(&entry{key: key, value: kv.EncodeInt(next), expires: expires}); err != nil {
+		return 0, false, err
+	}
+	return next, true, nil
+}
+
+// liveLocked returns the live entry under key, or nil, dropping an
+// expired one; s.mu is held.
+func (s *Store) liveLocked(key string) *entry {
+	el, ok := s.items[key]
+	if !ok {
+		return nil
+	}
+	e := el.Value.(*entry)
+	if s.expired(e) {
+		s.remove(el)
+		return nil
+	}
+	return e
+}
+
 // putLocked stores the entry; s.mu is held and the store is open.
 func (s *Store) putLocked(key string, value []byte, ttl time.Duration) error {
 	e := &entry{key: key, value: append([]byte(nil), value...)}
-	if e.cost() > s.maxBytes {
-		return ErrValueTooLarge
-	}
 	if ttl > 0 {
 		e.expires = s.now().Add(ttl)
 	}
+	return s.storeLocked(e)
+}
+
+// storeLocked inserts e, replacing any entry under its key; s.mu is held
+// and the store is open.
+func (s *Store) storeLocked(e *entry) error {
+	if e.cost() > s.maxBytes {
+		return ErrValueTooLarge
+	}
+	key := e.key
 	if el, ok := s.items[key]; ok {
 		s.remove(el)
 	}
