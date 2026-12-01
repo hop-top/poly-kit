@@ -1,6 +1,7 @@
 package util
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -109,20 +110,21 @@ func parseForward(s string, now time.Time) (time.Time, error) {
 	}
 	// single-letter unit: compact suffix ("m" minutes, "M" months)
 	if len(unitStr) == 1 {
-		if t, ok := addShortUnit(now, n, unitStr[0]); ok {
-			return t, nil
+		t, err := addShortUnit(now, n, unitStr[0])
+		if errors.Is(err, errUnknownSuffix) {
+			return time.Time{},
+				fmt.Errorf("timeutil: unknown unit %q", unitStr)
 		}
-		return time.Time{},
-			fmt.Errorf("timeutil: unknown unit %q", unitStr)
+		return t, err
 	}
 	unit := strings.TrimSuffix(unitStr, "s")
 	switch unit {
 	case "second":
-		return now.Add(time.Duration(n) * time.Second), nil
+		return addDuration(now, 1, n, time.Second)
 	case "minute":
-		return now.Add(time.Duration(n) * time.Minute), nil
+		return addDuration(now, 1, n, time.Minute)
 	case "hour":
-		return now.Add(time.Duration(n) * time.Hour), nil
+		return addDuration(now, 1, n, time.Hour)
 	case "day":
 		return now.AddDate(0, 0, n), nil
 	case "week":
@@ -155,25 +157,28 @@ func compactSplit(s string) int {
 	return i
 }
 
+var errUnknownSuffix = errors.New("unknown suffix")
+
 // addShortUnit adds n of the compact unit suffix (s m h d w M y) to now.
-func addShortUnit(now time.Time, n int, suffix byte) (time.Time, bool) {
+// An unrecognised suffix is errUnknownSuffix.
+func addShortUnit(now time.Time, n int, suffix byte) (time.Time, error) {
 	switch suffix {
 	case 's':
-		return now.Add(time.Duration(n) * time.Second), true
+		return addDuration(now, 1, n, time.Second)
 	case 'm':
-		return now.Add(time.Duration(n) * time.Minute), true
+		return addDuration(now, 1, n, time.Minute)
 	case 'h':
-		return now.Add(time.Duration(n) * time.Hour), true
+		return addDuration(now, 1, n, time.Hour)
 	case 'd':
-		return now.AddDate(0, 0, n), true
+		return now.AddDate(0, 0, n), nil
 	case 'w':
-		return now.AddDate(0, 0, n*7), true
+		return now.AddDate(0, 0, n*7), nil
 	case 'M':
-		return addMonthsClamped(now, n), true
+		return addMonthsClamped(now, n), nil
 	case 'y':
-		return addYearsClamped(now, n), true
+		return addYearsClamped(now, n), nil
 	}
-	return time.Time{}, false
+	return time.Time{}, errUnknownSuffix
 }
 
 // parseShortForward parses "+Nd", "+Nh", etc.
@@ -186,11 +191,7 @@ func parseShortForward(s string, now time.Time) (time.Time, error) {
 	if err != nil || n <= 0 {
 		return time.Time{}, fmt.Errorf("invalid")
 	}
-	t, ok := addShortUnit(now, n, s[len(s)-1])
-	if !ok {
-		return time.Time{}, fmt.Errorf("unknown suffix")
-	}
-	return t, nil
+	return addShortUnit(now, n, s[len(s)-1])
 }
 
 // parseNextWeekday returns the next occurrence of the named weekday.
