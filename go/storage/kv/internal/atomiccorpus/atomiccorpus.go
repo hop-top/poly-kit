@@ -33,6 +33,7 @@ type step struct {
 	ValueHex    *string `json:"value_hex"`
 	ExpectedHex *string `json:"expected_hex"`
 	TTLMs       int64   `json:"ttl_ms"`
+	TTLNs       int64   `json:"ttl_ns"`
 	Swapped     bool    `json:"swapped"`
 	Delta       string  `json:"delta"`
 	Ceiling     *string `json:"ceiling"`
@@ -103,7 +104,7 @@ func Run(t *testing.T, open func(t *testing.T) Store) {
 			s := open(t)
 			for i, st := range sc.Steps {
 				key := string(unhex(t, st.KeyHex))
-				ttl := time.Duration(st.TTLMs) * time.Millisecond
+				ttl := time.Duration(st.TTLMs)*time.Millisecond + time.Duration(st.TTLNs)
 				switch st.Op {
 				case "cas":
 					var old []byte

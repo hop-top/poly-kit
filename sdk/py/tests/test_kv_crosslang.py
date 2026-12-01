@@ -223,7 +223,7 @@ def test_atomic_corpus(scenario: dict[str, Any], tmp_path: Path) -> None:
             where = f"{scenario['name']} step {i}"
             key = bytes.fromhex(step.get("key_hex", ""))
             value = step.get("value_hex")
-            ttl = step.get("ttl_ms", 0) / 1000
+            ttl = step.get("ttl_ms", 0) / 1_000 + step.get("ttl_ns", 0) / 1_000_000_000
             op = step["op"]
             if op == "cas":
                 expected = step["expected_hex"]

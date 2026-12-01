@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hop.top/kit/contracts/kv-v1/atomic.json",
   "version": "v1",
-  "note": "Atomic compare-and-swap and bounded int64 increment for kit/storage/kv (Go memory and sqlite CompareAndSwapper and Incrementer). Every port replays each scenario against a fresh store: steps run in order. `cas` expects `expected_hex` (null = no live entry) and reports `swapped`; `incr` adds `delta` and reports `applied` and `value` (the new value, or the current one when refused), or fails with `error` (`not_integer` or `overflow`); `ceiling` omitted means none; `ttl_ms` 0 means no expiry. int64 fields are decimal strings so every JSON parser keeps them exact. `get` expects `value_hex` (null = absent); `put` is a plain no-expiry write; `sleep_ms` waits real time. Short expiry is a 1 ms TTL plus a 50 ms sleep, as in ttl.json. Keys and values are hex.",
+  "note": "Atomic compare-and-swap and bounded int64 increment for kit/storage/kv (Go memory and sqlite CompareAndSwapper and Incrementer). Every port replays each scenario against a fresh store: steps run in order. `cas` expects `expected_hex` (null = no live entry) and reports `swapped`; `incr` adds `delta` and reports `applied` and `value` (the new value, or the current one when refused), or fails with `error` (`not_integer` or `overflow`); `ceiling` omitted means none; `ttl_ms` 0 or less means no expiry; `ttl_ns`, when present, adds nanoseconds to `ttl_ms`. int64 fields are decimal strings so every JSON parser keeps them exact. `get` expects `value_hex` (null = absent); `put` is a plain no-expiry write; `sleep_ms` waits real time. Short expiry is a 1 ms TTL plus a 50 ms sleep, as in ttl.json. Keys and values are hex.",
   "scenarios": [
     {
       "name": "cas_absent_on_absent_swaps",
@@ -895,6 +895,125 @@
           "op": "get",
           "key_hex": "63",
           "value_hex": "79"
+        }
+      ]
+    },
+    {
+      "name": "ttl_non_positive_means_no_expiry",
+      "note": "Compare-and-swap and increment read any ttl of zero or less as no expiry, the most negative included.",
+      "steps": [
+        {
+          "op": "cas",
+          "key_hex": "61",
+          "expected_hex": null,
+          "value_hex": "31",
+          "ttl_ms": -1,
+          "swapped": true
+        },
+        {
+          "op": "cas",
+          "key_hex": "62",
+          "expected_hex": null,
+          "value_hex": "31",
+          "ttl_ms": -9223372036854,
+          "swapped": true
+        },
+        {
+          "op": "incr",
+          "key_hex": "63",
+          "delta": "1",
+          "ttl_ms": -1,
+          "applied": true,
+          "value": "1"
+        },
+        {
+          "op": "sleep_ms",
+          "ms": 50
+        },
+        {
+          "op": "get",
+          "key_hex": "61",
+          "value_hex": "31"
+        },
+        {
+          "op": "get",
+          "key_hex": "62",
+          "value_hex": "31"
+        },
+        {
+          "op": "get",
+          "key_hex": "63",
+          "value_hex": "31"
+        }
+      ]
+    },
+    {
+      "name": "ttl_smallest_positive_expires",
+      "note": "A positive ttl never means no expiry, however short. 1 ns is the smallest Go duration; under the store's millisecond resolution it expires at once. A port whose ttl type is finer than a nanosecond rounds a smaller positive ttl up to one (its own tests cover that, since no fixture value can carry it to Go).",
+      "steps": [
+        {
+          "op": "cas",
+          "key_hex": "61",
+          "expected_hex": null,
+          "value_hex": "31",
+          "ttl_ms": 0,
+          "ttl_ns": 1,
+          "swapped": true
+        },
+        {
+          "op": "incr",
+          "key_hex": "62",
+          "delta": "1",
+          "ttl_ms": 0,
+          "ttl_ns": 1,
+          "applied": true,
+          "value": "1"
+        },
+        {
+          "op": "sleep_ms",
+          "ms": 50
+        },
+        {
+          "op": "get",
+          "key_hex": "61",
+          "value_hex": null
+        },
+        {
+          "op": "get",
+          "key_hex": "62",
+          "value_hex": null
+        }
+      ]
+    },
+    {
+      "name": "ttl_largest_stays_live",
+      "note": "The largest whole-millisecond ttl a Go duration holds (about 292 years) stores a live entry; the expiry saturates rather than failing.",
+      "steps": [
+        {
+          "op": "cas",
+          "key_hex": "61",
+          "expected_hex": null,
+          "value_hex": "31",
+          "ttl_ms": 9223372036854,
+          "swapped": true
+        },
+        {
+          "op": "incr",
+          "key_hex": "62",
+          "delta": "1",
+          "ttl_ms": 9223372036854,
+          "applied": true,
+          "value": "1"
+        },
+        {
+          "op": "get",
+          "key_hex": "61",
+          "value_hex": "31"
+        },
+        {
+          "op": "get",
+          "key_hex": "62",
+          "value_hex": "31"
         }
       ]
     }
