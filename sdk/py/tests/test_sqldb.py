@@ -527,3 +527,91 @@ def test_migrate_from_racing_processes_applies_each_version_once(tmp_path: Path)
         assert conn.execute("SELECT version FROM v ORDER BY version").fetchall() == [(1,), (2,)]
     finally:
         conn.close()
+
+
+def test_migrate_outwaits_a_short_busy_timeout(tmp_path: Path) -> None:
+    # Another connection holds the write lock for 300 ms; the migration waits
+    # for it under a 1 ms busy timeout, which the connection keeps afterwards.
+    path = tmp_path / "db.sqlite"
+    conn = sqldb.open(Options(path=str(path), busy_timeout=1))
+    try:
+        holder = hold_write_lock(path, 0.3)
+        try:
+            sqldb.migrate(conn, "v", {1: "CREATE TABLE items (id TEXT PRIMARY KEY)"})
+        finally:
+            holder.join()
+        assert pragma(conn, "busy_timeout") == 1
+        assert conn.execute("SELECT version FROM v").fetchall() == [(1,)]
+    finally:
+        conn.close()
+
+
+def test_migrate_keeps_a_longer_busy_timeout(tmp_path: Path) -> None:
+    conn = sqldb.open(Options(path=str(tmp_path / "db.sqlite"), busy_timeout=9000))
+    try:
+        sqldb.migrate(conn, "v", {1: "CREATE TABLE items (id TEXT PRIMARY KEY)"})
+        assert pragma(conn, "busy_timeout") == 9000
+    finally:
+        conn.close()
+
+
+NEW_FILE_MIGRATE_CHILD = """
+import os, sys, time
+from hop_top_kit import sqldb
+path, barrier, ident = sys.argv[1:4]
+open(os.path.join(barrier, "ready-" + ident), "w").close()
+deadline = time.monotonic() + 60
+while not os.path.exists(os.path.join(barrier, "go")):
+    if time.monotonic() > deadline:
+        sys.exit("barrier: timed out")
+    time.sleep(0.0005)
+try:
+    conn = sqldb.open(sqldb.Options(path=path, busy_timeout=1))
+    sqldb.migrate(conn, "v", {
+        1: "CREATE TABLE items (id TEXT PRIMARY KEY)",
+        2: "CREATE INDEX idx_items ON items (id)",
+    })
+    conn.close()
+except sqldb.SqlDbError as err:
+    print(f"failed: {err}", flush=True)
+else:
+    print("migrated", flush=True)
+"""
+
+
+def test_processes_migrating_a_new_file_at_once_all_succeed(tmp_path: Path) -> None:
+    # Each process opens a new file with a 1 ms busy timeout and migrates it;
+    # every migration waits for the others' locks, and each version is
+    # applied once.
+    procs, rounds = 40, 3
+    for round_ in range(rounds):
+        barrier = tmp_path / f"barrier{round_}"
+        barrier.mkdir()
+        path = str(tmp_path / f"db{round_}.sqlite")
+        children = [
+            subprocess.Popen(
+                [sys.executable, "-c", NEW_FILE_MIGRATE_CHILD, path, str(barrier), str(i)],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            for i in range(procs)
+        ]
+        deadline = time.monotonic() + 60
+        while len(list(barrier.glob("ready-*"))) < procs:
+            assert time.monotonic() < deadline, "migrators never reached the barrier"
+            assert all(c.poll() is None for c in children), "a migrator exited early"
+            time.sleep(0.005)
+        (barrier / "go").touch()
+        outs = []
+        for child in children:
+            out, err = child.communicate(timeout=120)
+            assert child.returncode == 0, err
+            outs.append(out.strip())
+        failed = [o for o in outs if o != "migrated"]
+        assert not failed, f"round {round_}: {len(failed)} of {procs} failed: {failed[0]}"
+        conn = sqldb.open(Options(path=path))
+        try:
+            assert conn.execute("SELECT version FROM v ORDER BY version").fetchall() == [(1,), (2,)]
+        finally:
+            conn.close()
