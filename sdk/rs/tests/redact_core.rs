@@ -630,3 +630,50 @@ mod digit_rules {
         }
     }
 }
+
+/// An allowlist exempting any all-letter secret, except in redaction
+/// after the prefix `lo=`.
+fn unless_rule(unless: &str) -> RuleSpec {
+    RuleSpec {
+        secret_group: 1,
+        allowlists: vec![AllowlistSpec {
+            regexes: vec!["^[a-z]+$".into()],
+            apply_unless: unless.into(),
+            ..AllowlistSpec::default()
+        }],
+        ..spec("u", "[a-z]+=([a-z]{6})")
+    }
+}
+
+#[test]
+fn apply_unless_rejected_when_invalid() {
+    assert!(Rule::compile(unless_rule("(")).is_err());
+    let p = Policy {
+        rules: vec![unless_rule("[")],
+        ..Policy::default()
+    };
+    assert!(Redactor::from_policy(&p).is_err());
+    assert!(Rule::compile(unless_rule("^lo=")).is_ok());
+}
+
+#[test]
+fn apply_unless_skips_the_allowlist_in_redaction_only() {
+    let r = redactor(Replacement::Tag, vec![unless_rule("^lo=")]);
+    assert_eq!(r.apply("lo=abcdef"), "lo=<u>");
+    assert_eq!(r.spans("lo=abcdef").len(), 1);
+    assert!(r.scan("lo=abcdef").is_empty());
+    assert_eq!(r.apply("hi=abcdef"), "hi=abcdef");
+}
+
+#[test]
+fn apply_unless_is_tried_on_the_prefix_only() {
+    let r = redactor(Replacement::Tag, vec![unless_rule("abc")]);
+    assert_eq!(r.apply("hi=abcdef"), "hi=abcdef");
+    assert_eq!(r.apply("abc=ghijkl"), "abc=<u>");
+}
+
+#[test]
+fn apply_unless_serializes() {
+    let j = serde_json::to_string(&unless_rule("^lo=")).unwrap();
+    assert!(j.contains(r#""apply_unless":"^lo=""#), "{j}");
+}

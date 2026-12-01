@@ -337,6 +337,51 @@ func TestGeneric_PassphraseNames(t *testing.T) {
 	})
 }
 
+// A value of letters, hyphens, dots and underscores is a name or a word
+// by upstream's allowlist; three words or more joined by hyphens under
+// a strong name are a passphrase. In redaction the upstream allowlist is
+// skipped when the strong-name regex finds the text before the value
+// (apply_unless) and a second one keeps one word or two; Scan keeps the
+// upstream allowlist.
+func TestGeneric_AllLetterPassphrasesUnderStrongNames(t *testing.T) {
+	r := genericRedactor(t)
+	assertGenericRedacted(t, r, []genericHit{
+		{"passphrase: purple-monkey-dishwasher\n", "purple-monkey-dishwasher"},
+		{"password: \"purple-monkey-dishwasher\"\n", "purple-monkey-dishwasher"},
+		{"  secret = correct-horse-battery-staple\n", "correct-horse-battery-staple"},
+		{"client_secret: \"Tangerine-Saddle-Pewter\"\n", "Tangerine-Saddle-Pewter"},
+		{"pwd=violet-otter-quarry-ladder-river", "violet-otter-quarry-ladder-river"},
+		// accepted false positives: a placeholder under a strong name
+		{"  password: your-password-here\n", "your-password-here"},
+		{"  secret: fake-secret-must-not-leak\n", "fake-secret-must-not-leak"},
+	})
+	assert.Empty(t, r.Scan("passphrase: purple-monkey-dishwasher\n"), "Scan keeps the upstream allowlist")
+	assertGenericKept(t, r, []string{
+		// other names keep the allowlist
+		"api_key: purple-monkey-dishwasher\n",
+		"token = correct-horse-battery-staple\n",
+		"\"Access-Control-Allow-Origin\", \"X-Confirm-Token\"",
+		"SandboxDangerFullAccess SandboxMode = \"danger-full-access\"",
+		"const confKey = \"conf-key-must-not-leak\"",
+		// the name goes on past the strong word
+		"  password_policy: purple-monkey-dishwasher\n",
+		"  secretName: purple-monkey-dishwasher\n",
+		// one word, two, or words joined by '_' or '.': known limits
+		"password: changeme\n",
+		"password: kit-secret\n",
+		"secret: compared in constant time\n",
+		"password: violet_otter_quarry_ladder\n",
+		"password: Tangerine.Saddle.Pewter\n",
+		"pwd = lemonade\n",
+		// flags and prefixes
+		"\"password\", \"--format\", \"json\"",
+		"secret := \"runtime-\" + suffix",
+		// templates and the global allowlist
+		"password: ${DB_PASSWORD}\n",
+		"password: true\n",
+	})
+}
+
 // Accepted false positives of the lowered floor: a placeholder with
 // digits under a password name is redacted, fail closed.
 func TestGeneric_StrongNamePlaceholdersRedacted(t *testing.T) {

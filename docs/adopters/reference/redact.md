@@ -128,11 +128,21 @@ minimum on `generic-api-key` would read a short key name after a
 keyword-bearing value (`"Authors","api_key":"…"`) as a value, and the
 match would consume the quote the real secret's match starts after.
 
+Upstream exempts any value of letters, hyphens, dots and underscores,
+so `passphrase: purple-monkey-dishwasher` was kept. Under those names,
+in redaction, three words or more joined by hyphens are redacted
+(`apply_unless` on that allowlist, below); one word or two stay
+(`password: changeme`), and so does the same value under `api_key` or
+`token`. A placeholder such as `password: your-password-here` is
+redacted too: the redactor fails closed. `Scan` keeps upstream's
+behaviour.
+
 Known limits: a value must end at a quote, whitespace, `;`, `)`, an
 escaped newline or the end of input, so one followed by `,`, `]` or
 `}` is missed, as are values under 7 characters, a value that starts
-with `!`, and all-letter passphrases; and the name after `secret:` in a Secrets Manager ARN is
-redacted, since the rule's match holds nothing of the ARN.
+with `!`, and passphrases of one word or two, or joined by `_` or `.`;
+and the name after `secret:` in a Secrets Manager ARN is redacted,
+since the rule's match holds nothing of the ARN.
 
 ### Lowering the floor in your own rule
 
@@ -144,6 +154,10 @@ that match instead (0 means none). The rule needs `Entropy > 0` and a
 `SecretGroup`, must not be distinctive, and every entry needs
 `0 <= entropy < rule entropy`; otherwise `CompileRule` and
 `NewFromPolicy` fail. An entry can only widen redaction.
+
+`AllowlistSpec.ApplyUnless` (`apply_unless`) is an RE2 pattern tried, in
+redaction only, on the same prefix: where it finds a match the allowlist
+does not hold. It must compile. `Scan` ignores it.
 
 ## Replacement strategies
 

@@ -155,7 +155,7 @@ func (r *Redactor) judge(s string, rule *Rule, i int, locs, subs [][]int, hits [
 				continue
 			}
 		}
-		if r.exempt(rule, s, secret, ms, me, mode == detect) {
+		if r.exempt(rule, s, secret, ms, ss, me, mode == detect) {
 			if mode == redactRecord {
 				r.recordAllowed(rule, secret, ss, se)
 			}
@@ -168,7 +168,7 @@ func (r *Redactor) judge(s string, rule *Rule, i int, locs, subs [][]int, hits [
 
 // exempt reports whether an exact entry or an allowlist (global, then
 // the rule's) exempts the finding whose match is s[ms:me].
-func (r *Redactor) exempt(rule *Rule, s, secret string, ms, me int, detect bool) bool {
+func (r *Redactor) exempt(rule *Rule, s, secret string, ms, ss, me int, detect bool) bool {
 	match := s[ms:me]
 	for _, lists := range [][]string{r.exactAllowlist, rule.spec.AllowlistExact} {
 		for _, e := range lists {
@@ -180,7 +180,7 @@ func (r *Redactor) exempt(rule *Rule, s, secret string, ms, me int, detect bool)
 	if len(r.allowlists) == 0 && len(rule.allowlists) == 0 {
 		return false
 	}
-	f := finding{secret: secret, match: match}
+	f := finding{secret: secret, match: match, prefix: s[ms:ss]}
 	if r.needLine {
 		f.line = lineAround(s, ms, me)
 	}

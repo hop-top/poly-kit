@@ -3789,6 +3789,102 @@
       "findings": [],
       "spans": [],
       "output": "Label string `json:\"label\" jsonschema:\"enum=pass,enum=fail\"`"
+    },
+    {
+      "name": "default-generic-alpha-passphrase-under-password",
+      "note": "letters and hyphens only: upstream allowlists it; under a strong name the allowlist is skipped in redaction (Scan keeps it)",
+      "strategy": "tag",
+      "input": "passphrase: purple-monkey-dishwasher\n",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 12,
+          "end": 36
+        }
+      ],
+      "output": "passphrase: <generic-api-key>\n"
+    },
+    {
+      "name": "default-generic-alpha-passphrase-quoted-secret",
+      "strategy": "tag",
+      "input": "  secret = \"correct-horse-battery-staple\"\n",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 12,
+          "end": 40
+        }
+      ],
+      "output": "  secret = \"<generic-api-key>\"\n"
+    },
+    {
+      "name": "default-generic-alpha-placeholder-under-password",
+      "note": "accepted false positive: a placeholder under a strong name is redacted, fail closed",
+      "strategy": "tag",
+      "input": "  password: your-password-here\n",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 12,
+          "end": 30
+        }
+      ],
+      "output": "  password: <generic-api-key>\n"
+    },
+    {
+      "name": "default-generic-alpha-other-name-kept",
+      "note": "api_key is not a strong name: the allowlist holds",
+      "strategy": "tag",
+      "input": "api_key: purple-monkey-dishwasher\n",
+      "findings": [],
+      "spans": [],
+      "output": "api_key: purple-monkey-dishwasher\n"
+    },
+    {
+      "name": "default-generic-alpha-header-names-kept",
+      "strategy": "tag",
+      "input": "\"Access-Control-Allow-Origin\", \"X-Confirm-Token\"",
+      "findings": [],
+      "spans": [],
+      "output": "\"Access-Control-Allow-Origin\", \"X-Confirm-Token\""
+    },
+    {
+      "name": "default-generic-alpha-name-continues-kept",
+      "note": "the name goes on past the strong word",
+      "strategy": "tag",
+      "input": "  password_policy: purple-monkey-dishwasher\n",
+      "findings": [],
+      "spans": [],
+      "output": "  password_policy: purple-monkey-dishwasher\n"
+    },
+    {
+      "name": "default-generic-alpha-one-word-kept",
+      "note": "known limit: one word or two joined by a hyphen stays exempt under a strong name",
+      "strategy": "tag",
+      "input": "password: changeme\n",
+      "findings": [],
+      "spans": [],
+      "output": "password: changeme\n"
+    },
+    {
+      "name": "default-generic-alpha-two-words-kept",
+      "strategy": "tag",
+      "input": "password: kit-secret\n",
+      "findings": [],
+      "spans": [],
+      "output": "password: kit-secret\n"
+    },
+    {
+      "name": "default-generic-alpha-flag-and-prefix-kept",
+      "note": "a leading or trailing hyphen does not make a passphrase",
+      "strategy": "tag",
+      "input": "exec(\"password\", \"--format\", \"json\")",
+      "findings": [],
+      "spans": [],
+      "output": "exec(\"password\", \"--format\", \"json\")"
     }
   ]
 }

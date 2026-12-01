@@ -84,6 +84,11 @@ type AllowlistSpec struct {
 	StopWords []string `json:"stopwords,omitempty"`
 	Paths     []string `json:"paths,omitempty"`
 	Commits   []string `json:"commits,omitempty"`
+	// ApplyUnless is an RE2 pattern tried, in redaction only (Apply,
+	// ApplyBytes, Spans), on the text of the rule's match before its
+	// secret group: where it finds a match the allowlist does not hold.
+	// Scan ignores it, so detection keeps the upstream allowlist.
+	ApplyUnless string `json:"apply_unless,omitempty"`
 }
 
 // Rule is a compiled redaction pattern. Construct via NewRule,
@@ -250,6 +255,8 @@ type allowlist struct {
 	stopwords []string // lower-cased
 	// contextual counts the Paths and Commits checks: never true here.
 	contextual bool
+	// unless disables the list in redaction where it finds the prefix.
+	unless *regexp.Regexp
 }
 
 func compileAllowlists(specs []AllowlistSpec) ([]allowlist, error) {
@@ -295,13 +302,20 @@ func compileAllowlist(s AllowlistSpec) (allowlist, error) {
 		a.stopwords = append(a.stopwords, strings.ToLower(w))
 	}
 	a.contextual = len(s.Paths) > 0 || len(s.Commits) > 0
+	if s.ApplyUnless != "" {
+		re, err := regexp.Compile(s.ApplyUnless)
+		if err != nil {
+			return a, fmt.Errorf("allowlist apply_unless %q: %w", s.ApplyUnless, err)
+		}
+		a.unless = re
+	}
 	return a, nil
 }
 
-// finding is what an allowlist judges: the secret, the whole match
-// and the line(s) holding it.
+// finding is what an allowlist judges: the secret, the whole match,
+// the line(s) holding it and the match text before the secret.
 type finding struct {
-	secret, match, line string
+	secret, match, line, prefix string
 }
 
 // allows reports whether a exempts f. Detection follows gitleaks: each
@@ -309,6 +323,9 @@ type finding struct {
 // stopword anywhere in the secret holds. Redaction (detect false) fails
 // closed: a regex must match the whole target and stopwords never hold.
 func (a *allowlist) allows(f finding, detect bool) bool {
+	if !detect && a.unless != nil && a.unless.MatchString(f.prefix) {
+		return false
+	}
 	target := f.secret
 	switch a.target {
 	case "match":

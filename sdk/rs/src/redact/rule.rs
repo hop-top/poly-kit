@@ -106,6 +106,11 @@ pub struct AllowlistSpec {
     pub paths: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub commits: Vec<String>,
+    /// Redaction only: an RE2 pattern tried on the text of the rule's
+    /// match before its secret group; where it finds a match the
+    /// allowlist does not hold. `scan` ignores it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub apply_unless: String,
 }
 
 fn is_zero(n: &usize) -> bool {
@@ -290,6 +295,8 @@ pub(crate) struct Allowlist {
     full: Vec<Regex>,
     stopwords: Vec<String>,
     contextual: bool,
+    /// Disables the list in redaction where it finds the prefix.
+    unless: Option<Regex>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -304,6 +311,8 @@ pub(crate) struct Finding<'a> {
     pub secret: &'a str,
     pub whole: &'a str,
     pub line: &'a str,
+    /// The match text before the secret group.
+    pub prefix: &'a str,
 }
 
 impl Allowlist {
@@ -342,6 +351,14 @@ impl Allowlist {
             full,
             stopwords: s.stopwords.iter().map(|w| go_lower(w)).collect(),
             contextual: !s.paths.is_empty() || !s.commits.is_empty(),
+            unless: if s.apply_unless.is_empty() {
+                None
+            } else {
+                Some(
+                    compile_go(&s.apply_unless)
+                        .map_err(|e| format!("allowlist apply_unless {:?}: {e}", s.apply_unless))?,
+                )
+            },
         })
     }
 
@@ -351,6 +368,9 @@ impl Allowlist {
 
     /// Detection (gitleaks) when `detect`, else fail-closed redaction.
     pub(crate) fn allows(&self, f: &Finding<'_>, detect: bool) -> bool {
+        if !detect && self.unless.as_ref().is_some_and(|re| re.is_match(f.prefix)) {
+            return false;
+        }
         let target = match self.target {
             Target::Secret => f.secret,
             Target::Match => f.whole,

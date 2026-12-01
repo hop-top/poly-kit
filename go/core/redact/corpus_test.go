@@ -246,3 +246,29 @@ func TestApplyPatches_Keywords(t *testing.T) {
 		t.Errorf("applied again (%d, %v)", n, rules[0].Keywords)
 	}
 }
+
+// An apply_unless patch lands on the allowlist that holds the regex,
+// of that rule only, and once.
+func TestApplyPatches_ApplyUnless(t *testing.T) {
+	patch := []corpusPatch{{rule: "r", old: `^[a-z]+$`, unless: `^x=`}}
+	mk := func() []RuleSpec {
+		return []RuleSpec{
+			{ID: "r", Allowlists: []AllowlistSpec{{Regexes: []string{`^[a-z]+$`}}, {Regexes: []string{`^[0-9]+$`}}}},
+			{ID: "other", Allowlists: []AllowlistSpec{{Regexes: []string{`^[a-z]+$`}}}},
+		}
+	}
+	rules := mk()
+	if n := applyPatches(nil, &rules, patch); n != 1 {
+		t.Errorf("applied %d, want 1", n)
+	}
+	if rules[0].Allowlists[0].ApplyUnless != `^x=` || rules[0].Allowlists[1].ApplyUnless != "" || rules[1].Allowlists[0].ApplyUnless != "" {
+		t.Errorf("patched the wrong lists: %+v", rules)
+	}
+	if n := applyPatches(nil, &rules, patch); n != 0 {
+		t.Errorf("applied again (%d)", n)
+	}
+	rules = []RuleSpec{{ID: "r", Allowlists: []AllowlistSpec{{Regexes: []string{`^[a-z]+$`, `^[0-9]+$`}}}}}
+	if n := applyPatches(nil, &rules, patch); n != 1 || rules[0].Allowlists[0].ApplyUnless != `^x=` {
+		t.Errorf("a list holding the regex among others is not patched: %d %+v", n, rules)
+	}
+}

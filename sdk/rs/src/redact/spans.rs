@@ -104,7 +104,7 @@ fn rule_hits(r: &Redactor, s: &str, i: usize, rule: &Rule, mode: Mode, hits: &mu
                 return;
             }
         }
-        if exempt(r, rule, s, secret, ms, me, mode == Mode::Detect) {
+        if exempt(r, rule, s, secret, (ms, ss, me), mode == Mode::Detect) {
             if mode == Mode::RedactRecord {
                 r.record_allowed(rule, secret, ss, se);
             }
@@ -132,14 +132,12 @@ fn rule_hits(r: &Redactor, s: &str, i: usize, rule: &Rule, mode: Mode, hits: &mu
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn exempt(
     r: &Redactor,
     rule: &Rule,
     s: &str,
     secret: &str,
-    ms: usize,
-    me: usize,
+    (ms, ss, me): (usize, usize, usize),
     detect: bool,
 ) -> bool {
     let whole = &s[ms..me];
@@ -159,6 +157,7 @@ fn exempt(
         secret,
         whole,
         line,
+        prefix: &s[ms..ss],
     };
     r.allowlists
         .iter()
