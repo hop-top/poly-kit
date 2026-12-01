@@ -88,6 +88,10 @@ type corpusPatch struct {
 	// without stopwords, into the new one.
 	addRule   *RuleSpec
 	allowFrom string
+	// unless sets ApplyUnless on the rule's allowlist that holds the
+	// regex old as one of its own (rule must be set); skipped when it
+	// is set already.
+	unless string
 	// kw appends keywords to the rule's gate, the ones it lacks;
 	// skipped when it has them all.
 	kw []string
@@ -200,6 +204,19 @@ var gitleaksPatches = []corpusPatch{
 				refOp + `(?-i:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)` + refTerm + `$`,
 		},
 	}},
+	// Upstream exempts any value of letters, hyphens, dots and
+	// underscores ("purple-monkey-dishwasher"). Under a strong name, in
+	// redaction, skip that allowlist, and add one that keeps the short
+	// shapes:
+	// One word, or two joined by a hyphen (with hyphens at either end),
+	// stays exempt everywhere: "changeme", "kit-secret", "--format",
+	// "runtime-". Three words or more under a
+	// strong name are a passphrase ("correct-horse-battery-staple").
+	{rule: "generic-api-key", old: `^[a-zA-Z_.-]+$`, unless: strongNameFloor.Regex},
+	{rule: "generic-api-key", add: &AllowlistSpec{
+		Description: "kit: one word or two, under a strong name too",
+		Regexes:     []string{`^-*[a-zA-Z_.]+(?:-+[a-zA-Z_.]+)?-*$`},
+	}},
 	// 7-9 character values under strong names: a rule of its own, with
 	// generic-api-key's allowlists as patched above.
 	{addRule: &shortSecretRule, allowFrom: "generic-api-key"},
@@ -220,6 +237,25 @@ func applyPatches(global []AllowlistSpec, ruleSet *[]RuleSpec, patches []corpusP
 					r.ApplyEntropy = append(r.ApplyEntropy, *p.floor)
 					applied++
 				}
+			}
+			continue
+		}
+		if p.unless != "" {
+			hit := false
+			for i := range rules {
+				if rules[i].ID != p.rule {
+					continue
+				}
+				for j := range rules[i].Allowlists {
+					a := &rules[i].Allowlists[j]
+					if a.ApplyUnless == "" && slices.Contains(a.Regexes, p.old) {
+						a.ApplyUnless = p.unless
+						hit = true
+					}
+				}
+			}
+			if hit {
+				applied++
 			}
 			continue
 		}
