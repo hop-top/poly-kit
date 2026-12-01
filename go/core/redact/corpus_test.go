@@ -128,6 +128,38 @@ func TestApplyPatches_RegexRewriteNeedsOneMatch(t *testing.T) {
 	}
 }
 
+// An entropy-override patch lands only on a rule that can carry it; a
+// refreshed upstream whose rule no longer can is left as it is, not
+// made invalid (a lenient loader would drop such a rule).
+func TestApplyPatches_EntropyOverrideNeedsAFitRule(t *testing.T) {
+	ov := EntropyOverride{Regex: `^x`, Entropy: 2}
+	patch := []corpusPatch{{rule: "r", floor: &ov}}
+	for _, tc := range []struct {
+		name string
+		spec RuleSpec
+		n    int
+	}{
+		{"fit", RuleSpec{ID: "r", Regex: `[a-z]+=(\w+)`, SecretGroup: 1, Entropy: 3.5}, 1},
+		{"floor at the override", RuleSpec{ID: "r", Regex: `[a-z]+=(\w+)`, SecretGroup: 1, Entropy: 2}, 0},
+		{"no floor", RuleSpec{ID: "r", Regex: `[a-z]+=(\w+)`, SecretGroup: 1}, 0},
+		{"no secret group", RuleSpec{ID: "r", Regex: `[a-z]+=\w+`, Entropy: 3.5}, 0},
+		{"distinctive", RuleSpec{ID: "r", Regex: `abc_(\w+)`, SecretGroup: 1, Entropy: 3.5}, 0},
+	} {
+		rules := []RuleSpec{tc.spec, {ID: "other", Regex: tc.spec.Regex, SecretGroup: tc.spec.SecretGroup, Entropy: tc.spec.Entropy}}
+		if n := applyPatches(nil, rules, patch); n != tc.n || len(rules[0].ApplyEntropy) != tc.n {
+			t.Errorf("%s: applied %d, entries %v; want %d", tc.name, n, rules[0].ApplyEntropy, tc.n)
+		}
+		if len(rules[1].ApplyEntropy) != 0 {
+			t.Errorf("%s: other rule patched", tc.name)
+		}
+		if tc.n == 1 {
+			if n := applyPatches(nil, rules, patch); n != 0 || len(rules[0].ApplyEntropy) != 1 {
+				t.Errorf("%s: applied again (%d, %v)", tc.name, n, rules[0].ApplyEntropy)
+			}
+		}
+	}
+}
+
 // The keyword scanner agrees exactly with the reference gate.
 func TestKeywordScanner_MatchesReference(t *testing.T) {
 	r := embedded(t)

@@ -98,8 +98,11 @@ fn rule_hits(r: &Redactor, s: &str, i: usize, rule: &Rule, mode: Mode, hits: &mu
         }
         let secret = &s[ss..se];
         let trusted = mode != Mode::Detect && rule.spec.distinctive;
-        if !trusted && rule.spec.entropy != 0.0 && shannon_entropy(secret) <= rule.spec.entropy {
-            return;
+        if !trusted && rule.spec.entropy != 0.0 {
+            let h = shannon_entropy(secret);
+            if h <= rule.spec.entropy && (mode == Mode::Detect || rule.dropped(&s[ms..ss], h)) {
+                return;
+            }
         }
         if exempt(r, rule, s, secret, ms, me, mode == Mode::Detect) {
             if mode == Mode::RedactRecord {

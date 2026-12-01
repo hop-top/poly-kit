@@ -72,11 +72,25 @@ type gitleaksRule struct {
 // regex; or, with rx set, in the rule's own regex (rule must be set;
 // old must occur exactly once there, so a refreshed upstream whose
 // text moved is left alone, not misapplied); or, with add set, appends
-// add to the rule's allowlists.
+// add to the rule's allowlists; or, with floor set, adds it to the
+// rule's ApplyEntropy, but only to a rule that can carry it (entropy
+// above the override's, a secret group, not distinctive): an upstream
+// that changed those leaves the rule as it is, not invalid.
 type corpusPatch struct {
 	rule, old, new string
 	rx             bool
 	add            *AllowlistSpec
+	floor          *EntropyOverride
+}
+
+// strongNameFloor lowers generic-api-key's entropy floor in redaction
+// when the name right before the separator is password, passwd,
+// secret or secret_key (client_secret, existingSecret and db.password
+// count; password_hash, secretName and passwordless do not). The
+// regex is tried on the match text before the value.
+var strongNameFloor = EntropyOverride{
+	Regex:   `(?i:passw(?:or)?d|secret(?:[_.-]?key)?)["'\x60]?[ \t]{0,3}(?::{1,3}=?|=>?|\?=|,)`,
+	Entropy: 2.0,
 }
 
 // Pieces of a generic-api-key match, for the reference allowlist: the
@@ -89,7 +103,8 @@ const (
 
 // gitleaksPatches close upstream allowlist entries that exempt live
 // secrets, let generic-api-key keep values that name a secret rather
-// than hold one, and let its value end at a closing parenthesis. A
+// than hold one, let its value end at a closing parenthesis, and lower
+// its entropy floor in redaction under strong secret names. A
 // rewrite whose text is absent (a custom corpus, a refreshed upstream)
 // or an addition whose rule is absent is skipped; TestGitleaksPatchesApply pins the vendored corpus.
 var gitleaksPatches = []corpusPatch{
@@ -105,6 +120,11 @@ var gitleaksPatches = []corpusPatch{
 	// are found. Only this rule: the terminator is shared by 150 other
 	// rules, which stay as upstream has them.
 	{rule: "generic-api-key", rx: true, old: `\s;]|\\[nr]|$)`, new: `\s;)]|\\[nr]|$)`},
+	// Redaction only (Scan ignores it): a 10-11 character value or a
+	// word passphrase scores under 3.5 whatever its name; under a name
+	// that says "password" or "secret" a floor of 2.0 still drops
+	// repeated-character filler.
+	{rule: "generic-api-key", floor: &strongNameFloor},
 	// Values that are references by their shape alone: a Terraform
 	// reference (var.x, data.x.y.z, a resource attribute) and a
 	// lower-case file name with a key, certificate or config extension.
@@ -139,6 +159,17 @@ var gitleaksPatches = []corpusPatch{
 func applyPatches(global []AllowlistSpec, rules []RuleSpec, patches []corpusPatch) int {
 	applied := 0
 	for _, p := range patches {
+		if p.floor != nil {
+			for i := range rules {
+				r := &rules[i]
+				if r.ID == p.rule && r.SecretGroup > 0 && !isDistinctive(r.Regex) &&
+					r.Entropy > p.floor.Entropy && !slices.Contains(r.ApplyEntropy, *p.floor) {
+					r.ApplyEntropy = append(r.ApplyEntropy, *p.floor)
+					applied++
+				}
+			}
+			continue
+		}
 		if p.add != nil {
 			for i := range rules {
 				if rules[i].ID == p.rule && !slices.ContainsFunc(rules[i].Allowlists, func(a AllowlistSpec) bool {

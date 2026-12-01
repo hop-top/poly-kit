@@ -39,7 +39,7 @@ use regex::RegexSet;
 use sha2::{Digest, Sha256};
 
 use rule::Allowlist;
-pub use rule::{AllowlistSpec, Policy, Rule, RuleSpec, POLICY_VERSION};
+pub use rule::{AllowlistSpec, EntropyOverride, Policy, Rule, RuleSpec, POLICY_VERSION};
 
 /// The default policy, byte-identical to `contracts/redact-v1/rules.json`.
 pub const RULES_JSON: &str = include_str!("rules.json");

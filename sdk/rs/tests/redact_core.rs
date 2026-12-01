@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use hop_top_kit::redact::{
-    self, AllowlistSpec, Policy, Redactor, Replacement, Rule, RuleSpec, Span,
+    self, AllowlistSpec, EntropyOverride, Policy, Redactor, Replacement, Rule, RuleSpec, Span,
 };
 use regex_syntax::hir::{Class, Hir, HirKind};
 
@@ -295,6 +295,102 @@ fn generic_keeps_gate_and_entropy_in_apply() {
     };
     let r = redactor(Replacement::Tag, vec![g, e]);
     assert_eq!(r.apply("0123456789ab abcdefgh"), "0123456789ab abcdefgh");
+}
+
+fn ov(regex: &str, entropy: f64) -> EntropyOverride {
+    EntropyOverride {
+        regex: regex.into(),
+        entropy,
+    }
+}
+
+/// Floor 3, lowered to 2 after a `lo=` prefix, for `[a-h]{8}`.
+fn entropy_rule(entries: Vec<EntropyOverride>) -> RuleSpec {
+    RuleSpec {
+        secret_group: 1,
+        entropy: 3.0,
+        apply_entropy: entries,
+        ..spec("e", "[a-z]+=([a-h]{8})")
+    }
+}
+
+#[test]
+fn apply_entropy_rejected_when_invalid() {
+    let ok = ov("^lo=", 2.0);
+    type Change = Box<dyn Fn(&mut RuleSpec)>;
+    let cases: Vec<(&str, Change)> = vec![
+        (
+            "at the rule floor",
+            Box::new(|s| s.apply_entropy[0].entropy = 3.0),
+        ),
+        (
+            "above the rule floor",
+            Box::new(|s| s.apply_entropy[0].entropy = 3.5),
+        ),
+        ("negative", Box::new(|s| s.apply_entropy[0].entropy = -0.5)),
+        ("no rule floor", Box::new(|s| s.entropy = 0.0)),
+        ("no secret group", Box::new(|s| s.secret_group = 0)),
+        (
+            "bad regex",
+            Box::new(|s| s.apply_entropy[0].regex = "(".into()),
+        ),
+        (
+            "distinctive",
+            Box::new(|s| s.regex = "lok_([a-h]{8})".into()),
+        ),
+        (
+            "second entry out of range",
+            Box::new(|s| s.apply_entropy.push(ov("x", 9.0))),
+        ),
+    ];
+    for (name, change) in cases {
+        let mut s = entropy_rule(vec![ok.clone()]);
+        change(&mut s);
+        assert!(Rule::compile(s.clone()).is_err(), "{name}");
+        let p = Policy {
+            rules: vec![s],
+            ..Policy::default()
+        };
+        assert!(Redactor::from_policy(&p).is_err(), "{name}");
+    }
+    assert!(Rule::compile(entropy_rule(vec![ok, ov("x", 0.0)])).is_ok());
+}
+
+#[test]
+fn apply_entropy_is_apply_only() {
+    let r = redactor(Replacement::Mask, vec![entropy_rule(vec![ov("^lo=", 2.0)])]);
+    let input = "lo=aabbcdef"; // entropy 2.5
+    assert_eq!(r.apply(input), "lo=***REDACTED***");
+    assert_eq!(r.spans(input).len(), 1);
+    assert!(r.scan(input).is_empty());
+    assert_eq!(r.apply("hi=aabbcdef"), "hi=aabbcdef");
+}
+
+#[test]
+fn apply_entropy_first_matching_entry_decides() {
+    let r = redactor(
+        Replacement::Mask,
+        vec![entropy_rule(vec![ov("^lo=", 2.7), ov("^lo", 1.0)])],
+    );
+    assert_eq!(r.apply("lo=aabbcdef"), "lo=aabbcdef");
+    let r = redactor(
+        Replacement::Mask,
+        vec![entropy_rule(vec![ov("^hi=", 2.7), ov("^lo", 1.0)])],
+    );
+    assert_eq!(r.apply("lo=aabbcdef"), "lo=***REDACTED***");
+}
+
+#[test]
+fn apply_entropy_zero_drops_nothing_and_serializes() {
+    let spec = entropy_rule(vec![ov("^lo=", 0.0)]);
+    let r = redactor(Replacement::Mask, vec![spec.clone()]);
+    assert_eq!(r.apply("lo=aaaaaaaa"), "lo=***REDACTED***");
+    assert_eq!(r.apply("hi=aaaaaaaa"), "hi=aaaaaaaa");
+    let j = serde_json::to_string(&spec).unwrap();
+    assert!(
+        j.contains(r#""apply_entropy":[{"regex":"^lo=","entropy":0.0}]"#),
+        "{j}"
+    );
 }
 
 /// A seeded generator of strings matching a pattern, on its HIR.

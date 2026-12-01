@@ -149,8 +149,11 @@ func (r *Redactor) judge(s string, rule *Rule, i int, locs, subs [][]int, hits [
 		}
 		secret := s[ss:se]
 		trusted := mode != detect && rule.spec.Distinctive
-		if !trusted && rule.spec.Entropy != 0 && shannonEntropy(secret) <= rule.spec.Entropy {
-			continue
+		if !trusted && rule.spec.Entropy != 0 {
+			if h := shannonEntropy(secret); h <= rule.spec.Entropy &&
+				(mode == detect || len(rule.overrides) == 0 || rule.dropped(s[ms:ss], h)) {
+				continue
+			}
 		}
 		if r.exempt(rule, s, secret, ms, me, mode == detect) {
 			if mode == redactRecord {

@@ -174,16 +174,59 @@ func TestGeneric_KnownFalsePositive(t *testing.T) {
 	assert.Equal(t, strings.Replace(in, "rds-master-Q1w2E3", "<generic-api-key>", 1), r.Apply(in))
 }
 
-// Known limits, pinned so a change to them is deliberate. The entropy
-// floor (3.5, inclusive) drops low-entropy secrets: a 10-character
-// value scores at most log2(10) ≈ 3.32, and a word passphrase can
-// score under the floor. The value must end at a quote, whitespace,
-// ';', ')', an escaped newline or the end of input, so a secret
-// followed by ',' (an argument list) is missed.
-func TestGeneric_KnownMisses(t *testing.T) {
-	assertGenericKept(t, genericRedactor(t), []string{
+// Under a strong secret name (password, passwd, secret, secret_key
+// right before the separator) Apply lowers the entropy floor from 3.5
+// to 2.0: a 10-character value scores at most log2(10) ≈ 3.32 and a
+// word passphrase can score under 3.5. Scan keeps the upstream floor.
+func TestGeneric_StrongNameLowersFloor(t *testing.T) {
+	r := genericRedactor(t)
+	assertGenericRedacted(t, r, []genericHit{
+		{"  password: correct-horse-battery-41\n", "correct-horse-battery-41"},
+		{"PASSWORD=w8Kq2Zr5Lm\n", "w8Kq2Zr5Lm"},
+		{"client_secret: \"k3Wq9Zr2Lm7\"\n", "k3Wq9Zr2Lm7"},
+		{"passwd = Hq4Zr8Lm2Wx\n", "Hq4Zr8Lm2Wx"},
+		{"  db.secret_key: Hq4Zr8Lm2Wx\n", "Hq4Zr8Lm2Wx"},
+		{"(password=Zk3Wq8Lm2Rv)", "Zk3Wq8Lm2Rv"},
+	})
+	for _, in := range []string{
 		"  password: correct-horse-battery-41\n",
 		"PASSWORD=w8Kq2Zr5Lm\n",
+		"client_secret: \"k3Wq9Zr2Lm7\"\n",
+	} {
+		assert.Empty(t, r.Scan(in), "Scan keeps the rule floor: %q", in)
+	}
+	assertGenericKept(t, r, []string{
+		// other names keep the rule floor
+		"api_key: correct-horse-battery-41\n",
+		"token = w8Kq2Zr5Lm\n",
+		"  auth: w8Kq2Zr5Lm\n",
+		// the name goes on past the strong word
+		"  password_hash: w8Kq2Zr5Lm\n",
+		"  secretName: w8Kq2Zr5Lm\n",
+		"  passwordless: w8Kq2Zr5Lm\n",
+		// still below the lowered floor
+		"password: aaaabbbbcc\n",
+		"password: 1111111111\n",
+	})
+}
+
+// Accepted false positives of the lowered floor: a placeholder with
+// digits under a password name is redacted, fail closed.
+func TestGeneric_StrongNamePlaceholdersRedacted(t *testing.T) {
+	assertGenericRedacted(t, genericRedactor(t), []genericHit{
+		{"  password: min-8-chars\n", "min-8-chars"},
+		{"  password: at-least-12-chars\n", "at-least-12-chars"},
+		{"  password: test-password-1\n", "test-password-1"},
+		{"  password: password123\n", "password123"},
+	})
+}
+
+// Known limits, pinned so a change to them is deliberate. The value
+// must end at a quote, whitespace, ';', ')', an escaped newline or the
+// end of input, so a secret followed by ',' (an argument list) is
+// missed.
+func TestGeneric_KnownMisses(t *testing.T) {
+	assertGenericKept(t, genericRedactor(t), []string{
 		"f(api_key=Mz6Wq1Lk8Rv3Tx5Pn2, x)",
 	})
 }
