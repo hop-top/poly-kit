@@ -29,7 +29,7 @@ fmt.Println(string(v), ok)
 ## Contract
 
 - Registered as `"memory"` via `kv.RegisterBackendContext`. `*Store` is a
-  `kv.TTLStore`; `PutWithTTL` with a ttl of zero or less never expires.
+  `kv.TTLStore`; a ttl of zero or less stores the entry already expired, as `sqlite` does.
 - Bounded by bytes of keys plus values, `DefaultMaxBytes` (64 MiB) unless
   `WithMaxBytes` says otherwise. A write past the bound evicts expired
   entries first, then the least recently used. An entry larger than the
