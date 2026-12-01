@@ -106,6 +106,28 @@ func TestGitleaksPatchesApply(t *testing.T) {
 	}
 }
 
+// A rule-regex patch applies only when its text occurs exactly once:
+// a refreshed upstream that moved or repeated the text is left alone.
+func TestApplyPatches_RegexRewriteNeedsOneMatch(t *testing.T) {
+	patch := []corpusPatch{{rule: "r", rx: true, old: "a]", new: "a)]"}}
+	for _, tc := range []struct {
+		regex, want string
+		n           int
+	}{
+		{`x[a]+`, `x[a)]+`, 1},
+		{`x[b]+`, `x[b]+`, 0},
+		{`x[a]a]`, `x[a]a]`, 0},
+	} {
+		rules := []RuleSpec{{ID: "r", Regex: tc.regex}, {ID: "other", Regex: tc.regex}}
+		if n := applyPatches(nil, rules, patch); n != tc.n || rules[0].Regex != tc.want {
+			t.Errorf("%q: applied %d, regex %q; want %d, %q", tc.regex, n, rules[0].Regex, tc.n, tc.want)
+		}
+		if rules[1].Regex != tc.regex {
+			t.Errorf("%q: other rule rewritten to %q", tc.regex, rules[1].Regex)
+		}
+	}
+}
+
 // The keyword scanner agrees exactly with the reference gate.
 func TestKeywordScanner_MatchesReference(t *testing.T) {
 	r := embedded(t)

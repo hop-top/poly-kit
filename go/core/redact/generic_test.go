@@ -91,6 +91,10 @@ func TestGeneric_ColonPrefixedAssignmentRedacted(t *testing.T) {
 		{"ldap:bind:password=Hx2Wq7Lz4Rk9Vm1Tp6", "Hx2Wq7Lz4Rk9Vm1Tp6"},
 		{"export CFG=svc:token=Pq8Lz3Wk6Rx1Vm9Tb4", "Pq8Lz3Wk6Rx1Vm9Tb4"},
 		{"user:password:Rk4Wz9Lq2Vx7Tm1Pb5", "Rk4Wz9Lq2Vx7Tm1Pb5"},
+		// closed by a parenthesis
+		{"(password=Mz6Wq1Lk8Rv3Tx5Pn2)", "Mz6Wq1Lk8Rv3Tx5Pn2"},
+		{"(db:password=Mz6Wq1Lk8Rv3Tx5Pn2)", "Mz6Wq1Lk8Rv3Tx5Pn2"},
+		{"call(token: Mz6Wq1Lk8Rv3Tx5Pn2)", "Mz6Wq1Lk8Rv3Tx5Pn2"},
 	})
 	assertGenericKept(t, r, []string{
 		"see db:password_policy=strict-default for details",
@@ -174,13 +178,12 @@ func TestGeneric_KnownFalsePositive(t *testing.T) {
 // floor (3.5, inclusive) drops low-entropy secrets: a 10-character
 // value scores at most log2(10) ≈ 3.32, and a word passphrase can
 // score under the floor. The value must end at a quote, whitespace,
-// ';', an escaped newline or the end of input, so a secret closed by
-// ')' is missed, colon or not.
+// ';', ')', an escaped newline or the end of input, so a secret
+// followed by ',' (an argument list) is missed.
 func TestGeneric_KnownMisses(t *testing.T) {
 	assertGenericKept(t, genericRedactor(t), []string{
 		"  password: correct-horse-battery-41\n",
 		"PASSWORD=w8Kq2Zr5Lm\n",
-		"(password=Mz6Wq1Lk8Rv3Tx5Pn2)",
-		"(db:password=Mz6Wq1Lk8Rv3Tx5Pn2)",
+		"f(api_key=Mz6Wq1Lk8Rv3Tx5Pn2, x)",
 	})
 }
