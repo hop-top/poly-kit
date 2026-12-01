@@ -195,9 +195,12 @@ def test_ttl_corpus(scenario: dict[str, Any], tmp_path: Path) -> None:
             key = bytes.fromhex(step.get("key_hex", ""))
             value = step.get("value_hex")
             op = step["op"]
+            ttl = step.get("ttl_ms", 0) / 1_000 + step.get("ttl_ns", 0) / 1_000_000_000
             if op == "put_if_absent":
-                got = s.put_if_absent_with_ttl(key, bytes.fromhex(value), step["ttl_ms"] / 1000)
+                got = s.put_if_absent_with_ttl(key, bytes.fromhex(value), ttl)
                 assert got is step["inserted"], where
+            elif op == "put_with_ttl":
+                s.put_with_ttl(key, bytes.fromhex(value), ttl)
             elif op == "put":
                 s.put(key, bytes.fromhex(value))
             elif op == "sleep_ms":

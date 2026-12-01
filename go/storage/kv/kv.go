@@ -21,6 +21,9 @@ type Store interface {
 // TTLStore extends Store with time-to-live support.
 type TTLStore interface {
 	Store
+	// PutWithTTL stores value under key, expiring after ttl. A ttl of
+	// zero or less stores it already expired: it replaces any entry
+	// under key and reads as absent. Put is the write with no expiry.
 	PutWithTTL(ctx context.Context, key string, value []byte, ttl time.Duration) error
 }
 
@@ -33,7 +36,8 @@ type TTLInserter interface {
 	// PutIfAbsentWithTTL stores value under key, expiring after ttl, only
 	// if no live entry holds the key, and reports whether it did. An
 	// expired entry counts as absent. When it returns false the existing
-	// entry is left untouched.
+	// entry is left untouched. A ttl of zero or less stores the entry
+	// already expired, as [TTLStore.PutWithTTL] does.
 	PutIfAbsentWithTTL(ctx context.Context, key string, value []byte, ttl time.Duration) (inserted bool, err error)
 }
 

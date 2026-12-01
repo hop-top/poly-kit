@@ -144,7 +144,9 @@ pub trait Store {
 
 /// Extends [`Store`] with time-to-live support.
 pub trait TtlStore: Store {
-    /// Stores `value` under `key`, expiring it after `ttl`.
+    /// Stores `value` under `key`, expiring it after `ttl`. A zero
+    /// `ttl` stores it already expired: it replaces any entry under
+    /// `key` and reads as absent.
     ///
     /// # Errors
     ///
@@ -158,7 +160,8 @@ pub trait TtlStore: Store {
 pub trait TtlInserter: TtlStore {
     /// Stores `value` under `key`, expiring after `ttl`, only if no
     /// live entry holds the key; reports whether it did. An expired
-    /// entry counts as absent; a refusal leaves the entry untouched.
+    /// entry counts as absent; a refusal leaves the entry untouched. A
+    /// zero `ttl` stores the entry already expired.
     ///
     /// # Errors
     ///

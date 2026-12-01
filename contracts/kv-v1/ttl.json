@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hop.top/kit/contracts/kv-v1/ttl.json",
   "version": "v1",
-  "note": "Atomic put-if-absent-with-TTL sequences for kit/storage/kv (Go memory, sqlite, badger TTLInserter; Rust SqliteStore TtlInserter). Every port replays each scenario against a fresh store: steps run in order; `put_if_absent` must report `inserted`; `get` expects `value_hex` (null = absent); `put` is a plain no-expiry write; `sleep_ms` waits real time. Expiry uses the shortest TTL (1 ms) plus a 50 ms sleep because badger stores expiry at second granularity and no backend takes an injected clock; live TTLs are 60 s. Keys and values are hex.",
+  "note": "Atomic put-if-absent-with-TTL sequences, and what both TTL puts do with a ttl of zero or less, for kit/storage/kv (Go memory, sqlite, badger TTLInserter; Rust SqliteStore TtlInserter; Python SqliteStore). Every port replays each scenario against a fresh store: steps run in order; `put_if_absent` must report `inserted`; `put_with_ttl` writes with a ttl; `get` expects `value_hex` (null = absent); `put` is a plain no-expiry write; `sleep_ms` waits real time. `ttl_ns`, when present, adds nanoseconds to `ttl_ms`. A ttl of zero or less stores the entry already expired; a port whose ttl type cannot be negative skips the scenarios that carry one. Expiry uses the shortest TTL (1 ms) plus a 50 ms sleep because badger stores expiry at second granularity and no backend takes an injected clock; live TTLs are 60 s. Keys and values are hex.",
   "scenarios": [
     {
       "name": "absent_is_stored",
@@ -163,6 +163,140 @@
           "op": "get",
           "key_hex": "6b",
           "value_hex": ""
+        }
+      ]
+    },
+    {
+      "name": "zero_ttl_is_stored_expired",
+      "note": "A ttl of zero stores the entry already expired, from either put. put_with_ttl replaces a live entry and the read misses; put_if_absent on an absent key reports inserted, the read misses and the next claim wins; a live entry still refuses the claim. Compare-and-swap and increment read zero as no expiry instead (atomic.json).",
+      "steps": [
+        {
+          "op": "put",
+          "key_hex": "6b",
+          "value_hex": "6c697665"
+        },
+        {
+          "op": "put_with_ttl",
+          "key_hex": "6b",
+          "value_hex": "78",
+          "ttl_ms": 0
+        },
+        {
+          "op": "get",
+          "key_hex": "6b",
+          "value_hex": null
+        },
+        {
+          "op": "put_if_absent",
+          "key_hex": "6a",
+          "value_hex": "78",
+          "ttl_ms": 0,
+          "inserted": true
+        },
+        {
+          "op": "get",
+          "key_hex": "6a",
+          "value_hex": null
+        },
+        {
+          "op": "put_if_absent",
+          "key_hex": "6a",
+          "value_hex": "79",
+          "ttl_ms": 60000,
+          "inserted": true
+        },
+        {
+          "op": "get",
+          "key_hex": "6a",
+          "value_hex": "79"
+        },
+        {
+          "op": "put_if_absent",
+          "key_hex": "6a",
+          "value_hex": "7a",
+          "ttl_ms": 0,
+          "inserted": false
+        },
+        {
+          "op": "get",
+          "key_hex": "6a",
+          "value_hex": "79"
+        }
+      ]
+    },
+    {
+      "name": "negative_ttl_is_stored_expired",
+      "note": "A negative ttl, the most negative Go duration included (ttl_ms plus ttl_ns is math.MinInt64 ns), stores the entry already expired, from either put, as zero does. A port whose ttl type cannot be negative skips this scenario.",
+      "steps": [
+        {
+          "op": "put",
+          "key_hex": "61",
+          "value_hex": "6c697665"
+        },
+        {
+          "op": "put_with_ttl",
+          "key_hex": "61",
+          "value_hex": "78",
+          "ttl_ms": -1
+        },
+        {
+          "op": "get",
+          "key_hex": "61",
+          "value_hex": null
+        },
+        {
+          "op": "put",
+          "key_hex": "62",
+          "value_hex": "6c697665"
+        },
+        {
+          "op": "put_with_ttl",
+          "key_hex": "62",
+          "value_hex": "78",
+          "ttl_ms": -9223372036854,
+          "ttl_ns": -775808
+        },
+        {
+          "op": "get",
+          "key_hex": "62",
+          "value_hex": null
+        },
+        {
+          "op": "put_if_absent",
+          "key_hex": "63",
+          "value_hex": "78",
+          "ttl_ms": -1,
+          "inserted": true
+        },
+        {
+          "op": "get",
+          "key_hex": "63",
+          "value_hex": null
+        },
+        {
+          "op": "put_if_absent",
+          "key_hex": "64",
+          "value_hex": "78",
+          "ttl_ms": -9223372036854,
+          "ttl_ns": -775808,
+          "inserted": true
+        },
+        {
+          "op": "get",
+          "key_hex": "64",
+          "value_hex": null
+        },
+        {
+          "op": "put_if_absent",
+          "key_hex": "64",
+          "value_hex": "79",
+          "ttl_ms": 60000,
+          "inserted": true
+        },
+        {
+          "op": "get",
+          "key_hex": "64",
+          "value_hex": "79"
         }
       ]
     }
