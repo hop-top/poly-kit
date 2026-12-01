@@ -14,10 +14,16 @@ rollback-journal mode race to switch it to WAL. SQLite returns
 that path to avoid deadlock), so `busy_timeout` alone does not help.
 
 `Open` handles it: on a BUSY or LOCKED failure it closes the half-opened
-pool and retries with backoff (10 ms doubling to 200 ms) until
-`Options.BusyTimeout` (default 5000 ms) elapses; the last busy error is
-then returned. Total wait can exceed the timeout by at most one backoff step (200 ms) plus one attempt.
+pool and retries with backoff (10 ms doubling to 200 ms) until the setup
+wait elapses; the last busy error is then returned. Total wait can exceed
+it by at most one backoff step (200 ms) plus one attempt.
 Busy is detected by SQLite result code (primary code `SQLITE_BUSY` or
 `SQLITE_LOCKED`, extended codes included) via the driver's typed error,
 never by message text. Any other error returns at once, unretried.
-Set `BusyTimeout` to bound the wait.
+
+The setup wait is `Options.BusyTimeout` (default 5000 ms) but never less
+than 5000 ms: with a short timeout, every process opening a new file at
+once but one would lose the WAL switch race. Below that, `Open` runs the
+switch on one connection under 5000 ms, closes it, and returns a pool
+whose every connection carries `BusyTimeout`, so ordinary statements keep
+the caller's bound. `Migrate` runs on that pool, under `BusyTimeout`.

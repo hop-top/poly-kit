@@ -34,9 +34,10 @@ type Options struct {
 	// WAL enables WAL journal mode. Default true.
 	WAL *bool
 
-	// BusyTimeout in milliseconds. Default 5000. It is the per-connection
-	// SQLite busy_timeout and also the window Open keeps retrying a
-	// busy first connection (see Open).
+	// BusyTimeout in milliseconds. Zero or negative means
+	// DefaultBusyTimeout. It is the SQLite busy_timeout of every
+	// connection the pool hands out. Open's own setup waits at least
+	// DefaultBusyTimeout however short this is (see Open).
 	BusyTimeout int
 
 	// Synchronous sets PRAGMA synchronous. Empty leaves it unset, so
@@ -73,11 +74,22 @@ func (o Options) synchronous() (string, error) {
 	}
 }
 
+// DefaultBusyTimeout is the busy timeout, in milliseconds, used when
+// Options.BusyTimeout is zero or negative, and the least Open's setup
+// waits whatever BusyTimeout says.
+const DefaultBusyTimeout = 5000
+
 func (o Options) busyTimeout() int {
 	if o.BusyTimeout <= 0 {
-		return 5000
+		return DefaultBusyTimeout
 	}
 	return o.BusyTimeout
+}
+
+// setupBusyTimeout is the busy timeout Open's setup runs under: the
+// caller's, but never less than DefaultBusyTimeout.
+func (o Options) setupBusyTimeout() int {
+	return max(o.busyTimeout(), DefaultBusyTimeout)
 }
 
 // Open creates or opens a SQLite database with standard pragmas applied.
@@ -97,8 +109,16 @@ func (o Options) busyTimeout() int {
 // Concurrent first opens of one rollback-journal file race to switch
 // it to WAL, and the loser gets SQLITE_BUSY at once, busy_timeout or
 // not. Open therefore retries a BUSY or LOCKED failure (detected by
-// SQLite result code) with backoff for up to BusyTimeout, closing the
-// half-opened pool between attempts; other errors return immediately.
+// SQLite result code) with backoff, closing the half-opened pool
+// between attempts; other errors return immediately.
+//
+// That setup (the WAL switch and the retries) waits at least the
+// 5000 ms default, however short BusyTimeout is: every process opening
+// a new file at once races to switch it, and a short timeout would fail
+// the losers. When BusyTimeout is shorter, Open first opens and closes
+// one connection under the longer wait, then returns a pool whose every
+// connection carries BusyTimeout. On a file already in WAL mode, the
+// pool's own journal_mode pragma changes nothing and takes no write lock.
 func Open(opts Options) (*sql.DB, error) {
 	if opts.Path == "" {
 		return nil, fmt.Errorf("sqldb: path required")
@@ -114,9 +134,22 @@ func Open(opts Options) (*sql.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("sqldb: build dsn: %w", err)
 	}
+	setup := opts
+	setup.BusyTimeout = opts.setupBusyTimeout()
+	setupDSN, err := buildDSN(setup)
+	if err != nil {
+		return nil, fmt.Errorf("sqldb: build dsn: %w", err)
+	}
 
-	window := time.Duration(opts.busyTimeout()) * time.Millisecond
+	window := time.Duration(setup.BusyTimeout) * time.Millisecond
 	return retryOpen(window, func() (*sql.DB, error) {
+		if setupDSN != dsn {
+			db, err := openOnce(setupDSN)
+			if err != nil {
+				return nil, err
+			}
+			_ = db.Close()
+		}
 		return openOnce(dsn)
 	})
 }
