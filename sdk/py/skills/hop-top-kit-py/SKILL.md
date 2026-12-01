@@ -26,7 +26,7 @@ Distribution `hop-top-kit`, import package `hop_top_kit`. Go is the reference; t
 Tier: supported.
 
 - CLI and console. Lacks: Markdown rendering, Config path commands, Fuzzy matching, Process status.
-- Config, storage and secrets. Has only: Layered config, XDG paths, SQLite JSON store.
+- Config, storage and secrets. Lacks: Project registry, Blob store, HTTP cache, Secrets.
 - Serving and transports. Has only: Serve lifecycle, Command surface bridge, MCP server, Served middleware.
 - Events, jobs and runtime. Has only: Event bus, Telemetry.
 - Guardrails and trust. Lacks: Breaker, Event policy engine, Operating mode, Audit log, Identity, Utilities, Avatars.

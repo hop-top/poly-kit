@@ -31,7 +31,7 @@ view for contributors, with the gap behind each `partial`, is
 |---|---|
 | Go | 74 done |
 | TypeScript | 36 none, 17 unverified, 11 done, 9 partial, 1 n/a |
-| Python | 38 none, 18 unverified, 9 done, 8 partial, 1 n/a |
+| Python | 36 none, 19 unverified, 9 done, 9 partial, 1 n/a |
 | Rust | 29 none, 19 partial, 13 done, 12 unverified, 1 n/a |
 | PHP | 57 none, 5 unverified, 7 partial, 4 done, 1 n/a |
 
@@ -69,9 +69,9 @@ which only the Go and Rust (and sometimes TypeScript and Python) runners read.
 | Layered config | done | unverified | unverified | partial | none | make test-parity-config (Go/Rs, contracts/config-v1); rs:config/ lacks PKL wizard and config command; ts:config.ts py:config.py |
 | XDG paths | done | unverified | unverified | partial | none | ts:xdg.ts py:xdg.py rs:xdg/ (home and config home only, rs-sdk.md) |
 | Project registry | done | none | none | none | none | no module in any SDK |
-| Key-value store | done | none | none | partial | none | make test-parity-kv (Go<->Rs, contracts/kv-v1); rs:kv.rs (SQLite only; etcd/TiDB absent by design) |
+| Key-value store | done | none | partial | partial | none | make test-parity-kv (Go<->Rs, Go<->Py, Rs<->Py, contracts/kv-v1); rs:kv.rs py:kv.py (SQLite only; etcd/TiDB absent by design) |
 | Blob store | done | none | none | partial | none | rs:blob/ (local and S3 backends, blobtest port; no cross-language corpus) |
-| SQLite connections | done | none | none | unverified | none | rs:sqldb.rs |
+| SQLite connections | done | none | unverified | unverified | none | rs:sqldb.rs py:sqldb.py |
 | SQLite JSON store | done | unverified | unverified | partial | none | ts:sqlstore.ts py:sqlstore.py rs:sqlstore/ (identity-v1 key derivation covered by rs tests/sqlstore.rs) |
 | HTTP cache | done | none | none | done | none | contracts/httpcache-v1 via rs tests/httpcache_contract.rs; rs:httpcache/ |
 | Secrets | done | none | none | none | none | no secret module in any SDK |

@@ -2,16 +2,19 @@ package sqlite_test
 
 // Cross-language storage-binding gate.
 //
-// Neither language's ordinary suite can catch a key-affinity mismatch by
-// construction: the Go tests round-trip Go-to-Go and the Rust tests
-// Rust-to-Rust, so a store that binds keys as BLOB on both sides of its
-// own tests passes every one of them. This file crosses the boundary for
-// real — Go writes a SQLite file, the Rust store reads it back, and vice
-// versa — against the shared corpus in contracts/kv-v1/keys.json.
+// No language's ordinary suite can catch a key-affinity mismatch by
+// construction: the Go tests round-trip Go-to-Go, the Rust tests
+// Rust-to-Rust and the Python tests Python-to-Python, so a store that binds
+// keys as BLOB on both sides of its own tests passes every one of them.
+// This file crosses the boundary for real — one port writes a SQLite file,
+// another reads it back — against the shared corpus in
+// contracts/kv-v1/keys.json: Go and Rust, Go and Python, Rust and Python,
+// each in both directions.
 //
-// The Rust half runs as a subprocess through `cargo test`. Set
-// KV_CROSSLANG=1 to enable; without it the test skips, so the default
-// `go test ./...` does not require a Rust toolchain.
+// The Rust half runs as a subprocess through `cargo test`, the Python half
+// through `uv run pytest` in sdk/py. Set KV_CROSSLANG=1 to enable; without
+// it those tests skip, so the default `go test ./...` needs neither
+// toolchain.
 
 import (
 	"bytes"
@@ -263,4 +266,55 @@ func TestCrossLang_RustWritesGoReads(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "kv.db")
 	runRustKV(t, root, "write", path)
 	readCorpus(t, path, c)
+}
+
+// runPythonKV drives the Python cross-language harness over the same file.
+func runPythonKV(t *testing.T, root, mode, path string) {
+	t.Helper()
+	if os.Getenv("KV_CROSSLANG") == "" {
+		t.Skip("set KV_CROSSLANG=1 to run the Go/Python cross-language gate")
+	}
+	cmd := exec.Command("uv", "run", "--extra", "dev", "pytest", "-q", "-p", "no:cacheprovider",
+		"tests/test_kv_crosslang.py::test_harness_"+mode)
+	cmd.Dir = filepath.Join(root, "sdk", "py")
+	cmd.Env = append(os.Environ(), "KV_CROSSLANG_DB="+path)
+	out, err := cmd.CombinedOutput()
+	require.NoErrorf(t, err, "python harness_%s failed:\n%s", mode, out)
+	// A skipped harness exits 0; make sure it ran.
+	require.Containsf(t, string(out), "1 passed", "python harness_%s did not run:\n%s", mode, out)
+}
+
+// TestCrossLang_GoWritesPythonReads: Go writes the corpus, the Python
+// store reads every key back with the exact value bytes.
+func TestCrossLang_GoWritesPythonReads(t *testing.T) {
+	c, root := loadKVContract(t)
+	path := filepath.Join(t.TempDir(), "kv.db")
+	writeCorpus(t, path, c)
+	runPythonKV(t, root, "read", path)
+}
+
+// TestCrossLang_PythonWritesGoReads: the other direction, which catches a
+// Python write under the wrong storage class as a Go miss.
+func TestCrossLang_PythonWritesGoReads(t *testing.T) {
+	c, root := loadKVContract(t)
+	path := filepath.Join(t.TempDir(), "kv.db")
+	runPythonKV(t, root, "write", path)
+	readCorpus(t, path, c)
+}
+
+// TestCrossLang_PythonWritesRustReads and TestCrossLang_RustWritesPythonReads
+// pair the two ports directly, so neither agrees with the other only
+// through Go.
+func TestCrossLang_PythonWritesRustReads(t *testing.T) {
+	_, root := loadKVContract(t)
+	path := filepath.Join(t.TempDir(), "kv.db")
+	runPythonKV(t, root, "write", path)
+	runRustKV(t, root, "read", path)
+}
+
+func TestCrossLang_RustWritesPythonReads(t *testing.T) {
+	_, root := loadKVContract(t)
+	path := filepath.Join(t.TempDir(), "kv.db")
+	runRustKV(t, root, "write", path)
+	runPythonKV(t, root, "read", path)
 }

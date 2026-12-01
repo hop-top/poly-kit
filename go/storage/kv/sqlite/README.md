@@ -33,6 +33,7 @@ fmt.Println(keys)
 
 - Registered as `"sqlite"` via `kv.RegisterBackendContext`. No dial, so an offline context never refuses it. Tests: embedded, `go test ./go/storage/kv/sqlite/`.
 - Keys bind as TEXT, never BLOB. Corpus: [`contracts/kv-v1/keys.json`](../../../../contracts/kv-v1/keys.json); `crosslang_test.go` exchanges it with Rust under `KV_CROSSLANG=1` (`make test-parity-kv`, needs `cargo`). The storage-class case always runs.
+- `crosslang_test.go` also exchanges the corpus with Python (`sdk/py/tests/test_kv_crosslang.py`) under the same gate, which then needs `uv` too.
 
 ## Neighbours
 

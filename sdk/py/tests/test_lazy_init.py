@@ -25,7 +25,7 @@ HEAVY = [
     "hop_top_kit.cli",
 ]
 
-STORAGE_MODULES = ["hop_top_kit.sqlstore", "hop_top_kit.sqldb"]
+STORAGE_MODULES = ["hop_top_kit.sqlstore", "hop_top_kit.sqldb", "hop_top_kit.kv"]
 
 
 def run_py(code: str) -> str:

@@ -2,8 +2,8 @@
 
 > Every long-form surface of `hop-top-kit` (`sdk/py`): the MCP mount, the
 > URI facade, the delegation gate, output formatting rules and worked examples, offline
-> enforcement, the telemetry envelope, and LLM messages (content parts,
-> tool-call round trips). The package front page is
+> enforcement, the telemetry envelope, LLM messages (content parts,
+> tool-call round trips), and SQLite storage (`sqldb`, `kv`). The package front page is
 > [`sdk/py/README.md`](../../../sdk/py/README.md).
 
 ## Who this is for
@@ -1261,3 +1261,58 @@ goes back verbatim: `routellm://mf:0.7` sends `pane.open` as
 (`hop_top_kit.llm_openai`): the server (HTTP mode) or the Controller
 (in-process mode) gets the mapped `tools`, and the routed model's calls
 come back under the caller's names.
+
+## Storage
+
+`hop_top_kit.sqldb` and `hop_top_kit.kv` port Go's `storage/sqldb` and
+`storage/kv` (SQLite backend) on the standard-library `sqlite3` module,
+synchronous, with no native dependency.
+
+### sqldb
+
+`sqldb.open(sqldb.Options(path=...))` returns a `sqlite3.Connection` with
+Go's defaults: WAL, `busy_timeout` 5000 ms, `foreign_keys=on`, parent
+directories created `0750`. Several processes can share the file.
+Differences from Go, all from `sqlite3`:
+
+- The connection is in autocommit mode (`isolation_level=None`), as Go's
+  `database/sql` is: each statement commits on its own, and a transaction
+  is an explicit `BEGIN` ... `COMMIT`.
+- Go returns a pool; this returns one connection. Run
+  `sqldb.apply_pragmas` on any connection you open yourself.
+- `Options.check_same_thread` passes through to `sqlite3.connect`
+  (default `True`). Sharing a connection between threads shares its
+  transaction state too; serialise access.
+
+`sqldb.migrate(conn, table, {1: "...", 2: "..."})` applies every version
+once, ascending. Each version claims its row under `BEGIN IMMEDIATE`
+before running, so processes migrating one file at once apply it once.
+
+### kv
+
+```python
+from hop_top_kit import kv
+
+with kv.SqliteStore("cache.db") as store:      # or kv.open(kv.Config(backend="sqlite", path=...))
+    store.put("app/a", b"1")
+    store.put_with_ttl("session", b"x", 3600)  # seconds or timedelta
+    claimed = store.put_if_absent_with_ttl("job/42", b"me", 60)
+    store.list("app/")                          # ["app/a"]
+```
+
+- `Store`, `TTLStore`, `TTLInserter` are protocols; `SqliteStore` is all
+  three and is safe to share between threads.
+- Same table, column types, key binding and millisecond expiry as Go and
+  Rust: a file written by any of them reads back in the others
+  (`make test-parity-kv`, `contracts/kv-v1`).
+- Keys are `str` or `bytes` and always bind as SQLite TEXT. A `str` is
+  UTF-8 with `surrogateescape`, so a non-UTF-8 key written by Go reads
+  back as a `str` that writes the same bytes. `list` answers in its
+  prefix's type, like `os.listdir`.
+- `put_if_absent_with_ttl` is one statement: of two racing processes,
+  exactly one gets `True`.
+- Only `sqlite` is registered; `register_backend` adds others. Go's
+  `memory`, `badger`, `etcd` and `tidb` are not ported.
+- `hop_top_kit.sqlstore` (JSON values) uses a table also named `kv` with
+  `value TEXT`. Keep the two in separate files: each refuses a file whose
+  `kv` table has the other's shape.
