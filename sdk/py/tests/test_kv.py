@@ -208,6 +208,59 @@ def test_put_if_absent(store: SqliteStore) -> None:
     assert store.get("k") == b"1"
 
 
+def write_with_ttl(store: SqliteStore, op: str, key: str, ttl: object) -> None:
+    """Create *key* through *op*, one of the four TTL-taking operations."""
+    if op == "put_with_ttl":
+        store.put_with_ttl(key, b"v", ttl)  # type: ignore[arg-type]
+    elif op == "put_if_absent":
+        assert store.put_if_absent_with_ttl(key, b"v", ttl)  # type: ignore[arg-type]
+    elif op == "cas":
+        assert store.compare_and_swap(key, None, b"v", ttl)  # type: ignore[arg-type]
+    else:
+        assert store.increment(key, 1, ttl=ttl) == (1, True)  # type: ignore[arg-type]
+
+
+TTL_OPS = ["put_with_ttl", "put_if_absent", "cas", "incr"]
+
+
+@pytest.mark.parametrize("ttl", [1e-10, 5e-324, 1e-9])
+def test_positive_ttl_below_resolution_still_expires(store: SqliteStore, ttl: float) -> None:
+    # A positive ttl rounds up to a whole nanosecond; it never reads as the
+    # "zero or less" that means no expiry to compare_and_swap and increment.
+    for op in TTL_OPS:
+        write_with_ttl(store, op, op, ttl)
+    time.sleep(0.05)
+    assert {op: store.get(op) for op in TTL_OPS} == dict.fromkeys(TTL_OPS)
+
+
+@pytest.mark.parametrize("ttl", [float("inf"), float("-inf"), float("nan")])
+@pytest.mark.parametrize("op", TTL_OPS)
+def test_non_finite_ttl_is_refused(store: SqliteStore, op: str, ttl: float) -> None:
+    with pytest.raises(KvError, match="ttl must be finite") as info:
+        write_with_ttl(store, op, "k", ttl)
+    assert type(info.value) is KvError
+    assert store.get("k") is None
+
+
+@pytest.mark.parametrize("ttl", [1e300, sys.float_info.max, 10**30, timedelta.max])
+def test_huge_finite_ttl_saturates(store: SqliteStore, ttl: object) -> None:
+    for op in TTL_OPS:
+        write_with_ttl(store, op, op, ttl)
+    assert all(store.get(op) is not None for op in TTL_OPS)
+
+
+@pytest.mark.parametrize("ttl", [0, -1, -1e-10, timedelta(0), timedelta(seconds=-1)])
+def test_non_positive_ttl(store: SqliteStore, ttl: object) -> None:
+    # As in Go's sqlite backend: a put stores the entry already expired;
+    # compare_and_swap and increment store it with no expiry.
+    for op in TTL_OPS:
+        write_with_ttl(store, op, op, ttl)
+    assert store.get("put_with_ttl") is None
+    assert store.get("put_if_absent") is None
+    assert store.get("cas") == b"v"
+    assert store.get("incr") == b"1"
+
+
 # ---------------------------------------------------------------------------
 # sqlstore and kv never share a file
 # ---------------------------------------------------------------------------

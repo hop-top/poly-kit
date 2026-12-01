@@ -56,6 +56,7 @@ Example::
 from __future__ import annotations
 
 import builtins
+import math
 import os
 import sqlite3
 import threading
@@ -94,7 +95,9 @@ Key = str | bytes
 """A key: ``bytes`` as stored, or ``str`` encoded UTF-8 with surrogateescape."""
 
 TTL = timedelta | float
-"""A time to live: a :class:`~datetime.timedelta`, or seconds."""
+"""A time to live: a :class:`~datetime.timedelta`, or seconds. A positive
+ttl shorter than a nanosecond counts as one; an infinite or NaN ttl is
+:class:`KvError`."""
 
 SWEEP_INTERVAL = 100
 """Expired rows are deleted once every this many successful writes, as in Go."""
@@ -315,10 +318,25 @@ def _value(value: bytes) -> bytes:
 
 
 def _ttl_ns(ttl: TTL) -> int:
+    """*ttl* in whole nanoseconds, Go's ``time.Duration`` unit, rounded up:
+    a positive ttl never becomes the zero that means no expiry to
+    compare-and-swap and increment.
+
+    Raises:
+        KvError: *ttl* is an infinite or NaN float.
+        TypeError: *ttl* is neither a timedelta nor a number of seconds.
+    """
     if isinstance(ttl, timedelta):
         return (ttl.days * 86_400 + ttl.seconds) * 1_000_000_000 + ttl.microseconds * 1_000
-    if isinstance(ttl, int | float) and not isinstance(ttl, bool):
-        return int(ttl * 1_000_000_000)
+    if isinstance(ttl, int) and not isinstance(ttl, bool):
+        return ttl * 1_000_000_000
+    if isinstance(ttl, float):
+        if not math.isfinite(ttl):
+            raise KvError(f"kv: ttl must be finite, not {ttl}")
+        ns = ttl * 1_000_000_000
+        # Past ~1.8e299 s the product overflows to inf; the whole seconds
+        # are exact there, and _expires_at saturates the result anyway.
+        return math.ceil(ns) if math.isfinite(ns) else int(ttl) * 1_000_000_000
     raise TypeError(f"kv: ttl must be timedelta or seconds, not {type(ttl).__name__}")
 
 
@@ -407,6 +425,11 @@ class SqliteStore:
     WAL, the busy timeout and foreign keys, and several processes can share
     the file; the atomic operations hold across all of them. One instance
     may be shared between threads: calls are serialised on a lock.
+
+    A ttl of zero or less makes :meth:`put_with_ttl` and
+    :meth:`put_if_absent_with_ttl` store the entry already expired, as Go's
+    sqlite backend does; :meth:`compare_and_swap` and :meth:`increment` read
+    it as no expiry.
     """
 
     def __init__(self, path: str, *, busy_timeout: int = 0) -> None:
@@ -475,13 +498,14 @@ class SqliteStore:
         # is taken over, a live one (including one with no expiry) is left.
         k, v = _key(key), _value(value)
         now = _now_ns()
+        exp = _expires_at(ttl, now)
         with self._locked() as conn:
             cur = conn.execute(
                 f"INSERT INTO kv (key, value, expires_at) VALUES ({_K}, ?, ?) "
                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value, "
                 "expires_at = excluded.expires_at "
                 "WHERE kv.expires_at IS NOT NULL AND kv.expires_at <= ?",
-                (k, v, _expires_at(ttl, now), now // 1_000_000),
+                (k, v, exp, now // 1_000_000),
             )
             inserted = cur.rowcount > 0
             if inserted:

@@ -134,9 +134,13 @@ spent, applied, err := inc.Increment(ctx, "budget:"+team, cost, limit, 0)
 What the operations promise, on every backend that implements them:
 
 - An expired entry counts as absent.
+- A ttl of zero or less means no expiry; any positive ttl expires,
+  however short (1 ns expires at once). The Python SDK rounds a positive
+  ttl under a nanosecond up to one and refuses an infinite or NaN ttl
+  with `KvError`.
 - `CompareAndSwap` compares value bytes. Pass what `Get` returned,
   `(value, ok)`: `ok` false expects the key absent. A refusal changes
-  nothing; the new value takes the ttl passed with it (zero: no expiry).
+  nothing; the new value takes the ttl passed with it.
 - `Increment` keeps the integer as canonical ASCII decimal (`"42"`,
   `"-7"`) in an ordinary value, so `Get` reads it and `kv.DecodeInt`
   parses it. A missing key counts as 0; deltas may be negative. A

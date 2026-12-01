@@ -1317,8 +1317,14 @@ with kv.SqliteStore("cache.db") as store:      # or kv.open(kv.Config(backend="s
 - `compare_and_swap(key, expected, value, ttl=None)` takes the
   expectation as `get` returns it: `None` expects the key absent, bytes
   expect exactly that live value. An expired entry counts as absent; a
-  refusal changes nothing; the new value takes `ttl` (`None` or zero: no
-  expiry). One statement, like Go's.
+  refusal changes nothing; the new value takes `ttl` (`None`, zero or
+  less: no expiry). One statement, like Go's.
+- A ttl is a `timedelta` or seconds. Any positive ttl expires: one
+  shorter than a nanosecond counts as one, so it expires at once, as
+  Go's 1 ns does. A ttl of zero or less stores a `put_with_ttl` or
+  `put_if_absent_with_ttl` entry already expired, as Go's sqlite backend
+  does. An infinite or NaN ttl is refused with `KvError` by every
+  operation, before anything is written; a huge finite one saturates.
 - `increment(key, delta, ceiling=NO_CEILING, ttl=None)` returns
   `(value, applied)`. A missing or expired key counts as 0; deltas may be
   negative; a positive delta that would pass `ceiling` is refused, creates
