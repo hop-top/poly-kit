@@ -67,6 +67,45 @@ pub(crate) fn parse_count_unit(body: &str, original: &str) -> Result<(u32, Unit)
     Ok((n, unit))
 }
 
+/// Parse the tail of `"in ..."`: `"N unit"`, `"N <suffix>"` or `"N<suffix>"`.
+///
+/// Superset of [`parse_count_unit`] for the forward parser only: a
+/// single-character unit is a compact suffix (`m` minutes, `M` months, see
+/// [`Unit::from_suffix`]), spaced (`"3 d"`) or glued to the count (`"3d"`).
+/// Longer units stay words (`"3 days"`). Counts must be positive.
+pub(crate) fn parse_in_tail(body: &str, original: &str) -> Result<(u32, Unit), TimeError> {
+    let (count, unit_word) = match body.split_once(' ') {
+        Some(pair) => pair,
+        None => {
+            let mut chars = body.chars();
+            match chars.next_back() {
+                Some(_) if body.chars().count() >= 2 => {
+                    let tail = chars.as_str().len();
+                    body.split_at(tail)
+                }
+                _ => return Err(TimeError::InvalidRelative(original.to_string())),
+            }
+        }
+    };
+
+    let n: i64 = count
+        .parse()
+        .map_err(|_| TimeError::InvalidCount(count.to_string()))?;
+    let n = u32::try_from(n)
+        .ok()
+        .filter(|&n| n > 0)
+        .ok_or_else(|| TimeError::InvalidCount(count.to_string()))?;
+
+    let mut word_chars = unit_word.chars();
+    let unit = match (word_chars.next(), word_chars.next()) {
+        (Some(c), None) => Unit::from_suffix(c),
+        _ => Unit::from_word(unit_word),
+    }
+    .ok_or_else(|| TimeError::UnknownUnit(unit_word.to_string()))?;
+
+    Ok((n, unit))
+}
+
 /// Parse the compact `"<N><suffix>"` form, e.g. `"7d"` / `"3M"` / `"30m"`.
 ///
 /// `'m'` is minutes and `'M'` is months — see [`Unit::from_suffix`].

@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 
 use super::common::{
-    days_until_weekday, parse_count_unit, parse_natural, parse_short, shift, weekday_from_name,
+    days_until_weekday, parse_in_tail, parse_natural, parse_short, shift, weekday_from_name,
 };
 use super::{Direction, TimeError, Unit};
 
@@ -24,6 +24,8 @@ pub fn parse_until(s: &str) -> Result<Timestamp, TimeError> {
 ///
 /// - `"tomorrow"`
 /// - `"in N day(s)/week(s)/month(s)/year(s)/hour(s)/minute(s)/second(s)"`
+/// - Compact units after `in`: `"in 3d"`, `"in 3 d"`, `"in 2w"`, `"in 1M"`, `"in 90m"`
+///   (same letters as below; `m` = minutes, `M` = months)
 /// - Short relative: `"+Nd"`, `"+Nh"`, `"+Nm"`, `"+Nw"`, `"+NM"`, `"+Ny"`
 ///   (`m` = minutes, `M` = months)
 /// - Weekday names: `"monday"`, `"friday"` — the **next** occurrence, so the
@@ -62,7 +64,7 @@ pub fn parse_until_at(s: &str, now: Timestamp) -> Result<Timestamp, TimeError> {
     // "in N <unit>" — dispatched on the prefix, so a malformed tail is a hard
     // error here rather than falling through to the later branches.
     if let Some(body) = s.strip_prefix("in ") {
-        let (n, unit) = parse_count_unit(body, s)?;
+        let (n, unit) = parse_in_tail(body, s)?;
         return shift(now, n, unit, Direction::Forward, s);
     }
 
