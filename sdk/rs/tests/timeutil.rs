@@ -100,6 +100,19 @@ fn parse_until_table() {
         ("in 3 hours", "in 3 hours", now() + hours(3)),
         ("in 30 minutes", "in 30 minutes", now() + minutes(30)),
         ("in 5 seconds", "in 5 seconds", now() + seconds(5)),
+        // compact units after "in", with and without a space; `m` minutes, `M` months
+        ("in 3d", "in 3d", plus_days(3)),
+        ("in 3 d", "in 3 d", plus_days(3)),
+        ("in 2w", "in 2w", plus_days(14)),
+        ("in 2 w", "in 2 w", plus_days(14)),
+        ("in 1M", "in 1M", plus_months(1)),
+        ("in 1 M", "in 1 M", plus_months(1)),
+        ("in 90m", "in 90m", now() + minutes(90)),
+        ("in 90 m", "in 90 m", now() + minutes(90)),
+        ("in 5h", "in 5h", now() + hours(5)),
+        ("in 10s", "in 10s", now() + seconds(10)),
+        ("in 1y", "in 1y", plus_months(12)),
+        ("in 1 y", "in 1 y", plus_months(12)),
         // short relative: +Nd, +Nh, ...
         ("+3d", "+3d", plus_days(3)),
         ("+24h", "+24h", now() + hours(24)),
@@ -189,6 +202,25 @@ fn parse_until_errors() {
         ("unknown unit", "in 3 fortnights"),
         ("invalid short", "+0d"),
         ("negative short", "+-3d"),
+        // forms rejected before compact units after "in"
+        ("in word glued, no space", "in 3days"),
+        ("in unknown word unit m", "in 3 ms"),
+        ("in unknown letter", "in 3x"),
+        ("in unknown letter spaced", "in 3 x"),
+        ("in no count", "in d"),
+        ("in no count spaced", "in  d"),
+        ("in trailing unit only", "in days"),
+        ("in extra token", "in 3 days later"),
+        ("in uppercase word", "in 3 Days"),
+        ("in compact zero", "in 0d"),
+        ("in compact zero spaced", "in 0 d"),
+        ("in compact negative", "in -3d"),
+        ("in compact negative spaced", "in -3 d"),
+        ("in compact non-numeric", "in ad"),
+        ("in compact uppercase D", "in 3D"),
+        ("in compact uppercase W", "in 2W"),
+        ("in compact uppercase Y", "in 1Y"),
+        ("in compact fractional", "in 1.5d"),
     ];
 
     for (name, input) in cases {
@@ -390,6 +422,15 @@ fn month_arithmetic_clamps_it_does_not_normalise() {
         at(2026, 2, 28, 12, 0, 0)
     );
 
+    // Compact units after "in" clamp the same way.
+    for input in ["in 1M", "in 1 M"] {
+        assert_eq!(
+            parse_until_at(input, jan31).unwrap(),
+            at(2026, 2, 28, 12, 0, 0),
+            "{input:?}"
+        );
+    }
+
     // Backward direction clamps too: Mar 31 - 1 month = Feb 28.
     let mar31 = at(2026, 3, 31, 12, 0, 0);
     assert_eq!(
@@ -404,6 +445,10 @@ fn month_arithmetic_clamps_it_does_not_normalise() {
         parse_until_at("in 1 year", leap).unwrap(),
         at(2025, 2, 28, 12, 0, 0),
         "2024-02-29 + 1 year must clamp to 2025-02-28"
+    );
+    assert_eq!(
+        parse_until_at("in 1y", leap).unwrap(),
+        at(2025, 2, 28, 12, 0, 0)
     );
 }
 

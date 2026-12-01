@@ -8,7 +8,7 @@ timeouts are parsed by `hop_top_kit::serve` config.
 
 ## Use it when
 
-- a `--until` flag accepts `tomorrow`, `in 3 days`, `+3d`, `friday`, `next monday` → `parse_until(s)`
+- a `--until` flag accepts `tomorrow`, `in 3 days`, `in 3d`, `+3d`, `friday`, `next monday` → `parse_until(s)`
 - a `--since` flag accepts `yesterday`, `3 days ago`, `3d`, `last week` → `parse_since(s)`
 - a test needs a fixed reference instant → the `*_at(s, now)` variants
 - an absolute date arrives as ISO 8601 or `1 May 2026` → either parser accepts it
@@ -42,7 +42,7 @@ assert_eq!(parse_until_at("in 0 days", now), Err(TimeError::InvalidCount("0".int
   fall through to `interim` in the US dialect.
 - Range: instants are `jiff::Timestamp`, so years -9999 to 9999 (the last day of 9999 excluded);
   anything past it is `TimeError::OutOfRange` or `Unrecognized`, never a panic.
-- Parity: none recorded; Go `go/core/util` (`until.go`, `since.go`) is the reference, and
+- Parity: forward `in` compact units (`in 3d`, `in 3 d`) match Go; no shared corpus. Go `go/core/util` (`until.go`, `since.go`) is the reference, and
   `tests/timeutil.rs` ports its tables case for case.
 
 ## Neighbours
