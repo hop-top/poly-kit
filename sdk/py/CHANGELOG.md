@@ -2,6 +2,8 @@
 
 ## [0.5.0-alpha.12](https://github.com/hop-top/poly-kit/compare/kit-py/v0.5.0-alpha.11...kit-py/v0.5.0-alpha.12) (2026-12-01)
 
+The hop-top team is happy to announce Kit's Python SDK 0.5.0-alpha.12. This release includes new features and bug fixes.
+
 
 ### ⚠ BREAKING CHANGES
 
@@ -29,6 +31,8 @@
 ### Performance
 
 * **sdk/py:** lazy package init ([a5bb859](https://github.com/hop-top/poly-kit/commit/a5bb859393b065100a8c07e1f90bf6b3d7006698))
+
+Full diff: [kit-py/v0.5.0-alpha.11...kit-py/v0.5.0-alpha.12](https://github.com/hop-top/poly-kit/compare/kit-py/v0.5.0-alpha.11...kit-py/v0.5.0-alpha.12)
 
 ## [0.5.0-alpha.11](https://github.com/hop-top/poly-kit/compare/kit-py/v0.5.0-alpha.10...kit-py/v0.5.0-alpha.11) (2026-11-28)
 
