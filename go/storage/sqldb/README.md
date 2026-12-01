@@ -26,4 +26,5 @@ than 5000 ms: with a short timeout, every process opening a new file at
 once but one would lose the WAL switch race. Below that, `Open` runs the
 switch on one connection under 5000 ms, closes it, and returns a pool
 whose every connection carries `BusyTimeout`, so ordinary statements keep
-the caller's bound. `Migrate` runs on that pool, under `BusyTimeout`.
+the caller's bound. `Migrate` is setup too: it runs on one pooled
+connection whose timeout it raises to at least 5000 ms, then restores.

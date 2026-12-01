@@ -5,6 +5,7 @@ package sqldb
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"net/url"
@@ -271,20 +272,37 @@ func MustOpen(opts Options) *sql.DB {
 // versions in a table named by the table parameter. Each migration is
 // keyed by version number and executed in ascending order. Already-applied
 // versions are skipped (idempotent).
+//
+// Migrations are setup, like Open's: they run on one connection whose
+// busy_timeout is raised to at least DefaultBusyTimeout for the duration,
+// so processes migrating one new file at once wait for each other however
+// short Options.BusyTimeout is. The connection's own timeout is restored
+// before it returns to the pool.
 func Migrate(db *sql.DB, table string, migrations map[int]string) error {
 	if err := validateTable(table); err != nil {
 		return err
 	}
 
+	ctx := context.Background()
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("sqldb: migrate: conn: %w", err)
+	}
+	defer conn.Close()
+	restore, err := raiseBusyTimeout(ctx, conn)
+	if err != nil {
+		return err
+	}
+	defer restore()
+
 	create := fmt.Sprintf(
 		`CREATE TABLE IF NOT EXISTS %s (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)`,
 		table,
 	)
-	if _, err := db.Exec(create); err != nil {
+	if _, err := conn.ExecContext(ctx, create); err != nil {
 		return fmt.Errorf("sqldb: create migrations table: %w", err)
 	}
 
-	ctx := context.Background()
 	for v := 1; v <= len(migrations); v++ {
 		m, ok := migrations[v]
 		if !ok {
@@ -292,7 +310,7 @@ func Migrate(db *sql.DB, table string, migrations map[int]string) error {
 		}
 
 		var exists int
-		row := db.QueryRow(
+		row := conn.QueryRowContext(ctx,
 			fmt.Sprintf("SELECT COUNT(*) FROM %s WHERE version = ?", table),
 			v,
 		)
@@ -303,15 +321,15 @@ func Migrate(db *sql.DB, table string, migrations map[int]string) error {
 			continue
 		}
 
-		tx, err := db.BeginTx(ctx, nil)
+		tx, err := conn.BeginTx(ctx, nil)
 		if err != nil {
 			return fmt.Errorf("sqldb: begin tx v%d: %w", v, err)
 		}
-		if _, err := tx.Exec(m); err != nil {
+		if _, err := tx.ExecContext(ctx, m); err != nil {
 			_ = tx.Rollback()
 			return fmt.Errorf("sqldb: migrate v%d: %w", v, err)
 		}
-		if _, err := tx.Exec(
+		if _, err := tx.ExecContext(ctx,
 			fmt.Sprintf("INSERT INTO %s (version, applied_at) VALUES (?, datetime('now'))", table),
 			v,
 		); err != nil {
@@ -324,4 +342,26 @@ func Migrate(db *sql.DB, table string, migrations map[int]string) error {
 	}
 
 	return nil
+}
+
+// raiseBusyTimeout sets conn's busy_timeout to at least DefaultBusyTimeout
+// and returns a function that puts the previous value back. Should that
+// fail, the connection is dropped from the pool rather than handed out
+// with the longer wait.
+func raiseBusyTimeout(ctx context.Context, conn *sql.Conn) (restore func(), err error) {
+	var prev int
+	if err := conn.QueryRowContext(ctx, "PRAGMA busy_timeout").Scan(&prev); err != nil {
+		return nil, fmt.Errorf("sqldb: read busy_timeout: %w", err)
+	}
+	if prev >= DefaultBusyTimeout {
+		return func() {}, nil
+	}
+	if _, err := conn.ExecContext(ctx, fmt.Sprintf("PRAGMA busy_timeout = %d", DefaultBusyTimeout)); err != nil {
+		return nil, fmt.Errorf("sqldb: raise busy_timeout: %w", err)
+	}
+	return func() {
+		if _, err := conn.ExecContext(ctx, fmt.Sprintf("PRAGMA busy_timeout = %d", prev)); err != nil {
+			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+		}
+	}, nil
 }
