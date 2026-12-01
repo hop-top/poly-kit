@@ -82,8 +82,9 @@ then to the rule added first. Rules follow gitleaks v8.30.1:
 - Kit patches the vendored corpus at load time, so a refresh keeps the
   patches: two upstream allowlist entries (an unanchored
   `true|false|null`, and the `author`/`primary` key names in
-  `generic-api-key`), two regex patches on `generic-api-key` (a value may
-  end at `)`, and hold and end with `!`; the terminator and value class
+  `generic-api-key`), three regex patches and a keyword addition on `generic-api-key` (a
+  value may end at `)`, and hold and end with `!`; `passphrase`, `pwd` and
+  `pass` are names; the terminator and value class
   shared by the other rules are untouched, and a patch is skipped if the
   upstream text moved), two
   `generic-api-key` allowlists for values that name a secret rather than
@@ -110,8 +111,8 @@ The same value under `password` is redacted
 
 The entropy floor is 3.5 in `Scan`. In `Apply`, `ApplyBytes` and
 `Spans` it is 2.0 when the name right before the separator is
-`password`, `passwd`, `secret` or `secret_key` (`client_secret`,
-`db.password`; not `password_hash`, `secretName`, `token`, `api_key`),
+`password`, `passwd`, `passphrase`, `pwd`, `pass`, `secret` or
+`secret_key` (`client_secret`, `db.password`, `db_pass`; not `password_hash`, `secretName`, `token`, `api_key`),
 so `password: correct-horse-battery-41` and `PASSWORD=w8Kq2Zr5Lm` are
 redacted although `Scan` reports nothing. A placeholder with digits
 under those names (`min-8-chars`, `test-password-1`) is redacted too:
@@ -130,8 +131,7 @@ match would consume the quote the real secret's match starts after.
 Known limits: a value must end at a quote, whitespace, `;`, `)`, an
 escaped newline or the end of input, so one followed by `,`, `]` or
 `}` is missed, as are values under 7 characters, a value that starts
-with `!`, all-letter passphrases and the names `passphrase`, `pwd` and
-`pass`; and the name after `secret:` in a Secrets Manager ARN is
+with `!`, and all-letter passphrases; and the name after `secret:` in a Secrets Manager ARN is
 redacted, since the rule's match holds nothing of the ARN.
 
 ### Lowering the floor in your own rule

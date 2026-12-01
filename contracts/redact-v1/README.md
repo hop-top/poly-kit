@@ -27,7 +27,7 @@ Go is canonical. The vectors are the source of truth: a runner failure means the
 
 | File | Pins |
 |------|------|
-| `rules.json` | the default policy as data (`redact.EmbeddedPolicy()`): gitleaks v8.30.1 rules with the kit corpus patches (allowlist rewrites and additions, two regex patches and one `apply_entropy` entry on `generic-api-key`, and the added rule `generic-short-secret`), then the Presidio pack, then global allowlists. Every rule carries `distinctive`, which each port must compute identically. The Rust crate embeds a byte-identical copy (`src/redact/rules.json`). |
+| `rules.json` | the default policy as data (`redact.EmbeddedPolicy()`): gitleaks v8.30.1 rules with the kit corpus patches (allowlist rewrites and additions, three regex patches, one keyword addition and one `apply_entropy` entry on `generic-api-key`, and the added rule `generic-short-secret`), then the Presidio pack, then global allowlists. Every rule carries `distinctive`, which each port must compute identically. The Rust crate embeds a byte-identical copy (`src/redact/rules.json`). |
 | `vectors.json` | `{name, rules?, allowlists?, allowlist_exact?, strategy, input, pad?, findings?, spans, output}`; no `rules` means `rules.json` |
 
 Semantics the vectors pin:

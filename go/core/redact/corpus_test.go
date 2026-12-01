@@ -227,3 +227,22 @@ func TestApplyPatches_AddRule(t *testing.T) {
 		}
 	}
 }
+
+// A keyword patch adds the keywords a rule lacks, to that rule only,
+// and counts once; a rule that has them all is left as it is.
+func TestApplyPatches_Keywords(t *testing.T) {
+	patch := []corpusPatch{{rule: "r", kw: []string{"pass", "pwd"}}}
+	rules := []RuleSpec{{ID: "r", Keywords: []string{"key", "pass"}}, {ID: "other", Keywords: []string{"key"}}}
+	if n := applyPatches(nil, &rules, patch); n != 1 {
+		t.Errorf("applied %d, want 1", n)
+	}
+	if got := rules[0].Keywords; len(got) != 3 || got[2] != "pwd" {
+		t.Errorf("keywords %v, want key pass pwd", got)
+	}
+	if len(rules[1].Keywords) != 1 {
+		t.Errorf("other rule patched: %v", rules[1].Keywords)
+	}
+	if n := applyPatches(nil, &rules, patch); n != 0 || len(rules[0].Keywords) != 3 {
+		t.Errorf("applied again (%d, %v)", n, rules[0].Keywords)
+	}
+}

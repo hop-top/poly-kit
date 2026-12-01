@@ -88,6 +88,9 @@ type corpusPatch struct {
 	// without stopwords, into the new one.
 	addRule   *RuleSpec
 	allowFrom string
+	// kw appends keywords to the rule's gate, the ones it lacks;
+	// skipped when it has them all.
+	kw []string
 }
 
 // strongNameFloor lowers generic-api-key's entropy floor in redaction
@@ -99,8 +102,13 @@ var strongNameFloor = EntropyOverride{Regex: `(?i:` + strongNames + `)` + strong
 
 // strongNames are the names right before the separator that make a
 // value a password or secret; strongSep is what follows the name.
+// barePass is the name "pass" with a boundary before it: a line start
+// or a character that is neither a letter nor '=' (db_pass, --pass, but
+// not bypass, and not the value in enum=pass,enum=fail).
+const barePass = `(?:^|[^a-z=])pass`
+
 const (
-	strongNames = `passw(?:or)?d|secret(?:[_.-]?key)?`
+	strongNames = `passw(?:or)?d|passphrase|pwd|` + barePass + `|secret(?:[_.-]?key)?`
 	strongSep   = `["'\x60]?[ \t]{0,3}(?::{1,3}=?|=>?|\?=|,)`
 )
 
@@ -120,7 +128,7 @@ var shortSecretRule = RuleSpec{
 	SecretGroup:  1,
 	Entropy:      3.5,
 	ApplyEntropy: []EntropyOverride{strongNameFloor},
-	Keywords:     []string{"password", "passwd", "secret"},
+	Keywords:     []string{"password", "passwd", "secret", "pass", "pwd"},
 }
 
 // Pieces of a generic-api-key match, for the reference allowlist: the
@@ -155,6 +163,12 @@ var gitleaksPatches = []corpusPatch{
 	// the value class left out; it may not start with one (YAML tags,
 	// negations).
 	{rule: "generic-api-key", rx: true, old: `[\w.=-]{10,150}`, new: `[\w.=-][\w.=!-]{9,149}`},
+	// passphrase, pwd and pass are names of secrets that neither the
+	// regex nor the keyword gate knew. Bare "pass" needs a non-letter
+	// before it (db_pass, --pass, a line start; not a letter or '='):
+	// bypass, compass, enum=pass are not names. The gate gets pass (it holds passphrase) and pwd.
+	{rule: "generic-api-key", rx: true, old: `passw(?:or)?d|secret`, new: `passw(?:or)?d|passphrase|pwd|` + barePass + `|secret`},
+	{rule: "generic-api-key", kw: []string{"pass", "pwd"}},
 	// Redaction only (Scan ignores it): a 10-11 character value or a
 	// word passphrase scores under 3.5 whatever its name; under a name
 	// that says "password" or "secret" a floor of 2.0 still drops
@@ -204,6 +218,24 @@ func applyPatches(global []AllowlistSpec, ruleSet *[]RuleSpec, patches []corpusP
 				if r.ID == p.rule && r.SecretGroup > 0 && !isDistinctive(r.Regex) &&
 					r.Entropy > p.floor.Entropy && !slices.Contains(r.ApplyEntropy, *p.floor) {
 					r.ApplyEntropy = append(r.ApplyEntropy, *p.floor)
+					applied++
+				}
+			}
+			continue
+		}
+		if len(p.kw) > 0 {
+			for i := range rules {
+				if rules[i].ID != p.rule {
+					continue
+				}
+				n := 0
+				for _, k := range p.kw {
+					if !slices.Contains(rules[i].Keywords, k) {
+						rules[i].Keywords = append(rules[i].Keywords, k)
+						n++
+					}
+				}
+				if n > 0 {
 					applied++
 				}
 			}
