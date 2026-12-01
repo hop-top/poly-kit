@@ -11,9 +11,12 @@ package cmdsurface
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"strings"
 	"testing"
+
+	"hop.top/kit/go/transport/api"
 )
 
 // callBody renders a modern tools/call request for the given tool.
@@ -693,5 +696,22 @@ func TestModernCall_MetaStamps_ClientInfo(t *testing.T) {
 	}
 	if got := inv.Meta.Extra["mcp_client_version"]; got != "1.2.0" {
 		t.Errorf("Extra[mcp_client_version]=%q want=1.2.0", got)
+	}
+}
+
+// TestModernInvocationExtra_CarriesVerifiedAuth pins that what the
+// verifier established reaches the invocation: scopes and every
+// auth.* entry, and nothing else of the verified meta.
+func TestModernInvocationExtra_CarriesVerifiedAuth(t *testing.T) {
+	got := modernInvocationExtra(modernRequestMeta{}, map[string]string{
+		"scopes": "read", api.ExtraAuthMethod: "oidc", api.ExtraAuthActor: `{"sub":"agent"}`,
+		"remote_addr": "10.0.0.1:1",
+	})
+	want := map[string]string{
+		"mcp_spec_version": mcpModernProtocolVersion,
+		"scopes":           "read", api.ExtraAuthMethod: "oidc", api.ExtraAuthActor: `{"sub":"agent"}`,
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("extra=%v want=%v", got, want)
 	}
 }

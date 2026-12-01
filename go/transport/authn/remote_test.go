@@ -143,6 +143,7 @@ func TestJWKSVerifiesAndCaches(t *testing.T) {
 			require.NoError(t, err, k.KeyID)
 			assert.Equal(t, k.KeyID, tok.KeyID)
 			assert.Equal(t, "acme", tok.Tenant)
+			assert.Equal(t, authn.MethodJWKS, tok.Claims().Method)
 		}
 	}
 	assert.Equal(t, int32(1), ks.jwksHits.Load(), "one fetch serves every verification")
@@ -234,6 +235,7 @@ func TestOIDCDiscovery(t *testing.T) {
 	tok, err := v.Verify(t.Context(), signJWK(t, key, with(valid(now), "iss", ks.URL)))
 	require.NoError(t, err)
 	assert.Equal(t, ks.URL, tok.Issuer)
+	assert.Equal(t, authn.MethodOIDC, tok.Claims().Method)
 	_, err = v.Verify(t.Context(), signJWK(t, key, valid(now)))
 	require.ErrorIs(t, err, authn.ErrInvalidToken, "iss must be the discovered issuer")
 	assert.Equal(t, int32(1), ks.discovery.Load(), "discovery runs once")

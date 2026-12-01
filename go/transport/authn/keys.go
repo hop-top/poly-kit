@@ -78,7 +78,7 @@ func NewJWT(keys []Key, opts Options) (*Verifier, error) {
 		}
 		set = append(set, jose.JSONWebKey{Key: k.Public, KeyID: k.ID, Use: "sig"})
 	}
-	return &Verifier{keys: set, opts: opts}, nil
+	return &Verifier{keys: set, opts: opts, method: MethodJWT}, nil
 }
 
 // staticKeys is a fixed key set.

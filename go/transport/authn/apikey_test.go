@@ -41,7 +41,8 @@ func TestAPIKeyLifecycle(t *testing.T) {
 
 	got, err := keys.Verify(ctx, raw)
 	require.NoError(t, err)
-	assert.Equal(t, api.Claims{Subject: "ci-bot", Tenant: "acme", Scopes: []string{"items:read"}}, got.Claims())
+	assert.Equal(t, api.Claims{Subject: "ci-bot", Tenant: "acme", Scopes: []string{"items:read"},
+		Method: authn.MethodAPIKey}, got.Claims())
 
 	clk.advance(time.Second)
 	raw2, _, err := keys.Create(ctx, authn.NewAPIKey{Principal: "alice"})
@@ -115,15 +116,15 @@ func TestAPIKeyAuthFunc(t *testing.T) {
 	h := api.Auth(keys.AuthFunc())(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c := api.ClaimsFromContext(r.Context())
 		p, _ := api.IdentityOf(c)
-		_, _ = w.Write([]byte(p + " " + strings.Join(api.ScopesOf(c), ",")))
+		_, _ = w.Write([]byte(p + " " + strings.Join(api.ScopesOf(c), ",") + " " + api.AuthExtraOf(c)[api.ExtraAuthMethod]))
 	}))
 	for name, c := range map[string]struct {
 		hdr    map[string]string
 		status int
 		body   string
 	}{
-		"x-api-key":      {map[string]string{"X-API-Key": raw}, http.StatusOK, "svc items:export,other"},
-		"bearer":         {map[string]string{"Authorization": "Bearer " + raw}, http.StatusOK, "svc items:export,other"},
+		"x-api-key":      {map[string]string{"X-API-Key": raw}, http.StatusOK, "svc items:export,other apikey"},
+		"bearer":         {map[string]string{"Authorization": "Bearer " + raw}, http.StatusOK, "svc items:export,other apikey"},
 		"none":           {nil, http.StatusUnauthorized, "X-API-Key or Authorization: Bearer"},
 		"wrong":          {map[string]string{"X-API-Key": "kit_x_y"}, http.StatusUnauthorized, "not a kit api key"},
 		"x-api-key wins": {map[string]string{"X-API-Key": "nope", "Authorization": "Bearer " + raw}, http.StatusUnauthorized, "not a kit api key"},

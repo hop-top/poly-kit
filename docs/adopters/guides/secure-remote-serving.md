@@ -269,6 +269,10 @@ command to a caller whose scopes do not cover it (step 5), and over
 REST and MCP a refused bearer caller is pointed at the same metadata
 document so it can ask for a token that has the scope. The scopes also reach your
 own permission decision as `Meta.Extra["scopes"]`, comma-joined.
+How the caller was verified sits beside them: `auth.method` (the
+mode), the token's `auth.iss`, `auth.jti`, `auth.kid`, `auth.azp`, and
+`auth.act` (a delegation chain, as JSON), for a command to record or
+act on. A client cannot set any `auth.*` key itself.
 
 **Issue your own tokens with `jwt`.** It trusts the tool's identity
 keypair (`cli.WithIdentity`) and any keys in

@@ -338,7 +338,8 @@ func bearerAuth(r *http.Request) (any, error) {
 	if r.Header.Get("Authorization") != "Bearer good" {
 		return nil, errors.New("bad token")
 	}
-	return api.Claims{Subject: "alice", Tenant: "acme", Scopes: []string{"read"}}, nil
+	return api.Claims{Subject: "alice", Tenant: "acme", Scopes: []string{"read"},
+		Method: "test", Issuer: "https://idp.test", ID: "j-1"}, nil
 }
 
 func TestRPCServiceAuthGatesUnaryAndStreamingCalls(t *testing.T) {
@@ -380,6 +381,8 @@ func TestRPCServiceAuthGatesUnaryAndStreamingCalls(t *testing.T) {
 			assert.Equal(t, "alice", inv.Meta.Caller)
 			assert.Equal(t, "acme", inv.Meta.Tenant)
 			assert.Equal(t, "read", inv.Meta.Extra["scopes"])
+			assert.Equal(t, "test", inv.Meta.Extra[api.ExtraAuthMethod])
+			assert.Equal(t, "https://idp.test", inv.Meta.Extra[api.ExtraAuthIssuer])
 			assert.NotEmpty(t, inv.Meta.RequestID)
 			assert.NotEmpty(t, inv.Meta.Extra["rpc_protocol"])
 			assert.NotEmpty(t, inv.Meta.Extra["remote_addr"])
@@ -457,7 +460,7 @@ func TestRPCServiceIgnoresClaimedIdentity(t *testing.T) {
 		req := call("ping", hdr)
 		req.Msg.Meta = &cmdsurfacev1.Meta{
 			Caller: "root", Tenant: "evil", RequestId: "body-id",
-			Extra: map[string]string{"scopes": "admin"},
+			Extra: map[string]string{"scopes": "admin", api.ExtraAuthMethod: "forged"},
 		}
 		_, err := client(base, protocols[0]).Invoke(t.Context(), req)
 		require.NoError(t, err)
@@ -467,10 +470,12 @@ func TestRPCServiceIgnoresClaimedIdentity(t *testing.T) {
 			assert.Equal(t, "alice", meta.Caller)
 			assert.Equal(t, "acme", meta.Tenant)
 			assert.Equal(t, "read", meta.Extra["scopes"])
+			assert.Equal(t, "test", meta.Extra[api.ExtraAuthMethod])
 		} else {
 			assert.Empty(t, meta.Caller)
 			assert.Empty(t, meta.Tenant)
 			assert.NotContains(t, meta.Extra, "scopes")
+			assert.NotContains(t, meta.Extra, api.ExtraAuthMethod)
 		}
 		assert.Equal(t, "body-id", meta.RequestID, "a body request id is kept when no header names one")
 	}

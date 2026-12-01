@@ -45,6 +45,10 @@ type RequestMeta struct {
 	// Scopes are the credential's entitlements, from the same
 	// claims (see [ScopesOf]).
 	Scopes []string
+	// Auth is how the credential was verified and the token claims
+	// beyond these, from the same claims (see [AuthExtraOf]): the
+	// auth.* entries of Meta.Extra.
+	Auth map[string]string
 	// RequestID is the X-Request-ID the [RequestID] middleware
 	// issued or echoed.
 	RequestID string
@@ -84,6 +88,7 @@ func RequestMetaFrom(r *http.Request) RequestMeta {
 		Principal:      principal,
 		Tenant:         tenant,
 		Scopes:         ScopesOf(claims),
+		Auth:           AuthExtraOf(claims),
 		RequestID:      RequestIDFromContext(r.Context()),
 		TraceID:        TraceIDFromRequest(r),
 		Traceparent:    traceparent,

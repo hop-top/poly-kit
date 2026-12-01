@@ -221,6 +221,9 @@ func TestAPIBearerRemoteModes(t *testing.T) {
 			assert.Equal(t, "svc-a", inv.Meta.Caller)
 			assert.Equal(t, "acme", inv.Meta.Tenant)
 			assert.Equal(t, "items:read,items:write", inv.Meta.Extra["scopes"])
+			assert.Equal(t, strings.Fields(name)[0], inv.Meta.Extra[api.ExtraAuthMethod], "how the caller was verified")
+			assert.Equal(t, srv.URL, inv.Meta.Extra[api.ExtraAuthIssuer])
+			assert.Equal(t, "r1", inv.Meta.Extra[api.ExtraAuthKeyID])
 
 			wrongIss := map[string]any{}
 			for k, v := range claims {

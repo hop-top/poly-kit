@@ -560,6 +560,7 @@ executor on `CommandRequest.Meta`:
 |---|---|
 | `Authenticated` | `Authenticated(ctx)`: `Auth` verified the request |
 | `Principal`, `Tenant`, `Scopes` | the stored claims |
+| `Auth` | the stored claims' `auth.*` entries (`AuthExtraOf`): how the caller was verified and the token claims beyond these |
 | `RequestID` | the `RequestID` middleware (`X-Request-ID`, kept only as 1 to 128 of `[A-Za-z0-9._-]`, else issued fresh, echoed) |
 | `TraceID` | the trace-id field of `traceparent`, else `X-Trace-ID` |
 | `Traceparent`, `Tracestate` | the W3C headers, when `traceparent` is well-formed (`TraceContextFromHeader`) |
@@ -569,7 +570,8 @@ executor on `CommandRequest.Meta`:
 The request's own context is passed through unchanged, so a client
 disconnect cancels the command. The executor maps all of this onto
 `cmdsurface.Meta`; scopes travel as `Meta.Extra["scopes"]`,
-comma-joined, for the permission gate.
+comma-joined, for the permission gate, and `Auth` as the `auth.*`
+entries of `Meta.Extra`.
 
 #### Refusal codes for metrics
 

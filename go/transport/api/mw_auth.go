@@ -86,6 +86,20 @@ type Claims struct {
 	// comma-joined, where the bridge's scope check requires every
 	// scope a command declares in its kit/permissions annotation.
 	Scopes []string `json:"scopes,omitempty"`
+	// Method is how the credential was verified: the serve auth mode
+	// that accepted it (jwt, jwks, oidc, apikey, mtls).
+	Method string `json:"auth_method,omitempty"`
+	// Issuer is the token's iss.
+	Issuer string `json:"iss,omitempty"`
+	// ID is the token's jti.
+	ID string `json:"jti,omitempty"`
+	// KeyID is the kid of the key that verified the signature.
+	KeyID string `json:"kid,omitempty"`
+	// AuthorizedParty is the token's azp: the client it was issued to.
+	AuthorizedParty string `json:"azp,omitempty"`
+	// Actor is the token's act (RFC 8693 §4.1), the delegation chain
+	// of who acts for the subject, as compact JSON.
+	Actor string `json:"act,omitempty"`
 }
 
 // Principal implements [Identity].

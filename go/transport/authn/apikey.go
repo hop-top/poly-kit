@@ -79,7 +79,7 @@ type APIKey struct {
 // Claims returns the claims value an [api.AuthFunc] hands the
 // transports.
 func (k *APIKey) Claims() api.Claims {
-	return api.Claims{Subject: k.Principal, Tenant: k.Tenant, Scopes: k.Scopes}
+	return api.Claims{Subject: k.Principal, Tenant: k.Tenant, Scopes: k.Scopes, Method: MethodAPIKey}
 }
 
 // NewAPIKey is what [APIKeys.Create] issues a key for.

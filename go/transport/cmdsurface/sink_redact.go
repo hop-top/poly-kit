@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"hop.top/kit/go/core/redact"
+	"hop.top/kit/go/transport/api"
 )
 
 // AnnotationSecretFlag is the pflag annotation that marks a flag's
@@ -226,6 +227,16 @@ var auditProvenanceExtra = map[string]bool{
 	"mcp_client_name": true, "mcp_client_version": true,
 	"mcp_confirm_rejection": true, cacheExtraKey: true,
 	"peer_uid": true, "peer_gid": true, "peer_pid": true,
+	// How the caller was verified: no credential, and what the audit
+	// records it by. The word "auth" would otherwise mask them.
+	api.ExtraAuthMethod: true, api.ExtraAuthIssuer: true, api.ExtraAuthTokenID: true,
+	api.ExtraAuthKeyID: true, api.ExtraAuthAuthorizedParty: true, api.ExtraAuthActor: true,
+}
+
+// secretExtra reports whether a Meta.Extra entry holds a secret: a
+// secret name that is not a provenance key kit's transports stamp.
+func secretExtra(k string) bool {
+	return !auditProvenanceExtra[k] && secretName(k)
 }
 
 // auditOutputBlind is implemented by shipped sinks that never read
@@ -311,7 +322,7 @@ func redactForAudit(ctx context.Context, inv Invocation, res Result, err error, 
 		out.Meta.Extra = make(map[string]string, len(inv.Meta.Extra))
 		for k, v := range inv.Meta.Extra {
 			switch {
-			case secretName(k):
+			case secretExtra(k):
 				out.Meta.Extra[k] = auditRedacted
 			case auditProvenanceExtra[k]:
 				out.Meta.Extra[k] = a.substitute(v)
@@ -385,7 +396,7 @@ func (a *auditRedactor) collect(inv Invocation, res Result) map[int]bool {
 		}
 	}
 	for k, v := range inv.Meta.Extra {
-		if !secretName(k) {
+		if !secretExtra(k) {
 			continue
 		}
 		a.addLiteral(v)

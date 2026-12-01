@@ -291,7 +291,8 @@ func bearerAuth(r *http.Request) (any, error) {
 	if r.Header.Get("Authorization") != "Bearer good" {
 		return nil, errors.New("bad token")
 	}
-	return api.Claims{Subject: "alice", Tenant: "acme", Scopes: []string{"read"}}, nil
+	return api.Claims{Subject: "alice", Tenant: "acme", Scopes: []string{"read"},
+		Method: "test", Issuer: "https://idp.test", ID: "j-1"}, nil
 }
 
 func TestMCPServiceHTTPAuthAttributesAndAudits(t *testing.T) {
@@ -337,6 +338,9 @@ func TestMCPServiceHTTPAuthAttributesAndAudits(t *testing.T) {
 			assert.NotEmpty(t, m.RequestID)
 			assert.Equal(t, "http", m.Extra["mcp_transport"])
 			assert.Equal(t, "read", m.Extra["scopes"])
+			assert.Equal(t, "test", m.Extra[api.ExtraAuthMethod])
+			assert.Equal(t, "https://idp.test", m.Extra[api.ExtraAuthIssuer])
+			assert.Equal(t, "j-1", m.Extra[api.ExtraAuthTokenID])
 			assert.Equal(t, "cli-test", m.Extra["mcp_client"])
 		}
 	}

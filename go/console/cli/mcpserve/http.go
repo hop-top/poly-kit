@@ -35,15 +35,17 @@ const mcpCallHeader = "X-Kit-Mcp-Call"
 
 // mcpCall is the value of [mcpCallHeader].
 type mcpCall struct {
-	Verified       bool     `json:"verified,omitempty"`
-	Principal      string   `json:"principal,omitempty"`
-	Tenant         string   `json:"tenant,omitempty"`
-	Scopes         []string `json:"scopes,omitempty"`
-	RequestID      string   `json:"request_id,omitempty"`
-	TraceID        string   `json:"trace_id,omitempty"`
-	IdempotencyKey string   `json:"idempotency_key,omitempty"`
-	RemoteAddr     string   `json:"remote_addr,omitempty"`
-	PeerAddr       string   `json:"peer_addr,omitempty"`
+	Verified  bool     `json:"verified,omitempty"`
+	Principal string   `json:"principal,omitempty"`
+	Tenant    string   `json:"tenant,omitempty"`
+	Scopes    []string `json:"scopes,omitempty"`
+	// Auth are the auth.* Meta.Extra entries (api.AuthExtraOf).
+	Auth           map[string]string `json:"auth,omitempty"`
+	RequestID      string            `json:"request_id,omitempty"`
+	TraceID        string            `json:"trace_id,omitempty"`
+	IdempotencyKey string            `json:"idempotency_key,omitempty"`
+	RemoteAddr     string            `json:"remote_addr,omitempty"`
+	PeerAddr       string            `json:"peer_addr,omitempty"`
 }
 
 // httpServing serves the surface over streamable HTTP on its own
@@ -274,6 +276,7 @@ func mcpCallRecorder(authed bool) api.Middleware {
 			}
 			if authed {
 				call.Principal, call.Tenant, call.Scopes = m.Principal, m.Tenant, m.Scopes
+				call.Auth = m.Auth
 			}
 			raw, _ := json.Marshal(call)
 			r.Header.Del(mcpCallHeader)
@@ -345,8 +348,15 @@ func (h *httpServing) callMeta(_ context.Context, req *mcp.CallToolRequest) cmds
 	if call.PeerAddr != "" {
 		extra["peer_addr"] = call.PeerAddr
 	}
-	if call.Verified && len(call.Scopes) > 0 {
-		extra["scopes"] = strings.Join(call.Scopes, ",")
+	if call.Verified {
+		if len(call.Scopes) > 0 {
+			extra["scopes"] = strings.Join(call.Scopes, ",")
+		}
+		for k, v := range call.Auth {
+			if api.IsAuthExtraKey(k) {
+				extra[k] = v
+			}
+		}
 	}
 	if name := clientName(req); name != "" {
 		extra["mcp_client"] = name

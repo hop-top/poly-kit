@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"strings"
@@ -637,6 +638,7 @@ func rpcCallMeta(ctx context.Context, req connect.AnyRequest, claimed cmdsurface
 		if scopes := api.ScopesOf(claims); len(scopes) > 0 {
 			extra["scopes"] = strings.Join(scopes, ",")
 		}
+		maps.Copy(extra, api.AuthExtraOf(claims))
 	}
 	meta.Extra = extra
 	return meta

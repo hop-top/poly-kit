@@ -264,8 +264,10 @@ func (h *mcpModernHandler) writeCallError(w http.ResponseWriter, rpc jsonRPCRequ
 // the request carried io.modelcontextprotocol/clientInfo.
 func modernInvocationExtra(meta modernRequestMeta, verified map[string]string) map[string]string {
 	extra := map[string]string{"mcp_spec_version": mcpModernProtocolVersion}
-	if s, ok := verified[scopesExtraKey]; ok {
-		extra[scopesExtraKey] = s
+	for k, v := range verified {
+		if k == scopesExtraKey || api.IsAuthExtraKey(k) {
+			extra[k] = v
+		}
 	}
 	if meta.hasClientInfo {
 		extra["mcp_client_name"] = meta.clientName

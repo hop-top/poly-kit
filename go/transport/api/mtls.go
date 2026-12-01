@@ -74,6 +74,10 @@ func ClientCertAuth(cfg ClientCertConfig) AuthFunc {
 	}
 }
 
+// MethodMTLS is the [Claims].Method of a caller a verified client
+// certificate established.
+const MethodMTLS = "mtls"
+
 // ClientCertClaims extracts the principal and tenant cfg describes
 // from a verified client certificate.
 func ClientCertClaims(cert *x509.Certificate, cfg ClientCertConfig) (Claims, error) {
@@ -81,7 +85,7 @@ func ClientCertClaims(cert *x509.Certificate, cfg ClientCertConfig) (Claims, err
 	if err != nil {
 		return Claims{}, err
 	}
-	return Claims{Subject: principal, Tenant: certTenant(cert, cfg)}, nil
+	return Claims{Subject: principal, Tenant: certTenant(cert, cfg), Method: MethodMTLS}, nil
 }
 
 func certPrincipal(cert *x509.Certificate, source string) (string, error) {
