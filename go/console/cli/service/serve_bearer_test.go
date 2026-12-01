@@ -232,6 +232,31 @@ func TestAPIBearerRemoteModes(t *testing.T) {
 		})
 	}
 
+	t.Run("subject_claim names the principal", func(t *testing.T) {
+		rec := &auditRecorder{}
+		r := bearerRoot(t, map[string]any{
+			"services.api.auth.mode":               "oidc",
+			"services.api.auth.oidc.issuer":        srv.URL,
+			"services.api.auth.oidc.audience":      "kit-api",
+			"services.api.auth.oidc.subject_claim": "oid",
+		}, WithAPI(APIConfig{Addr: "127.0.0.1:0"}), WithAuditSinks(rec.spec()))
+		base, stop := serveAPI(t, r)
+		defer stop()
+
+		withOID := map[string]any{"oid": "u-42"}
+		for k, v := range claims {
+			withOID[k] = v
+		}
+		resp, body := get(t, base+"/v1/commands/secret", bearerHdr(rsaToken(t, priv, withOID)))
+		require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
+		inv, _, err := rec.last(t)
+		require.NoError(t, err)
+		assert.Equal(t, "u-42", inv.Meta.Caller, "the principal is oid, not the per-application sub")
+
+		resp, body = get(t, base+"/v1/commands/secret", bearerHdr(rsaToken(t, priv, claims)))
+		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode, "a token without oid names no principal: %s", body)
+	})
+
 	t.Run("the service's own mode overrides services.all", func(t *testing.T) {
 		r := bearerRoot(t, map[string]any{
 			"services.all.auth.mode":          "jwks",

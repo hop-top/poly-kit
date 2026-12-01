@@ -285,6 +285,48 @@ func TestScopesAndTenantClaims(t *testing.T) {
 	}
 }
 
+// TestSubjectClaim pins where the principal is read from: sub unless
+// [authn.Options.SubjectClaim] names another claim, which must then
+// hold a non-empty string.
+func TestSubjectClaim(t *testing.T) {
+	_, priv, _ := ed25519.GenerateKey(rand.Reader)
+	keys := []authn.Key{{ID: "k1", Public: priv.Public()}}
+	now := time.Now()
+	base := valid(now)
+	oid := authn.Options{SubjectClaim: "oid"}
+
+	for _, c := range []struct {
+		name    string
+		claims  map[string]any
+		opts    authn.Options
+		want    string
+		refusal string
+	}{
+		{"default is sub", base, authn.Options{}, "alice", ""},
+		{"sub named", base, authn.Options{SubjectClaim: "sub"}, "alice", ""},
+		{"named claim", with(base, "oid", "u-42"), oid, "u-42", ""},
+		{"named claim, no sub", with(base, "sub", nil, "oid", "u-42"), oid, "u-42", ""},
+		{"named claim absent", base, oid, "", "no oid: the token names no principal"},
+		{"named claim empty", with(base, "oid", ""), oid, "", "no oid: the token names no principal"},
+		{"named claim a number", with(base, "oid", 42), oid, "", "oid is not a string"},
+		{"no sub by default", with(base, "sub", nil), authn.Options{}, "", "no sub: the token names no principal"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			v, err := authn.NewJWT(keys, c.opts)
+			require.NoError(t, err)
+			tok, err := v.Verify(t.Context(), sign(t, jose.EdDSA, priv, "k1", c.claims))
+			if c.refusal != "" {
+				require.ErrorIs(t, err, authn.ErrInvalidToken)
+				assert.Contains(t, err.Error(), c.refusal)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, c.want, tok.Subject)
+			assert.Equal(t, c.want, tok.Claims().Subject)
+		})
+	}
+}
+
 // TestOAuthScopeReachesScopesOf pins that the standard space-delimited
 // scope claim an OAuth issuer mints comes out of the AuthFunc as scopes
 // api.ScopesOf — what the permission gate reads — returns one by one.

@@ -17,6 +17,10 @@ use super::AuthFunc;
 /// `iat`.
 pub const DEFAULT_CLOCK_SKEW: Duration = Duration::from_secs(60);
 
+/// The claim the principal is read from unless
+/// `Options::subject_claim` names another.
+pub const DEFAULT_SUBJECT_CLAIM: &str = "sub";
+
 /// The claim the tenant is read from unless `Options::tenant_claim`
 /// names another.
 pub const DEFAULT_TENANT_CLAIM: &str = "tenant";
@@ -38,6 +42,11 @@ pub struct Options {
     /// Tolerance on `exp`, `nbf` and `iat`. `None` means
     /// [`DEFAULT_CLOCK_SKEW`]; `Some(Duration::ZERO)` tolerates none.
     pub clock_skew: Option<Duration>,
+    /// The claim holding the principal; `None` means
+    /// [`DEFAULT_SUBJECT_CLAIM`]. An issuer that mints a per-application
+    /// `sub` names a stable one here (Entra ID's `oid`, for one). The
+    /// claim must hold a non-empty string; `sub` is then not required.
+    pub subject_claim: Option<String>,
     /// The claim holding the tenant; `None` means
     /// [`DEFAULT_TENANT_CLAIM`].
     pub tenant_claim: Option<String>,
@@ -55,6 +64,7 @@ impl fmt::Debug for Options {
             .field("issuer", &self.issuer)
             .field("audience", &self.audience)
             .field("clock_skew", &self.clock_skew)
+            .field("subject_claim", &self.subject_claim)
             .field("tenant_claim", &self.tenant_claim)
             .field("check", &self.check.as_ref().map(|_| ".."))
             .field("now", &self.now.as_ref().map(|_| ".."))
@@ -81,6 +91,28 @@ impl Options {
         self.clock_skew.unwrap_or(DEFAULT_CLOCK_SKEW)
     }
 
+    /// The principal: `sub`, or the claim `subject_claim` names. Unlike
+    /// the tenant, a number is refused: ports format numbers
+    /// differently, and one caller must not become two principals.
+    fn subject(&self, sub: String, payload: &Map<String, Value>) -> Result<String, AuthnError> {
+        let (name, sub) = match self.subject_claim.as_deref() {
+            None | Some("") | Some(DEFAULT_SUBJECT_CLAIM) => (DEFAULT_SUBJECT_CLAIM, sub),
+            Some(name) => match payload.get(name) {
+                None | Some(Value::Null) => (name, String::new()),
+                Some(Value::String(s)) => (name, s.clone()),
+                Some(_) => {
+                    return Err(AuthnError::invalid(format!("{name} is not a string")));
+                }
+            },
+        };
+        if sub.is_empty() {
+            return Err(AuthnError::invalid(format!(
+                "no {name}: the token names no principal"
+            )));
+        }
+        Ok(sub)
+    }
+
     fn tenant_claim(&self) -> &str {
         self.tenant_claim.as_deref().unwrap_or(DEFAULT_TENANT_CLAIM)
     }
@@ -89,7 +121,8 @@ impl Options {
 /// A verified token.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Token {
-    /// `sub`: the principal.
+    /// The principal: `sub`, or the claim `Options::subject_claim`
+    /// names.
     pub subject: String,
     /// The tenant claim's value, empty when absent.
     pub tenant: String,
@@ -252,13 +285,11 @@ impl Verifier {
                 self.opts.audience.join(" or ")
             )));
         }
-        if std.sub.is_empty() {
-            return Err(AuthnError::invalid("no sub: the token names no principal"));
-        }
+        let subject = self.opts.subject(std.sub, &payload)?;
 
         let value = Value::Object(payload);
         let mut token = Token {
-            subject: std.sub,
+            subject,
             tenant: tenant_of(&value, self.opts.tenant_claim()),
             scopes: scopes_of(&value),
             issuer: std.iss,

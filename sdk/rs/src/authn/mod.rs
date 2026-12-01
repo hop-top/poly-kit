@@ -14,8 +14,9 @@
 //! issuer and audience when [`Options`] names them, a subject, and the
 //! adopter's revocation check when [`Options::check`] is set.
 //!
-//! The [`Claims`] an `AuthFunc` returns: the principal from `sub`, the
-//! tenant from `Options::tenant_claim` (`tenant` by default), and the
+//! The [`Claims`] an `AuthFunc` returns: the principal from
+//! `Options::subject_claim` (`sub` by default), the tenant from
+//! `Options::tenant_claim` (`tenant` by default), and the
 //! scopes as [`scopes_of`] reads them: `scopes` (a list), else `scope`
 //! (space-delimited, RFC 8693 and RFC 9068), else `scp`.
 //!
@@ -72,7 +73,7 @@ pub use error::{AuthnError, Kind};
 pub use key::{keys_from_jwks, Alg, Jwk, Key, VerifyKey, MAX_DOCUMENT_BYTES};
 pub use verifier::{
     select, CheckFn, KeySource, NowFn, Options, Token, Verifier, DEFAULT_CLOCK_SKEW,
-    DEFAULT_TENANT_CLAIM,
+    DEFAULT_SUBJECT_CLAIM, DEFAULT_TENANT_CLAIM,
 };
 
 #[cfg(feature = "authn-remote")]

@@ -29,8 +29,8 @@
 // revocation check when [Options.Check] is set.
 //
 // The claims an AuthFunc returns are an [api.Claims]: the principal
-// from sub, the tenant from [Options.TenantClaim] ("tenant" by
-// default), and the scopes as [api.ScopesOf] reads them: "scopes" (a
+// from [Options.SubjectClaim] ("sub" by default), the tenant from
+// [Options.TenantClaim] ("tenant" by default), and the scopes as [api.ScopesOf] reads them: "scopes" (a
 // list), else "scope" (space-delimited, RFC 8693 and RFC 9068), else
 // "scp".
 //

@@ -20,6 +20,10 @@ import (
 // checks exp, nbf and iat.
 const DefaultClockSkew = time.Minute
 
+// DefaultSubjectClaim is the claim the principal is read from unless
+// [Options.SubjectClaim] names another.
+const DefaultSubjectClaim = "sub"
+
 // DefaultTenantClaim is the claim the tenant is read from unless
 // [Options.TenantClaim] names another.
 const DefaultTenantClaim = "tenant"
@@ -57,6 +61,11 @@ type Options struct {
 	// ClockSkew tolerates clock disagreement on exp, nbf and iat.
 	// Zero means [DefaultClockSkew]; a negative value tolerates none.
 	ClockSkew time.Duration
+	// SubjectClaim names the claim holding the principal; empty means
+	// [DefaultSubjectClaim]. An issuer that mints a per-application sub
+	// names a stable one here (Entra ID's oid, for one). The claim must
+	// hold a non-empty string; sub is then not required.
+	SubjectClaim string
 	// TenantClaim names the claim holding the tenant; empty means
 	// [DefaultTenantClaim].
 	TenantClaim string
@@ -87,7 +96,8 @@ func (o Options) skew() time.Duration {
 
 // Token is a verified token.
 type Token struct {
-	// Subject is sub: the principal.
+	// Subject is the principal: sub, or the claim
+	// [Options.SubjectClaim] names.
 	Subject string `json:"sub"`
 	// Tenant is the tenant claim's value, empty when absent.
 	Tenant string `json:"tenant,omitempty"`
@@ -189,12 +199,13 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (*Token, error) {
 		return nil, invalid("audience %v does not include %s", []string(std.Audience),
 			strings.Join(v.opts.Audience, " or "))
 	}
-	if std.Subject == "" {
-		return nil, invalid("no sub: the token names no principal")
+	subject, err := v.opts.subject(std, payload)
+	if err != nil {
+		return nil, err
 	}
 
 	t := &Token{
-		Subject:  std.Subject,
+		Subject:  subject,
 		Issuer:   std.Issuer,
 		Audience: []string(std.Audience),
 		ID:       std.ID,
@@ -268,6 +279,27 @@ func audienceMatches(aud jwt.Audience, want []string) bool {
 		}
 	}
 	return false
+}
+
+// subject reads the principal from sub, or from the claim
+// [Options.SubjectClaim] names. Unlike the tenant, a number is
+// refused: ports format numbers differently, and one caller must not
+// become two principals.
+func (o Options) subject(std jwt.Claims, payload map[string]any) (string, error) {
+	name, sub := DefaultSubjectClaim, std.Subject
+	if o.SubjectClaim != "" && o.SubjectClaim != DefaultSubjectClaim {
+		name = o.SubjectClaim
+		v := payload[name]
+		s, ok := v.(string)
+		if v != nil && !ok {
+			return "", invalid("%s is not a string", name)
+		}
+		sub = s
+	}
+	if sub == "" {
+		return "", invalid("no %s: the token names no principal", name)
+	}
+	return sub, nil
 }
 
 func (o Options) tenantClaim() string {
