@@ -22,6 +22,12 @@ type Config struct {
 	// Path is the database file (sqlite) or directory (badger).
 	Path string
 
+	// BusyTimeout is how long, in milliseconds, each sqlite call waits on
+	// another process's lock before failing; zero or less keeps
+	// sqldb.DefaultBusyTimeout (5000). Opening waits at least that default
+	// whatever this is. Other backends ignore it.
+	BusyTimeout int
+
 	// Endpoints lists the etcd cluster client URLs.
 	Endpoints []string
 

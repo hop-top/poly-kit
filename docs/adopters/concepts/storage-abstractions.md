@@ -48,10 +48,18 @@ store, err := kv.Open(kv.Config{
 ```
 
 Config carries only the fields a given backend reads: `Path` for
-sqlite and badger, `Endpoints` plus `Prefix` for etcd (and `Username`,
+sqlite and badger, `BusyTimeout` for sqlite, `Endpoints` plus `Prefix` for etcd (and `Username`,
 `Password`, `TLS` when the cluster has auth on), `DSN` plus `Table` for
 tidb. Opening a backend whose driver was not imported reports the
 package to import.
+
+`BusyTimeout` (milliseconds; zero keeps the 5000 ms default) bounds how
+long each sqlite call waits on another process's lock, for a consumer
+that shares one file between processes and gives each call a deadline.
+Opening still waits at least 5000 ms, so many processes can open one new
+file at once. Every other backend ignores it, as each ignores the fields
+it does not read. Python's `kv.Config(busy_timeout=...)` is the same
+option, in the same unit.
 
 Credentials never go in an etcd endpoint: the etcd client ignores URL
 userinfo, so the driver rejects it and names the fields to use. Fetch

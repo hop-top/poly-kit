@@ -304,6 +304,41 @@ def test_default_busy_timeout(tmp_path: Path) -> None:
         assert s._conn.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
 
 
+def test_config_busy_timeout_default(tmp_path: Path) -> None:
+    with kv.open(Config(backend="sqlite", path=str(tmp_path / "kv.db"))) as s:
+        assert isinstance(s, SqliteStore)
+        assert s._conn.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
+
+
+def test_config_busy_timeout_bounds_blocked_write(tmp_path: Path) -> None:
+    path = tmp_path / "kv.db"
+    with kv.open(Config(backend="sqlite", path=str(path), busy_timeout=50)) as s:
+        holder = sqlite3.connect(path, isolation_level=None)
+        holder.execute("BEGIN IMMEDIATE")
+        try:
+            start = time.monotonic()
+            with pytest.raises(KvError, match="locked"):
+                s.put("k", b"v")
+            assert time.monotonic() - start < 2
+        finally:
+            holder.close()
+
+
+def test_config_short_busy_timeout_setup_outwaits_lock(tmp_path: Path) -> None:
+    path = tmp_path / "kv.db"
+    holder = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+    holder.execute("BEGIN EXCLUSIVE")
+    release = threading.Timer(0.3, holder.execute, ("COMMIT",))
+    release.start()
+    try:
+        with kv.open(Config(backend="sqlite", path=str(path), busy_timeout=1)) as s:
+            s.put("k", b"v")
+            assert s.get("k") == b"v"
+    finally:
+        release.join()
+        holder.close()
+
+
 # ---------------------------------------------------------------------------
 # sqlstore and kv never share a file
 # ---------------------------------------------------------------------------
@@ -431,8 +466,9 @@ def test_processes_writing_distinct_keys_lose_nothing(tmp_path: Path) -> None:
 
 OPEN_CHILD = """
 import os, sys, time
+from hop_top_kit import kv
 from hop_top_kit.kv import KvError, SqliteStore
-path, barrier, ident = sys.argv[1:4]
+path, barrier, ident, via = sys.argv[1:5]
 open(os.path.join(barrier, "ready-" + ident), "w").close()
 deadline = time.monotonic() + 60
 while not os.path.exists(os.path.join(barrier, "go")):
@@ -440,7 +476,10 @@ while not os.path.exists(os.path.join(barrier, "go")):
         sys.exit("barrier: timed out")
     time.sleep(0.0005)
 try:
-    SqliteStore(path, busy_timeout=1).close()
+    if via == "config":
+        kv.open(kv.Config(backend="sqlite", path=path, busy_timeout=1)).close()
+    else:
+        SqliteStore(path, busy_timeout=1).close()
 except KvError as err:
     print(f"failed: {err}", flush=True)
 else:
@@ -448,10 +487,12 @@ else:
 """
 
 
-def test_processes_opening_a_new_file_at_once_all_succeed(tmp_path: Path) -> None:
+@pytest.mark.parametrize("via", ["store", "config"])
+def test_processes_opening_a_new_file_at_once_all_succeed(tmp_path: Path, via: str) -> None:
     # Every opener switches the new file to WAL and creates the table; with a
     # 1 ms busy timeout the losers of that race used to fail. They wait at a
-    # file barrier so they all start together.
+    # file barrier so they all start together. "config" opens through
+    # kv.open(Config(busy_timeout=1)), "store" through SqliteStore.
     procs, rounds = 32, 3
     for round_ in range(rounds):
         barrier = tmp_path / f"barrier{round_}"
@@ -459,7 +500,7 @@ def test_processes_opening_a_new_file_at_once_all_succeed(tmp_path: Path) -> Non
         path = str(tmp_path / f"kv{round_}.db")
         children = [
             subprocess.Popen(
-                [sys.executable, "-c", OPEN_CHILD, path, str(barrier), str(i)],
+                [sys.executable, "-c", OPEN_CHILD, path, str(barrier), str(i), via],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,

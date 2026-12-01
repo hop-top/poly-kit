@@ -13,26 +13,28 @@ const redacted = "[REDACTED]"
 // credential redacted and TLS reduced to whether it is set. It is a
 // distinct type so that formatting it does not recurse into String.
 type configView struct {
-	Backend   string
-	Path      string
-	Endpoints []string
-	Prefix    string
-	Username  string
-	Password  string
-	TLS       bool
-	DSN       string
-	Table     string
+	Backend     string
+	Path        string
+	BusyTimeout int
+	Endpoints   []string
+	Prefix      string
+	Username    string
+	Password    string
+	TLS         bool
+	DSN         string
+	Table       string
 }
 
 func (c Config) view() configView {
 	v := configView{
-		Backend:  c.Backend,
-		Path:     c.Path,
-		Prefix:   c.Prefix,
-		Username: c.Username,
-		TLS:      c.TLS != nil,
-		DSN:      redactDSN(c.DSN),
-		Table:    c.Table,
+		Backend:     c.Backend,
+		Path:        c.Path,
+		BusyTimeout: c.BusyTimeout,
+		Prefix:      c.Prefix,
+		Username:    c.Username,
+		TLS:         c.TLS != nil,
+		DSN:         redactDSN(c.DSN),
+		Table:       c.Table,
 	}
 	if c.Password != "" {
 		v.Password = redacted

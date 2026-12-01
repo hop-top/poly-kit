@@ -678,10 +678,15 @@ class Config:
     Attributes:
         backend: Registered backend name; ``"sqlite"`` ships with the SDK.
         path: Database file (``sqlite``), or :data:`hop_top_kit.sqldb.MEMORY`.
+        busy_timeout: Milliseconds each ``sqlite`` call waits on another
+            process's lock, as :class:`SqliteStore` takes it (zero or less:
+            :data:`hop_top_kit.sqldb.DEFAULT_BUSY_TIMEOUT_MS`). Opening waits
+            at least that default whatever this is. Other backends ignore it.
     """
 
     backend: str
     path: str = ""
+    busy_timeout: int = 0
 
 
 Opener = Callable[[Config], Store]
@@ -725,7 +730,7 @@ def open(config: Config) -> Store:
 def _open_sqlite(config: Config) -> Store:
     if not config.path:
         raise KvError("kv: sqlite backend requires path")
-    return SqliteStore(os.fspath(config.path))
+    return SqliteStore(os.fspath(config.path), busy_timeout=config.busy_timeout)
 
 
 register_backend("sqlite", _open_sqlite)
