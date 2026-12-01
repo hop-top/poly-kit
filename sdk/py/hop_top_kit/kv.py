@@ -2,9 +2,11 @@
 hop_top_kit.kv — minimal key-value storage with a SQLite backend.
 
 Port of the Go ``storage/kv`` package and its ``kv/sqlite`` driver.
-:class:`Store` is the base contract, :class:`TTLStore` adds expiry,
-:class:`TTLInserter` adds the atomic put-if-absent a dedupe store needs, and
-:class:`SqliteStore` implements all three on :mod:`hop_top_kit.sqldb`.
+:class:`Store` is the base contract, :class:`TTLStore` adds expiry, and three
+optional protocols make an update one atomic step: :class:`TTLInserter` (the
+put-if-absent a dedupe store needs), :class:`CompareAndSwapper` and
+:class:`Incrementer` (a counter or budget kept by several processes).
+:class:`SqliteStore` implements all of them on :mod:`hop_top_kit.sqldb`.
 
 The SQLite file is the one the Go and Rust ports write: table ``kv(key TEXT
 PRIMARY KEY, value BLOB NOT NULL, expires_at INTEGER)``, expiry in Unix
@@ -23,6 +25,14 @@ port. :meth:`SqliteStore.list` answers in the type of its prefix, as
 :func:`os.listdir` does: ``list("app/")`` gives ``str`` keys,
 ``list(b"app/")`` gives ``bytes``.
 
+Counters are values
+-------------------
+:meth:`SqliteStore.increment` keeps an int64 as canonical ASCII decimal
+(:func:`encode_int`) in an ordinary value, stored as BLOB like every value,
+so :meth:`~SqliteStore.get` reads it, :func:`decode_int` parses it and
+:meth:`~SqliteStore.compare_and_swap` can expect it, from this port or any
+other (``contracts/kv-v1/atomic.json``).
+
 Not the same table as :mod:`hop_top_kit.sqlstore`
 --------------------------------------------------
 ``sqlstore`` keeps JSON text in a table also named ``kv`` (``value TEXT``).
@@ -36,8 +46,10 @@ Example::
     store = kv.open(kv.Config(backend="sqlite", path="cache.db"))
     store.put("app/a", b"1")
     store.put_with_ttl("tmp", b"x", 60)
-    store.get("app/a")      # b"1"
-    store.list("app/")      # ["app/a"]
+    store.get("app/a")                           # b"1"
+    store.list("app/")                           # ["app/a"]
+    store.increment("hits", 1)                   # (1, True)
+    store.compare_and_swap("app/a", b"1", b"2")  # True
     store.close()
 """
 
@@ -57,15 +69,23 @@ from typing import Protocol, overload, runtime_checkable
 from hop_top_kit import sqldb
 
 __all__ = [
+    "NO_CEILING",
+    "CompareAndSwapper",
     "Config",
+    "Incrementer",
+    "IntegerOverflowError",
     "Key",
     "KvError",
+    "NotIntegerError",
     "Opener",
     "SqliteStore",
     "Store",
     "TTLInserter",
     "TTLStore",
+    "add_int",
     "backends",
+    "decode_int",
+    "encode_int",
     "open",
     "register_backend",
 ]
@@ -80,10 +100,28 @@ SWEEP_INTERVAL = 100
 """Expired rows are deleted once every this many successful writes, as in Go."""
 
 _INT64_MAX = (1 << 63) - 1
+_INT64_MIN = -(1 << 63)
+
+NO_CEILING = _INT64_MAX
+"""The ceiling that bounds :meth:`Incrementer.increment` by the int64 range
+alone: nothing is refused, and a result past it is
+:class:`IntegerOverflowError`."""
 
 
 class KvError(Exception):
     """Raised by the kv layer; a driver error is chained as the cause."""
+
+
+class NotIntegerError(KvError):
+    """The live value is not an int64 in the integer encoding
+    (:func:`decode_int`). Raised by :meth:`Incrementer.increment`, which
+    changes nothing."""
+
+
+class IntegerOverflowError(KvError):
+    """The increment's result falls outside int64. Raised by
+    :meth:`Incrementer.increment`, which changes nothing; the value never
+    wraps."""
 
 
 @runtime_checkable
@@ -137,6 +175,126 @@ class TTLInserter(TTLStore, Protocol):
         ...
 
 
+@runtime_checkable
+class CompareAndSwapper(TTLStore, Protocol):
+    """The atomic compare-and-swap a value updated from several processes
+    needs: a get then a put loses whichever write lands first. Optional
+    beside :class:`TTLStore`; a backend that cannot make the swap atomic does
+    not implement it.
+
+    The expectation is the value bytes, not a version. Equal bytes written
+    twice compare equal; a caller that must tell them apart puts a counter or
+    nonce in the value."""
+
+    def compare_and_swap(
+        self, key: Key, expected: bytes | None, value: bytes, ttl: TTL | None = None
+    ) -> bool:
+        """Store *value* under *key* only if the key's live entry matches
+        *expected*, and report whether it did.
+
+        *expected* is what :meth:`~Store.get` returns: ``None`` expects no
+        live entry, bytes expect a live entry holding exactly those bytes
+        (``b""`` is an empty value, not absence). An expired entry counts as
+        absent. The new value expires after *ttl*; ``None`` or zero or less
+        means no expiry. On ``False`` nothing changes."""
+        ...
+
+
+@runtime_checkable
+class Incrementer(TTLStore, Protocol):
+    """The atomic bounded counter a count or budget kept by several
+    processes needs. Optional beside :class:`TTLStore`; a backend that cannot
+    make the increment atomic does not implement it.
+
+    A counter is an ordinary value holding the integer as canonical ASCII
+    decimal (:func:`encode_int`): :meth:`~Store.get` reads it,
+    :meth:`~Store.put` and :meth:`CompareAndSwapper.compare_and_swap` may
+    write it."""
+
+    def increment(
+        self, key: Key, delta: int, ceiling: int = NO_CEILING, ttl: TTL | None = None
+    ) -> tuple[int, bool]:
+        """Add *delta* to the int64 under *key*; return ``(value, applied)``.
+
+        A missing or expired key counts as 0. A positive *delta* whose result
+        would exceed *ceiling* is refused: nothing changes, nothing is
+        created, and the current value comes back with ``applied`` false. A
+        zero or negative delta is never refused; :data:`NO_CEILING` bounds by
+        the int64 range alone. *ttl* (``None`` or zero or less: no expiry)
+        applies only when the increment creates the entry; a live entry keeps
+        its expiry.
+
+        Raises:
+            IntegerOverflowError: The result is outside int64; checked before
+                the ceiling.
+            NotIntegerError: The live value is not an integer.
+            TypeError, ValueError: *delta* or *ceiling* is not an int64.
+        """
+        ...
+
+
+# ---------------------------------------------------------------------------
+# Integer encoding
+# ---------------------------------------------------------------------------
+
+
+def _int64(name: str, n: int) -> int:
+    if not isinstance(n, int) or isinstance(n, bool):
+        raise TypeError(f"kv: {name} must be int, not {type(n).__name__}")
+    if not _INT64_MIN <= n <= _INT64_MAX:
+        raise ValueError(f"kv: {name} {n} is outside int64")
+    return n
+
+
+def encode_int(n: int) -> bytes:
+    """The integer encoding every :class:`Incrementer` stores: the canonical
+    ASCII decimal of int64 *n* (``b"42"``, ``b"-7"``).
+
+    Raises:
+        TypeError: *n* is not an ``int``.
+        ValueError: *n* is outside int64.
+    """
+    return str(_int64("value", n)).encode("ascii")
+
+
+def decode_int(value: bytes) -> int:
+    """Parse a value in the integer encoding: an optional ``-``, then digits
+    without leading zeros, within int64, and nothing else. ``b"-0"``,
+    ``b"+1"``, ``b"007"``, ``b" 1"`` and ``b""`` are not integers.
+
+    Raises:
+        NotIntegerError: For anything else.
+    """
+    raw = _value(value)
+    # 20 bytes hold "-9223372036854775808"; the bound keeps int() cheap.
+    if len(raw) <= 20 and raw.isascii():
+        try:
+            n = int(raw)
+        except ValueError:
+            pass
+        else:
+            if _INT64_MIN <= n <= _INT64_MAX and str(n).encode("ascii") == raw:
+                return n
+    raise NotIntegerError(f"kv: value is not a decimal int64: {raw[:32]!r}")
+
+
+def add_int(current: int, delta: int, ceiling: int) -> tuple[int, bool]:
+    """Apply the :class:`Incrementer` rule to *current*: ``(current + delta,
+    True)``, or ``(current, False)`` when a positive *delta* would pass
+    *ceiling*. A backend that computes the increment outside the store
+    shares it.
+
+    Raises:
+        IntegerOverflowError: The sum is outside int64.
+    """
+    nxt = current + delta
+    if not _INT64_MIN <= nxt <= _INT64_MAX:
+        raise IntegerOverflowError(f"kv: increment overflows int64: {current} + {delta}")
+    if delta > 0 and nxt > ceiling:
+        return current, False
+    return nxt, True
+
+
 # ---------------------------------------------------------------------------
 # Key, value and time helpers
 # ---------------------------------------------------------------------------
@@ -173,6 +331,14 @@ def _expires_at(ttl: TTL, now_ns: int) -> int:
     # SQLite's INTEGER range so an absurd TTL saturates instead of failing.
     ms = (now_ns + _ttl_ns(ttl)) // 1_000_000
     return max(-_INT64_MAX - 1, min(ms, _INT64_MAX))
+
+
+def _expiry(ttl: TTL | None, now_ns: int) -> int | None:
+    """The ``expires_at`` column for a write at *now_ns*: ``None`` (no
+    expiry) for a ttl of ``None`` or zero or less."""
+    if ttl is None or _ttl_ns(ttl) <= 0:
+        return None
+    return _expires_at(ttl, now_ns)
 
 
 def _prefix_end(prefix: bytes) -> bytes | None:
@@ -234,12 +400,13 @@ def _check_shape(conn: sqlite3.Connection) -> None:
 
 
 class SqliteStore:
-    """SQLite-backed :class:`Store`, :class:`TTLStore` and :class:`TTLInserter`.
+    """SQLite-backed :class:`Store`, :class:`TTLStore`, :class:`TTLInserter`,
+    :class:`CompareAndSwapper` and :class:`Incrementer`.
 
     Opens its connection through :func:`hop_top_kit.sqldb.open`, so it gets
     WAL, the busy timeout and foreign keys, and several processes can share
-    the file. One instance may be shared between threads: calls are
-    serialised on a lock.
+    the file; the atomic operations hold across all of them. One instance
+    may be shared between threads: calls are serialised on a lock.
     """
 
     def __init__(self, path: str, *, busy_timeout: int = 0) -> None:
@@ -249,10 +416,9 @@ class SqliteStore:
             KvError: The database cannot be opened, or its ``kv`` table has
                 another shape.
         """
+        self._opts = sqldb.Options(path=path, busy_timeout=busy_timeout, check_same_thread=False)
         try:
-            conn = sqldb.open(
-                sqldb.Options(path=path, busy_timeout=busy_timeout, check_same_thread=False)
-            )
+            conn = sqldb.open(self._opts)
         except sqldb.SqlDbError as err:
             raise KvError(f"sqlite kv: open: {err}") from err
         try:
@@ -321,6 +487,91 @@ class SqliteStore:
             if inserted:
                 self._maybe_sweep(conn)
         return inserted
+
+    def compare_and_swap(
+        self, key: Key, expected: bytes | None, value: bytes, ttl: TTL | None = None
+    ) -> bool:
+        # One statement per expectation, as in Go, so the check and the
+        # write share SQLite's write lock across every process on the file.
+        # Both sides of the value comparison bind as BLOB, the class every
+        # port stores values in.
+        k, v = _key(key), _value(value)
+        old = None if expected is None else _value(expected)
+        now = _now_ns()
+        exp = _expiry(ttl, now)
+        with self._locked() as conn:
+            if old is None:
+                cur = conn.execute(
+                    f"INSERT INTO kv (key, value, expires_at) VALUES ({_K}, ?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value, "
+                    "expires_at = excluded.expires_at "
+                    "WHERE kv.expires_at IS NOT NULL AND kv.expires_at <= ?",
+                    (k, v, exp, now // 1_000_000),
+                )
+            else:
+                cur = conn.execute(
+                    f"UPDATE kv SET value = ?, expires_at = ? WHERE key = {_K} AND value = ? "
+                    f"AND {_LIVE}",
+                    (v, exp, k, old, now // 1_000_000),
+                )
+            swapped = cur.rowcount > 0
+            if swapped:
+                self._maybe_sweep(conn)
+        return swapped
+
+    def increment(
+        self, key: Key, delta: int, ceiling: int = NO_CEILING, ttl: TTL | None = None
+    ) -> tuple[int, bool]:
+        # One BEGIN IMMEDIATE transaction: the write lock is taken before the
+        # read, so no other process writes between them. One statement could
+        # apply the sum but not say why it did not, nor return the value a
+        # refusal leaves. The connection is in autocommit mode, so the
+        # transaction is managed here and ended on every path out.
+        k = _key(key)
+        delta, ceiling = _int64("delta", delta), _int64("ceiling", ceiling)
+        if ttl is not None:
+            _ttl_ns(ttl)  # a bad type fails before the transaction opens
+        with self._locked() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                now = _now_ns()  # after the lock wait, as in Go
+                row = conn.execute(
+                    f"SELECT CAST(value AS BLOB), expires_at FROM kv WHERE key = {_K} AND {_LIVE}",
+                    (k, now // 1_000_000),
+                ).fetchone()
+                if row is None:
+                    current, exp = 0, _expiry(ttl, now)
+                else:
+                    current, exp = decode_int(bytes(row[0])), row[1]
+                result, applied = add_int(current, delta, ceiling)
+                if applied:
+                    # bytes bind as BLOB, as Go stores the counter: a TEXT
+                    # counter would never equal a compare-and-swap expectation.
+                    conn.execute(
+                        f"INSERT OR REPLACE INTO kv (key, value, expires_at) VALUES ({_K}, ?, ?)",
+                        (k, encode_int(result), exp),
+                    )
+                    conn.execute("COMMIT")
+            finally:
+                if conn.in_transaction:
+                    self._rollback(conn)
+            if applied:
+                self._maybe_sweep(conn)
+        return result, applied
+
+    def _rollback(self, conn: sqlite3.Connection) -> None:
+        # Ends the open transaction, releasing the write lock. A connection
+        # whose rollback fails may still hold it, so it is closed (which
+        # releases it) and replaced, as Go discards such a connection from
+        # its pool. Errors here never replace the one being raised.
+        with suppress(sqlite3.Error):
+            conn.execute("ROLLBACK")
+        if not conn.in_transaction:
+            return
+        with suppress(sqlite3.Error):
+            conn.close()
+        with suppress(sqldb.SqlDbError):
+            self._conn = sqldb.open(self._opts)
 
     def get(self, key: Key) -> bytes | None:
         k = _key(key)

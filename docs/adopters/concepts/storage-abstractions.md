@@ -111,11 +111,16 @@ atomic step. Each embeds `TTLStore`; assert the one you need and treat
 its absence as "this backend cannot do it", never fall back to
 `Get`/`Put`.
 
-| Interface | Operation | memory | sqlite | badger | etcd | tidb |
-|-----------|-----------|--------|--------|--------|------|------|
-| `TTLInserter` | `PutIfAbsentWithTTL`: claim a key | yes | yes | yes | no | no |
-| `CompareAndSwapper` | `CompareAndSwap`: replace only the value you read | yes | yes | no | no | no |
-| `Incrementer` | `Increment`: add to an int64, optionally under a ceiling | yes | yes | no | no | no |
+| Interface | Operation | memory | sqlite | badger | etcd | tidb | Python sqlite | Rust sqlite |
+|-----------|-----------|--------|--------|--------|------|------|---------------|-------------|
+| `TTLInserter` | `PutIfAbsentWithTTL`: claim a key | yes | yes | yes | no | no | yes | yes |
+| `CompareAndSwapper` | `CompareAndSwap`: replace only the value you read | yes | yes | no | no | no | yes | no |
+| `Incrementer` | `Increment`: add to an int64, optionally under a ceiling | yes | yes | no | no | no | yes | no |
+
+The first five columns are the Go backends. The Python SDK's
+`SqliteStore` implements the three protocols of the same names
+(`put_if_absent_with_ttl`, `compare_and_swap`, `increment`) on the same
+file, so Go and Python processes can share one counter.
 
 ```go
 inc, ok := store.(kv.Incrementer)

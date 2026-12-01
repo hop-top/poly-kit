@@ -1298,10 +1298,13 @@ with kv.SqliteStore("cache.db") as store:      # or kv.open(kv.Config(backend="s
     store.put_with_ttl("session", b"x", 3600)  # seconds or timedelta
     claimed = store.put_if_absent_with_ttl("job/42", b"me", 60)
     store.list("app/")                          # ["app/a"]
+    spent, applied = store.increment("budget", 25, 100)  # ceiling 100
+    swapped = store.compare_and_swap("cfg", store.get("cfg"), b"v2")
 ```
 
-- `Store`, `TTLStore`, `TTLInserter` are protocols; `SqliteStore` is all
-  three and is safe to share between threads.
+- `Store`, `TTLStore`, `TTLInserter`, `CompareAndSwapper` and
+  `Incrementer` are protocols (`isinstance` works); `SqliteStore` is all
+  five and is safe to share between threads.
 - Same table, column types, key binding and millisecond expiry as Go and
   Rust: a file written by any of them reads back in the others
   (`make test-parity-kv`, `contracts/kv-v1`).
@@ -1311,6 +1314,23 @@ with kv.SqliteStore("cache.db") as store:      # or kv.open(kv.Config(backend="s
   prefix's type, like `os.listdir`.
 - `put_if_absent_with_ttl` is one statement: of two racing processes,
   exactly one gets `True`.
+- `compare_and_swap(key, expected, value, ttl=None)` takes the
+  expectation as `get` returns it: `None` expects the key absent, bytes
+  expect exactly that live value. An expired entry counts as absent; a
+  refusal changes nothing; the new value takes `ttl` (`None` or zero: no
+  expiry). One statement, like Go's.
+- `increment(key, delta, ceiling=NO_CEILING, ttl=None)` returns
+  `(value, applied)`. A missing or expired key counts as 0; deltas may be
+  negative; a positive delta that would pass `ceiling` is refused, creates
+  nothing and returns the current value. `IntegerOverflowError` (checked
+  first) and `NotIntegerError`, both `KvError`, change nothing. `ttl`
+  applies only when the increment creates the entry, so a live counter
+  keeps its window. One `BEGIN IMMEDIATE` transaction, rolled back on any
+  failure, refusal or exception.
+- A counter is canonical ASCII decimal (`encode_int`, `decode_int`)
+  stored as BLOB like any value, so Go and Python processes share it:
+  each increments and compare-and-swaps what the other wrote
+  (`contracts/kv-v1/atomic.json`, `make test-parity-kv`).
 - Only `sqlite` is registered; `register_backend` adds others. Go's
   `memory`, `badger`, `etcd` and `tidb` are not ported.
 - `hop_top_kit.sqlstore` (JSON values) uses a table also named `kv` with
