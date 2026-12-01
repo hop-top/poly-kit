@@ -284,7 +284,9 @@ impl Registry {
     /// URI: `uri`, else `LLM_PROVIDER`, else llm.yaml `default`. Key: as
     /// [`Registry::resolve_api_key`]; none found leaves it empty. Base
     /// URL: `base_url` param, the URI's host, `LLM_BASE_URL`, the block's.
-    /// Model: the URI's, else the block's. Fallbacks: `LLM_FALLBACK`
+    /// Model: the URI's, else the block's. `max_retries`: the URI's
+    /// param, else llm.yaml's, which must be a non-negative integer.
+    /// Fallbacks: `LLM_FALLBACK`
     /// (comma-separated), else llm.yaml `fallback`.
     pub fn load_config(&self, src: &Sources<'_>, uri: &str) -> Result<ResolvedConfig, LlmError> {
         let effective = effective_uri(src, uri)?;
@@ -292,10 +294,12 @@ impl Registry {
         parsed.drop_blank_key();
 
         let mut pc = ProviderConfig::default();
+        let mut file_retries = None;
         if let Some((_, b)) = src.file.block(&[parsed.scheme.as_str()]) {
             pc.base_url = b.base_url.clone();
             pc.model = b.model.clone();
             pc.extras = b.extras.clone();
+            file_retries = b.max_retries();
         }
         if let Ok(key) = self.resolve_key(src, &parsed) {
             self.guard_key_endpoint(src, &parsed, key.source.kind, &key.value)?;
@@ -314,6 +318,14 @@ impl Registry {
             pc.base_url = b.clone();
         }
         pc.params = parsed.params.clone();
+        // max_retries: the URI's param outranks the file's.
+        if let Some(v) = file_retries {
+            pc.params
+                .entry(super::MAX_RETRIES_PARAM.to_string())
+                .or_insert(v);
+        }
+        super::max_retries_of(&pc.params)
+            .map_err(|e| LlmError::invalid(format!("llm: {}: {e}", parsed.scheme)))?;
         super::endpoint::check_key_endpoint(&parsed.scheme, &pc.api_key, &pc.base_url)?;
 
         let fallbacks = match src.env("LLM_FALLBACK") {

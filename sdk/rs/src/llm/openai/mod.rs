@@ -111,7 +111,7 @@ pub struct Builder {
     env: EnvFn,
     client: Option<GuardedClient>,
     sleeper: Option<Sleeper>,
-    max_retries: u32,
+    max_retries: Option<u32>,
     limits: Option<Limits>,
     file: Option<crate::llm::ConfigFile>,
 }
@@ -160,9 +160,10 @@ impl Builder {
         self
     }
 
-    /// Retries after the first attempt; 0 disables them.
+    /// Retries after the first attempt; 0 disables them. Outranks the
+    /// `max_retries` param.
     pub fn max_retries(mut self, n: u32) -> Self {
-        self.max_retries = n;
+        self.max_retries = Some(n);
         self
     }
 
@@ -201,6 +202,14 @@ impl Builder {
         };
         let tool_names = ToolNameMode::from_params(&p.params)
             .map_err(|e| LlmError::invalid(format!("openai: {e}")))?;
+        // The builder outranks the `max_retries` param, which outranks
+        // the default.
+        let retries = match self.max_retries {
+            Some(n) => n,
+            None => crate::llm::max_retries_of(&p.params)
+                .map_err(|e| LlmError::invalid(format!("{scheme}: {e}")))?
+                .unwrap_or(DEFAULT_MAX_RETRIES),
+        };
         // A blank key is no key: no authorization header, rather than
         // "Bearer " with nothing after it.
         let mut credentials = Vec::new();
@@ -252,7 +261,7 @@ impl Builder {
                 provider: scheme.clone(),
                 client,
                 destination: crate::netpolicy::destination(&url),
-                max_retries: self.max_retries,
+                max_retries: retries,
                 sleeper: self.sleeper,
                 limits,
                 scrub: scrubber(secrets),
@@ -304,7 +313,7 @@ impl Adapter {
             env: Box::new(crate::llm::process_env),
             client: None,
             sleeper: Some(tokio_sleeper()),
-            max_retries: DEFAULT_MAX_RETRIES,
+            max_retries: None,
             limits: None,
             file: None,
         }

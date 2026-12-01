@@ -23,6 +23,17 @@ pub struct ProviderBlock {
     pub extras: BTreeMap<String, Value>,
 }
 
+impl ProviderBlock {
+    /// The block's `max_retries` as a param value; `None` when it sets
+    /// none.
+    pub(crate) fn max_retries(&self) -> Option<String> {
+        match self.extras.get(MAX_RETRIES_PARAM) {
+            None | Some(Value::Null) => None,
+            Some(v) => Some(scalar(v)),
+        }
+    }
+}
+
 impl fmt::Debug for ProviderBlock {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ProviderBlock")
@@ -128,6 +139,25 @@ impl ConfigFile {
             .iter()
             .find_map(|n| self.providers.get(*n).map(|b| (*n, b)))
     }
+}
+
+/// The provider param (URI `?max_retries=N`, llm.yaml `max_retries`)
+/// setting how often an HTTP adapter retries a failed request; 0 sends
+/// each request once.
+pub const MAX_RETRIES_PARAM: &str = "max_retries";
+
+/// Read [`MAX_RETRIES_PARAM`] from provider params (Go
+/// `llm.MaxRetriesOf`). `None` when absent: the adapter keeps its
+/// default. A value that is not a non-negative integer is an error.
+pub fn max_retries_of(params: &BTreeMap<String, String>) -> Result<Option<u32>, LlmError> {
+    let Some(v) = params.get(MAX_RETRIES_PARAM) else {
+        return Ok(None);
+    };
+    v.trim().parse::<u32>().map(Some).map_err(|_| {
+        LlmError::invalid(format!(
+            "{MAX_RETRIES_PARAM} must be a non-negative integer, got {v:?}"
+        ))
+    })
 }
 
 fn scalar(v: &Value) -> String {

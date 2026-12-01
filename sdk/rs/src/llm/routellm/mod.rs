@@ -19,7 +19,7 @@
 //! `ROUTELLM_BASE_URL` variable; the llm.yaml block's `routellm.base_url`
 //! extra; `http://localhost:6060`. `/v1` is appended unless the URL
 //! already ends in it. Hermetic reads no `ROUTELLM_*` variable. The size
-//! caps and `tool_names` params reach the inner adapter, which reports
+//! caps, `max_retries` and `tool_names` params reach the inner adapter, which reports
 //! errors under the `routellm` scheme.
 //!
 //! Not ported: Go's `ConfigWatcher` (mtime polling of a YAML file).
@@ -210,9 +210,14 @@ impl Builder {
             model: server_model,
             ..ProviderConfig::default()
         };
-        // The inner adapter applies the tool-name mode and the size caps
-        // the URI asks for.
-        for k in [TOOL_NAMES_PARAM, "max_body_bytes", "max_event_bytes"] {
+        // The inner adapter applies the tool-name mode, the size caps and
+        // the retry count the URI asks for.
+        for k in [
+            TOOL_NAMES_PARAM,
+            "max_body_bytes",
+            "max_event_bytes",
+            crate::llm::MAX_RETRIES_PARAM,
+        ] {
             if let Some(v) = cfg.provider.params.get(k) {
                 provider.params.insert(k.to_string(), v.clone());
             }

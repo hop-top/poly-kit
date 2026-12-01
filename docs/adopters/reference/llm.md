@@ -460,6 +460,10 @@ outranks the file. The other adapters (`google`, `ollama`, `triton`)
 never retry: the param is ignored there, as any param an adapter does
 not read is.
 
+Rust reads the same param (`llm::max_retries_of`) in `load_config` and in
+the `openai`, `anthropic` and `routellm` adapters; a builder's
+`.max_retries(n)` outranks it.
+
 ### Thinking and prompt caching
 
 `Request.Thinking = &llm.ThinkingConfig{BudgetTokens: n}` enables

@@ -14,7 +14,7 @@ it. Registers `openai`, `openrouter`, `xai`, `lmstudio`, `groq`,
 - you reach a self-hosted server (vLLM, llama.cpp, TGI, Ollama, LocalAI) → `openai://host:port/model`, sent to `http://host:port/v1`
 - you use LM Studio → `lmstudio://model`; no key, `http://localhost:1234/v1` unless the URI names a host or `base_url`
 - you need timeouts or a proxy → `Adapter::builder(cfg).client(GuardedClient::build(policy, reqwest_builder)?)`
-- you run under a non-tokio timer or in tests → `.sleeper(...)`; `.max_retries(0)` disables retries
+- you run under a non-tokio timer or in tests → `.sleeper(...)`; `.max_retries(0)` disables retries (outranks `?max_retries=N`, which outranks the default of 2)
 - your app owns its config → `.hermetic()`: no `OPENAI_ORG_ID` or `OPENAI_PROJECT_ID`
 - you ask where a request goes → `Adapter::endpoint()`, credentials masked
 
