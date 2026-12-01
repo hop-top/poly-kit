@@ -33,6 +33,7 @@ func ParseUntil(s string) (time.Time, error) {
 //
 //   - "tomorrow"
 //   - "in N day(s)/week(s)/month(s)/year(s)/hour(s)/minute(s)/second(s)"
+//   - "in Nd", "in N d" (compact units, as below: "m" minutes, "M" months)
 //   - Short relative: "+Nd", "+Nh", "+Nm", "+Nw", "+NM", "+Ny"
 //   - Weekday names: "monday", "friday" (next occurrence)
 //   - Natural language: "next monday", "next week"
@@ -89,17 +90,31 @@ func parseNaturalForward(s string, now time.Time) (time.Time, error) {
 
 func parseForward(s string, now time.Time) (time.Time, error) {
 	s = strings.TrimPrefix(s, "in ")
-	parts := strings.SplitN(s, " ", 2)
-	if len(parts) != 2 {
+	var countStr, unitStr string
+	if i := strings.IndexByte(s, ' '); i >= 0 {
+		// "in 3 days", "in 3 d"
+		countStr, unitStr = s[:i], s[i+1:]
+	} else if len(s) >= 2 {
+		// "in 3d": compact count+suffix, same letters as "+3d"
+		countStr, unitStr = s[:len(s)-1], s[len(s)-1:]
+	} else {
 		return time.Time{},
 			fmt.Errorf("timeutil: invalid forward format %q", "in "+s)
 	}
-	n, err := strconv.Atoi(parts[0])
+	n, err := strconv.Atoi(countStr)
 	if err != nil || n <= 0 {
 		return time.Time{},
-			fmt.Errorf("timeutil: invalid count %q", parts[0])
+			fmt.Errorf("timeutil: invalid count %q", countStr)
 	}
-	unit := strings.TrimSuffix(parts[1], "s")
+	// single-letter unit: compact suffix ("m" minutes, "M" months)
+	if len(unitStr) == 1 {
+		if t, ok := addShortUnit(now, n, unitStr[0]); ok {
+			return t, nil
+		}
+		return time.Time{},
+			fmt.Errorf("timeutil: unknown unit %q", unitStr)
+	}
+	unit := strings.TrimSuffix(unitStr, "s")
 	switch unit {
 	case "second":
 		return now.Add(time.Duration(n) * time.Second), nil
@@ -117,8 +132,29 @@ func parseForward(s string, now time.Time) (time.Time, error) {
 		return addYearsClamped(now, n), nil
 	default:
 		return time.Time{},
-			fmt.Errorf("timeutil: unknown unit %q", parts[1])
+			fmt.Errorf("timeutil: unknown unit %q", unitStr)
 	}
+}
+
+// addShortUnit adds n of the compact unit suffix (s m h d w M y) to now.
+func addShortUnit(now time.Time, n int, suffix byte) (time.Time, bool) {
+	switch suffix {
+	case 's':
+		return now.Add(time.Duration(n) * time.Second), true
+	case 'm':
+		return now.Add(time.Duration(n) * time.Minute), true
+	case 'h':
+		return now.Add(time.Duration(n) * time.Hour), true
+	case 'd':
+		return now.AddDate(0, 0, n), true
+	case 'w':
+		return now.AddDate(0, 0, n*7), true
+	case 'M':
+		return addMonthsClamped(now, n), true
+	case 'y':
+		return addYearsClamped(now, n), true
+	}
+	return time.Time{}, false
 }
 
 // parseShortForward parses "+Nd", "+Nh", etc.
@@ -127,30 +163,15 @@ func parseShortForward(s string, now time.Time) (time.Time, error) {
 	if len(s) < 2 {
 		return time.Time{}, fmt.Errorf("too short")
 	}
-	suffix := s[len(s)-1]
-	numStr := s[:len(s)-1]
-	n, err := strconv.Atoi(numStr)
+	n, err := strconv.Atoi(s[:len(s)-1])
 	if err != nil || n <= 0 {
 		return time.Time{}, fmt.Errorf("invalid")
 	}
-	switch suffix {
-	case 's':
-		return now.Add(time.Duration(n) * time.Second), nil
-	case 'm':
-		return now.Add(time.Duration(n) * time.Minute), nil
-	case 'h':
-		return now.Add(time.Duration(n) * time.Hour), nil
-	case 'd':
-		return now.AddDate(0, 0, n), nil
-	case 'w':
-		return now.AddDate(0, 0, n*7), nil
-	case 'M':
-		return addMonthsClamped(now, n), nil
-	case 'y':
-		return addYearsClamped(now, n), nil
-	default:
+	t, ok := addShortUnit(now, n, s[len(s)-1])
+	if !ok {
 		return time.Time{}, fmt.Errorf("unknown suffix")
 	}
+	return t, nil
 }
 
 // parseNextWeekday returns the next occurrence of the named weekday.
