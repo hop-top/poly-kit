@@ -60,7 +60,7 @@ func TestParseUntil(t *testing.T) {
 		{"in 1 y", "in 1 y", time.Date(2027, 4, 19, 12, 0, 0, 0, time.UTC)},
 		// after a space a one-letter unit is a suffix, not a word
 		{"in 10 s", "in 10 s", now.Add(10 * time.Second)},
-		// pinned current behaviour: a leading sign on the count is accepted
+		// pinned current behavior: a leading sign on the count is accepted
 		{"in +3d", "in +3d", now.AddDate(0, 0, 3)},
 
 		// short relative: +Nd, +Nh, etc.
@@ -240,13 +240,13 @@ func TestParseUntil_Errors(t *testing.T) {
 		{"negative short", "+-3d"},
 
 		// pinned: forms rejected before compact units after "in".
-		// These pin current behaviour, not a requirement.
+		// These pin current behavior, not a requirement.
 		{"in word glued, no space", "in 3days"},
 		{"in unknown word unit m", "in 3 ms"},
 		{"in unknown letter", "in 3x"},
 		{"in unknown letter spaced", "in 3 x"},
 		{"in no count", "in d"},
-		{"in no count spaced", "in  d"}, // current behaviour, not a requirement
+		{"in no count spaced", "in  d"}, // current behavior, not a requirement
 		{"in trailing unit only", "in days"},
 		{"in extra token", "in 3 days later"},
 		{"in uppercase word", "in 3 Days"},
