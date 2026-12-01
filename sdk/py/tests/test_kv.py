@@ -262,6 +262,49 @@ def test_non_positive_ttl(store: SqliteStore, ttl: object) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Busy timeout
+# ---------------------------------------------------------------------------
+
+
+def test_setup_outwaits_a_short_busy_timeout(tmp_path: Path) -> None:
+    # A new file whose write lock another connection holds for 300 ms: the
+    # schema setup waits for it, whatever busy timeout the caller chose.
+    path = tmp_path / "kv.db"
+    holder = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+    holder.execute("PRAGMA journal_mode=WAL").fetchall()
+    holder.execute("BEGIN IMMEDIATE")
+    release = threading.Timer(0.3, holder.execute, ("COMMIT",))
+    release.start()
+    try:
+        with SqliteStore(str(path), busy_timeout=1) as s:
+            s.put("k", b"v")
+            assert s.get("k") == b"v"
+    finally:
+        release.join()
+        holder.close()
+
+
+def test_busy_timeout_applies_to_calls_after_open(tmp_path: Path) -> None:
+    path = tmp_path / "kv.db"
+    with SqliteStore(str(path), busy_timeout=50) as s:
+        assert s._conn.execute("PRAGMA busy_timeout").fetchone()[0] == 50
+        holder = sqlite3.connect(path, isolation_level=None)
+        holder.execute("BEGIN IMMEDIATE")
+        try:
+            start = time.monotonic()
+            with pytest.raises(KvError, match="locked"):
+                s.put("k", b"v")
+            assert time.monotonic() - start < 2
+        finally:
+            holder.close()
+
+
+def test_default_busy_timeout(tmp_path: Path) -> None:
+    with SqliteStore(str(tmp_path / "kv.db")) as s:
+        assert s._conn.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
+
+
+# ---------------------------------------------------------------------------
 # sqlstore and kv never share a file
 # ---------------------------------------------------------------------------
 
@@ -384,6 +427,58 @@ def test_processes_writing_distinct_keys_lose_nothing(tmp_path: Path) -> None:
             keys = s.list(f"p{i}/")
             assert len(keys) == n, f"p{i}: {len(keys)} of {n}"
             assert {s.get(k) for k in keys} == {f"p{i}".encode()}
+
+
+OPEN_CHILD = """
+import os, sys, time
+from hop_top_kit.kv import KvError, SqliteStore
+path, barrier, ident = sys.argv[1:4]
+open(os.path.join(barrier, "ready-" + ident), "w").close()
+deadline = time.monotonic() + 60
+while not os.path.exists(os.path.join(barrier, "go")):
+    if time.monotonic() > deadline:
+        sys.exit("barrier: timed out")
+    time.sleep(0.0005)
+try:
+    SqliteStore(path, busy_timeout=1).close()
+except KvError as err:
+    print(f"failed: {err}", flush=True)
+else:
+    print("opened", flush=True)
+"""
+
+
+def test_processes_opening_a_new_file_at_once_all_succeed(tmp_path: Path) -> None:
+    # Every opener switches the new file to WAL and creates the table; with a
+    # 1 ms busy timeout the losers of that race used to fail. They wait at a
+    # file barrier so they all start together.
+    procs, rounds = 32, 3
+    for round_ in range(rounds):
+        barrier = tmp_path / f"barrier{round_}"
+        barrier.mkdir()
+        path = str(tmp_path / f"kv{round_}.db")
+        children = [
+            subprocess.Popen(
+                [sys.executable, "-c", OPEN_CHILD, path, str(barrier), str(i)],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            for i in range(procs)
+        ]
+        deadline = time.monotonic() + 60
+        while len(list(barrier.glob("ready-*"))) < procs:
+            assert time.monotonic() < deadline, "openers never reached the barrier"
+            assert all(c.poll() is None for c in children), "an opener exited early"
+            time.sleep(0.005)
+        (barrier / "go").touch()
+        outs = []
+        for child in children:
+            out, err = child.communicate(timeout=120)
+            assert child.returncode == 0, err
+            outs.append(out.strip())
+        failed = [o for o in outs if o != "opened"]
+        assert not failed, f"round {round_}: {len(failed)} of {procs} failed: {failed[0]}"
 
 
 def test_put_if_absent_admits_exactly_one_racing_process(tmp_path: Path) -> None:

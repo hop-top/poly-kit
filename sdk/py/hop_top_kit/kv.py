@@ -63,7 +63,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import Protocol, overload, runtime_checkable
 
@@ -435,13 +435,21 @@ class SqliteStore:
     def __init__(self, path: str, *, busy_timeout: int = 0) -> None:
         """Open (or create) the database at *path* and ensure the schema.
 
+        *busy_timeout* (milliseconds; zero or less:
+        :data:`hop_top_kit.sqldb.DEFAULT_BUSY_TIMEOUT_MS`) bounds how long
+        each call waits on another process's lock. Opening waits at least
+        the default: on a new file every opener races to switch it to WAL
+        and create the table, and a short timeout would fail the losers.
+
         Raises:
             KvError: The database cannot be opened, or its ``kv`` table has
                 another shape.
         """
         self._opts = sqldb.Options(path=path, busy_timeout=busy_timeout, check_same_thread=False)
+        call_ms = self._opts.busy_timeout_ms()
+        setup = replace(self._opts, busy_timeout=max(call_ms, sqldb.DEFAULT_BUSY_TIMEOUT_MS))
         try:
-            conn = sqldb.open(self._opts)
+            conn = sqldb.open(setup)
         except sqldb.SqlDbError as err:
             raise KvError(f"sqlite kv: open: {err}") from err
         try:
@@ -449,6 +457,7 @@ class SqliteStore:
             conn.execute(_CREATE)
             _check_shape(conn)
             conn.execute(_INDEX)
+            conn.execute(f"PRAGMA busy_timeout={call_ms}").fetchall()
         except sqlite3.Error as err:
             conn.close()
             raise KvError(f"sqlite kv: migrate: {err}") from err
