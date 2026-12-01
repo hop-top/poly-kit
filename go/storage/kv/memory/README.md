@@ -35,6 +35,9 @@ fmt.Println(string(v), ok)
   entries first, then the least recently used. An entry larger than the
   whole budget is refused with `ErrValueTooLarge` and evicts nothing.
 - Values are copied in and out. After `Close` every call returns `ErrClosed`.
+- Also a `kv.TTLInserter`, `kv.CompareAndSwapper` and `kv.Incrementer`, each
+  check-and-write under one lock: atomic within this process only. Eviction
+  may drop a counter when the budget is full.
 
 ## Neighbours
 

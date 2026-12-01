@@ -4,7 +4,7 @@
 
 Where do raw bytes go when the key is the only index you need? `kv.Store`
 is `Put`/`Get`/`Delete`/`List`/`Close` over `[]byte`; `kv.TTLStore` adds
-`PutWithTTL`; `kv.TTLInserter` (memory, sqlite, badger) adds the atomic `PutIfAbsentWithTTL`, the claim a dedupe store needs. Wrong package when you need SQL (`go/storage/sqldb`), large
+`PutWithTTL`. Optional atomic extensions: `kv.TTLInserter` (memory, sqlite, badger) claims a key; `kv.CompareAndSwapper` and `kv.Incrementer` (memory, sqlite) update a shared value or bounded int64 counter. Wrong package when you need SQL (`go/storage/sqldb`), large
 streamed objects (`go/storage/blob`) or credentials (`go/storage/secret`).
 
 ## Use it when
@@ -64,7 +64,7 @@ Needs `_ "hop.top/kit/go/storage/kv/sqlite"` in the imports; see
   a TEXT-bound one. Corpus:
   [`contracts/kv-v1/keys.json`](../../../contracts/kv-v1/keys.json). The
   Go/Rust cross-process gate is `make test-parity-kv` (`KV_CROSSLANG=1`).
-- `List` returns a set; no `ORDER BY`.
+- `List` returns a set; no `ORDER BY`. Atomic ops treat expired as absent; counters are canonical ASCII decimal (`kv.EncodeInt`/`kv.DecodeInt`); corpora [`ttl.json`, `atomic.json`](../../../contracts/kv-v1/README.md); see [Atomic updates](../../../docs/adopters/concepts/storage-abstractions.md#atomic-updates).
 - Tests: `sqlite` and `badger` run embedded; `etcd` and `tidb` start
   testcontainers and skip under `-short` or without Docker.
 

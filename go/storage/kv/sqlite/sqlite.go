@@ -3,14 +3,18 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
+	"errors"
 	"fmt"
 	"sync/atomic"
 	"time"
 
+	"hop.top/kit/go/storage/kv"
 	"hop.top/kit/go/storage/sqldb"
 )
 
-// Store implements kv.Store and kv.TTLStore backed by SQLite.
+// Store implements kv.Store, kv.TTLStore, kv.TTLInserter,
+// kv.CompareAndSwapper and kv.Incrementer backed by SQLite.
 type Store struct {
 	db     *sql.DB
 	writes atomic.Int64
@@ -97,6 +101,127 @@ func (s *Store) PutIfAbsentWithTTL(ctx context.Context, key string, value []byte
 		s.maybeSweep(ctx)
 	}
 	return n > 0, nil
+}
+
+// CompareAndSwap stores value under key until ttl has passed (zero or
+// less: no expiry) if the key's live entry matches the expectation, and
+// reports whether it stored. Each expectation is one statement, so the
+// check and the write share SQLite's write lock across every process on
+// the file: a value expectation is an UPDATE matching the live row's
+// bytes, an absent expectation the insert PutIfAbsentWithTTL uses.
+func (s *Store) CompareAndSwap(ctx context.Context, key string, old []byte, exists bool, value []byte, ttl time.Duration) (bool, error) {
+	now := time.Now().UnixMilli()
+	exp := expiresAt(now, ttl)
+	value = nonNil(value)
+	var res sql.Result
+	var err error
+	if exists {
+		res, err = s.db.ExecContext(ctx,
+			`UPDATE kv SET value = ?, expires_at = ?
+			 WHERE key = ? AND value = ? AND (expires_at IS NULL OR expires_at > ?)`,
+			value, exp, key, nonNil(old), now)
+	} else {
+		res, err = s.db.ExecContext(ctx,
+			`INSERT INTO kv (key, value, expires_at) VALUES (?, ?, ?)
+			 ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at
+			 WHERE kv.expires_at IS NOT NULL AND kv.expires_at <= ?`,
+			key, value, exp, now)
+	}
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	if n > 0 {
+		s.maybeSweep(ctx)
+	}
+	return n > 0, nil
+}
+
+// Increment adds delta to the integer under key, refusing a positive
+// delta that would pass ceiling, as kv.Incrementer specifies. It runs in
+// one BEGIN IMMEDIATE transaction on one connection: the write lock is
+// taken before the read, so no other process can write between them.
+// One statement could apply the sum, but not report why it did not (a
+// refusal, a non-integer, an overflow) nor the value a refusal leaves.
+func (s *Store) Increment(ctx context.Context, key string, delta, ceiling int64, ttl time.Duration) (int64, bool, error) {
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return 0, false, err
+	}
+	defer func() { _ = conn.Close() }()
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return 0, false, err
+	}
+	done := false
+	defer func() {
+		if !done {
+			rollback(conn)
+		}
+	}()
+
+	now := time.Now().UnixMilli()
+	var raw []byte
+	var exp sql.NullInt64
+	var cur int64
+	err = conn.QueryRowContext(ctx,
+		`SELECT value, expires_at FROM kv WHERE key = ? AND (expires_at IS NULL OR expires_at > ?)`,
+		key, now).Scan(&raw, &exp)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		exp = expiresAt(now, ttl)
+	case err != nil:
+		return 0, false, err
+	default:
+		if cur, err = kv.DecodeInt(raw); err != nil {
+			return 0, false, err
+		}
+	}
+	next, applied, err := kv.AddInt(cur, delta, ceiling)
+	if err != nil || !applied {
+		return next, applied, err
+	}
+	if _, err := conn.ExecContext(ctx,
+		`INSERT OR REPLACE INTO kv (key, value, expires_at) VALUES (?, ?, ?)`,
+		key, kv.EncodeInt(next), exp); err != nil {
+		return 0, false, err
+	}
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return 0, false, err
+	}
+	done = true
+	s.maybeSweep(ctx)
+	return next, true, nil
+}
+
+// rollback ends the transaction open on conn. A connection whose
+// rollback fails may still hold it, so it is discarded rather than
+// returned to the pool.
+func rollback(conn *sql.Conn) {
+	if _, err := conn.ExecContext(context.Background(), "ROLLBACK"); err != nil {
+		_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+	}
+}
+
+// expiresAt is the expires_at column for a write at now with ttl: NULL
+// (no expiry) for zero or less.
+func expiresAt(now int64, ttl time.Duration) sql.NullInt64 {
+	if ttl <= 0 {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: now + ttl.Milliseconds(), Valid: true}
+}
+
+// nonNil keeps an empty value a zero-length BLOB: a nil slice binds as
+// NULL, which the NOT NULL value column refuses and no comparison
+// matches.
+func nonNil(b []byte) []byte {
+	if b == nil {
+		return []byte{}
+	}
+	return b
 }
 
 func (s *Store) Get(ctx context.Context, key string) ([]byte, bool, error) {

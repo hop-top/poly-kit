@@ -29,7 +29,9 @@ Authors choosing where to persist data inside a kit-based tool.
 Interface: `Put` / `Get` / `Delete` / `List` / `Close`.
 
 - Values are `[]byte`; caller serialises.
-- Optional `TTLStore` extension for expiration.
+- Optional `TTLStore` extension for expiration; optional atomic
+  extensions `TTLInserter`, `CompareAndSwapper` and `Incrementer` (see
+  [Atomic updates](#atomic-updates)).
 - Backend selection via factory; importing a driver registers its name,
   so a binary only links the backends it opens.
 
@@ -98,6 +100,53 @@ it runs in the parity job (`make test-parity-kv`, which sets
 `KV_CROSSLANG=1`) rather than in `go test ./...`. The remaining cases in
 that file, including the one pinning the key column's storage class,
 always run.
+
+#### Atomic updates
+
+A value that several processes update, such as a counter or a budget,
+cannot be kept with `Get` then `Put`: two writers read the same value
+and one write is lost. Three optional interfaces make the update one
+atomic step. Each embeds `TTLStore`; assert the one you need and treat
+its absence as "this backend cannot do it", never fall back to
+`Get`/`Put`.
+
+| Interface | Operation | memory | sqlite | badger | etcd | tidb |
+|-----------|-----------|--------|--------|--------|------|------|
+| `TTLInserter` | `PutIfAbsentWithTTL`: claim a key | yes | yes | yes | no | no |
+| `CompareAndSwapper` | `CompareAndSwap`: replace only the value you read | yes | yes | no | no | no |
+| `Incrementer` | `Increment`: add to an int64, optionally under a ceiling | yes | yes | no | no | no |
+
+```go
+inc, ok := store.(kv.Incrementer)
+if !ok {
+    return errors.New("budget store needs an atomic increment")
+}
+spent, applied, err := inc.Increment(ctx, "budget:"+team, cost, limit, 0)
+// applied false: the debit would pass limit; spent is the current total.
+```
+
+What the operations promise, on every backend that implements them:
+
+- An expired entry counts as absent.
+- `CompareAndSwap` compares value bytes. Pass what `Get` returned,
+  `(value, ok)`: `ok` false expects the key absent. A refusal changes
+  nothing; the new value takes the ttl passed with it (zero: no expiry).
+- `Increment` keeps the integer as canonical ASCII decimal (`"42"`,
+  `"-7"`) in an ordinary value, so `Get` reads it and `kv.DecodeInt`
+  parses it. A missing key counts as 0; deltas may be negative. A
+  positive delta that would pass the ceiling is refused, changes
+  nothing and returns the current value. Overflow (`kv.ErrOverflow`)
+  and a value that is not an integer (`kv.ErrNotInteger`) are errors
+  and change nothing. The ttl applies when the increment creates the
+  entry; a live counter keeps its expiry, which makes a fixed window.
+- Callers choose the unit: an int64 of cents or micro-units, never a
+  float.
+
+`memory` is atomic within one process only, and its eviction may drop
+a counter when the store is full. `sqlite` is atomic across every
+process sharing the file under WAL: `CompareAndSwap` is one statement,
+`Increment` one `BEGIN IMMEDIATE` transaction. The shared fixture is
+[`contracts/kv-v1/atomic.json`](../../../contracts/kv-v1/atomic.json).
 
 ### 2. `blob.Store` — object/blob
 

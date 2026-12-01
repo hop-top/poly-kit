@@ -2,12 +2,13 @@
 
 ## What it answers
 
-How a key/value pair written by one SDK's `kv` SQLite backend must bind so that any other SDK reads it back byte-for-byte from the same file. Wrong place for httpcache envelopes (`../httpcache-v1/`) or key derivation (`../identity-v1/`).
+How a key/value pair written by one SDK's `kv` SQLite backend must bind so that any other SDK reads it back byte-for-byte from the same file, and how the atomic operations (put-if-absent, compare-and-swap, bounded increment) behave on every backend that offers them. Wrong place for httpcache envelopes (`../httpcache-v1/`) or key derivation (`../identity-v1/`).
 
 ## Use it when
 
 - you add or change a `kv` SQLite backend in any SDK: run the corpus in both directions
 - you touch key binding, ordering or prefix scans: add a case here first, then make every port pass it
+- you implement `TTLInserter`, `CompareAndSwapper` or `Incrementer` on a backend or port: replay `ttl.json` or `atomic.json`
 
 ## Quick start
 
@@ -27,15 +28,25 @@ Runs `TestCrossLang*` in `go/storage/kv/sqlite` with `KV_CROSSLANG=1`; the Go te
 
 `ttl.json` pins put-if-absent-with-TTL (`TTLInserter` in Go, `TtlInserter` in Rust) as ordered scenarios replayed against a fresh store: absent is stored, present is refused (value untouched), expired is stored, a live no-expiry entry is refused, keys are independent, an empty value is a live entry. Go memory, sqlite and badger and the Rust `SqliteStore` all replay it (`go test ./go/storage/kv/...`, `cargo test --features kv --test kv_ttl_corpus`); no cross-process step, since the claim is an in-store operation. Expiry uses real time (1 ms TTL, 50 ms sleep) because badger expires at second granularity and no backend takes a clock.
 
+`atomic.json` pins compare-and-swap (`CompareAndSwapper` in Go) and bounded int64 increment (`Incrementer`) as ordered scenarios in the same form: absent and value expectations, expired = absent, refusals change nothing, the swapped value's ttl, key independence; increment from missing or expired = 0, negative deltas, the ceiling (positive deltas only; a refusal reports the current value and creates nothing), overflow and non-integer errors that change nothing, a ttl that applies only on creation, and increment and compare-and-swap reading each other's bytes. Go memory and sqlite replay it (`internal/atomiccorpus`); `go/storage/kv/sqlite/atomic_test.go` adds the cross-process races (N processes × M increments land exactly N×M; a bounded race accepts exactly the ceiling; one compare-and-swap winner).
+
+Decisions, binding on every port:
+
+- **Expectation is value bytes, not a version.** Every backend can compare bytes atomically: SQLite and SQL servers in a conditional `UPDATE ... WHERE value = ?`, etcd in a transaction comparing `Value`, badger by reading in the transaction it commits (a conflict aborts it), Redis in a short script. A version needs a column or field beyond the value that every writer must bump; a port that has not adopted this fixture would write rows without bumping it and break the swap, and the SQLite table would change shape. Rejected for that. Cost: equal bytes compare equal (ABA); a caller that cares puts a counter in the value.
+- **Integers are canonical ASCII decimal in the value** (`-?(0|[1-9][0-9]*)`, int64 range, no `+`, spaces or `-0`). SQLite and MySQL can `CAST` it and add in one statement, Redis `INCRBY` uses exactly this form, etcd and badger values are bytes anyway, and `Get` stays readable by every port. Fixed-width binary (big-endian int64) was rejected: no SQL dialect adds to a blob in one statement and Redis cannot increment it. In SQLite the counter is stored as a BLOB like any value, never TEXT: a TEXT counter never equals a BLOB-bound expectation.
+- **Same contract version.** Both operations are optional capabilities beside `TTLInserter`; no existing fixture, column or behaviour changes and a port that ignores them still reads and writes the same file. Additive, like `ttl.json`, so it stays in `kv-v1`.
+- **SQLite form.** `CompareAndSwap` is one statement. `Increment` is one `BEGIN IMMEDIATE` transaction: one statement can apply the sum but cannot say why it did not (refusal, non-integer, overflow) nor return the value a refusal leaves.
+
 The `kv.key` column is TEXT in every implementation. SQLite compares storage class before value, so a BLOB-bound key silently misses a TEXT-bound one; a suite that round-trips within one language cannot catch this, which is why each SDK writes and another reads.
 
-The fixtures are edited by hand. `make lint-config` checks it parses; `make test-parity-kv` checks every port still agrees.
+The fixtures are edited by hand (int64 fields in `atomic.json` are decimal strings so JSON parsers keep them exact). `make lint-config` checks it parses; `make test-parity-kv` checks every port still agrees.
 
 ## Neighbours
 
 - `go/storage/kv/sqlite/crosslang_test.go`: Go loader and the cross-process driver
 - `sdk/rs/tests/kv_crosslang.rs`: Rust loader
 - `go/storage/kv/internal/ttlcorpus`, `sdk/rs/tests/kv_ttl_corpus.rs`: `ttl.json` replayers
+- `go/storage/kv/internal/atomiccorpus`: `atomic.json` replayer
 - `../httpcache-v1/`: on-store envelope layered on top of `kv`
 
 ## See also

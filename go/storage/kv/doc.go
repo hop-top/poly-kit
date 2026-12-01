@@ -20,6 +20,24 @@
 //	kv/etcd      "etcd"      distributed etcd cluster
 //	kv/tidb      "tidb"      TiDB or any MySQL-compatible server
 //
+// # Atomic updates
+//
+// A value several processes update cannot be kept with Get then Put: two
+// writers read the same value and one write is lost. Three optional
+// interfaces make the update one atomic step; assert the one you need
+// and treat its absence as a backend that cannot do it:
+//
+//	TTLInserter        PutIfAbsentWithTTL   memory, sqlite, badger
+//	CompareAndSwapper  CompareAndSwap       memory, sqlite
+//	Incrementer        Increment            memory, sqlite
+//
+// An expired entry counts as absent for all three. CompareAndSwap
+// compares value bytes; Increment keeps a canonical ASCII decimal int64
+// (EncodeInt, DecodeInt) in an ordinary value and refuses a positive
+// delta that would pass its ceiling. memory is atomic within its
+// process; sqlite across every process sharing the file. The shared
+// fixture is contracts/kv-v1/atomic.json.
+//
 // # Network policy
 //
 // OpenContext honors the network policy carried by its context, including

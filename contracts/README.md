@@ -28,7 +28,7 @@ Corpora bind every port, Go included; detail lives in each corpus README.
 - [redact-v1/](redact-v1/README.md): kit/core/redact policy dump, spans, output. Go, Rust.
 - [upgrade-v1/](upgrade-v1/README.md): kit/core/upgrade versioned state migrations: version order, pending
   range, run, rollback, prune and error texts. Go and Rust runners; Python, TypeScript and PHP run versions and document.
-- [kv-v1/](kv-v1/README.md): kit/storage/kv keys bind to SQLite as TEXT; one SDK writes, another reads.
+- [kv-v1/](kv-v1/README.md): kit/storage/kv keys bind to SQLite as TEXT; one SDK writes, another reads. Atomic put-if-absent, compare-and-swap and bounded increment.
 - [identity-v1/](identity-v1/README.md): kit/core/identity HKDF-SHA256 key derivation over an Ed25519 seed.
 - [typeid-v1/](typeid-v1/README.md): kit `typeid`: the string every SDK makes from `(prefix, uuid)` and back.
 - [i18n-v1/](i18n-v1/README.md): message catalogs of Unicode MessageFormat 2 messages with the official test suite vendored, CLDR plural and locale-fallback vectors; spec in [SPEC.md](i18n-v1/SPEC.md).
