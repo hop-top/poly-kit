@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.5.0-alpha.11](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.10...kit-rs/v0.5.0-alpha.11) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **sdk/rs:** hosted key (LLM_API_KEY, <SCHEME>_API_KEY) no longer lent to custom endpoints
+* **sdk/rs:** parse_uri decodes percent-escapes and errors on malformed escapes and repeated base_url/credential params
+
+### Features
+
+* **sdk/py:** kv compare-and-swap and bounded int64 increment ([b86d2db](https://github.com/hop-top/poly-kit/commit/b86d2db11a41895b954b93ea8855381d000fd986))
+* **sdk/py:** kv port on sqldb, cross-language kv gate ([795bf03](https://github.com/hop-top/poly-kit/commit/795bf03a0edb3db2d82140cd8f337a750a4faa5c))
+* **sdk/rs:** decode provider URIs, add typed Spec ([8bf4c14](https://github.com/hop-top/poly-kit/commit/8bf4c147dd4bae9a38f5c321e422f788414948a3))
+
+
+### Bug Fixes
+
+* **deps:** curve25519-dalek 5.1.0 for RUSTSEC-2026-0620 ([e8ea815](https://github.com/hop-top/poly-kit/commit/e8ea815164cd958933db026a1757bb19befed060))
+* **sdk/rs:** bind openai-family hosted key to default endpoint ([08298a5](https://github.com/hop-top/poly-kit/commit/08298a52d747b8547d47234be4a587abd9a08b37))
+
 ## [0.5.0-alpha.10](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.9...kit-rs/v0.5.0-alpha.10) (2026-11-28)
 
 The hop-top team is happy to announce Kit's Rust SDK 0.5.0-alpha.10. This release includes new features and bug fixes.
