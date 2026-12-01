@@ -4,6 +4,24 @@ All notable changes to `@hop-top/kit` are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0-alpha.14](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.13...kit-ts/v0.5.0-alpha.14) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **sdk/ts:** OPENAI_API_KEY and other openai-family hosted keys are no longer sent to a custom endpoint.
+* **sdk/ts:** parseURI percent-decodes model and params and rejects repeated base_url/credential params; applyAPIKey escapes the key and accepts keys holding & ? #.
+
+### Features
+
+* **sdk/py:** kv port on sqldb, cross-language kv gate ([795bf03](https://github.com/hop-top/poly-kit/commit/795bf03a0edb3db2d82140cd8f337a750a4faa5c))
+* **sdk/ts:** decode provider URIs, add typed Spec ([e9d7092](https://github.com/hop-top/poly-kit/commit/e9d709259be9ac3c592f93aa96b1bb83e99dbaa2))
+
+
+### Bug Fixes
+
+* **sdk/ts:** bind openai-family hosted key to default endpoint ([71b15a3](https://github.com/hop-top/poly-kit/commit/71b15a3305824d37e9b3b7583c8d23f2f1f5fdb7))
+
 ## [0.5.0-alpha.13](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.12...kit-ts/v0.5.0-alpha.13) (2026-11-28)
 
 The hop-top team is happy to announce Kit's TS SDK 0.5.0-alpha.13. This release includes new features and bug fixes.
