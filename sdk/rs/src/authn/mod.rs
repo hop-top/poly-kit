@@ -79,7 +79,7 @@ pub use verifier::{
 #[cfg(feature = "authn-remote")]
 pub use remote::{
     check_url, new_jwks, new_oidc, Fetch, HttpFetch, Remote, DEFAULT_FETCH_TIMEOUT,
-    DEFAULT_MIN_REFRESH, DEFAULT_REFRESH,
+    DEFAULT_MAX_STALE, DEFAULT_MIN_REFRESH, DEFAULT_REFRESH,
 };
 
 #[cfg(feature = "authn-apikeys")]

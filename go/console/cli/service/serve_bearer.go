@@ -227,16 +227,24 @@ func (t tlsResolver) bearerOptions(block string, needAudience bool) (authn.Optio
 	return opts, nil
 }
 
-// remote reads a remote key set's refresh interval.
+// remote reads a remote key set's refresh interval and how long past
+// it the last good set outlives an outage (max_stale).
 func (t tlsResolver) remote(block string) (authn.Remote, error) {
-	d, set, err := t.duration(block, "refresh")
-	if err != nil {
-		return authn.Remote{}, err
+	var r authn.Remote
+	for _, k := range []struct {
+		key string
+		dst *time.Duration
+	}{{"refresh", &r.Refresh}, {"max_stale", &r.MaxStale}} {
+		d, set, err := t.duration(block, k.key)
+		if err != nil {
+			return authn.Remote{}, err
+		}
+		if set && d <= 0 {
+			return authn.Remote{}, fmt.Errorf("%s: must be positive", svcconfig.Key(t.svc, block, k.key))
+		}
+		*k.dst = d
 	}
-	if set && d <= 0 {
-		return authn.Remote{}, fmt.Errorf("%s: must be positive", svcconfig.Key(t.svc, block, "refresh"))
-	}
-	return authn.Remote{Refresh: d}, nil
+	return r, nil
 }
 
 // duration reads a duration key; set is false when it is unset.

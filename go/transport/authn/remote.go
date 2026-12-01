@@ -24,6 +24,9 @@ const (
 	// token naming an unknown kid, or a fetch that failed, does not
 	// trigger another fetch sooner.
 	DefaultMinRefresh = time.Minute
+	// DefaultMaxStale is how long past its Refresh the last good key
+	// set still verifies while refetches fail.
+	DefaultMaxStale = 24 * time.Hour
 	// DefaultFetchTimeout bounds one fetch when no HTTPClient is set.
 	DefaultFetchTimeout = 10 * time.Second
 	// maxDocumentBytes bounds a key set or discovery document.
@@ -41,13 +44,20 @@ type Remote struct {
 	// MinRefresh is the least time between fetches; zero means
 	// [DefaultMinRefresh].
 	MinRefresh time.Duration
+	// MaxStale bounds a provider outage: how long past its Refresh
+	// the last good set still verifies while refetches fail. Beyond
+	// it a verification answers [ErrKeySetUnavailable], rather than
+	// trust keys the issuer may have rotated out. Zero means
+	// [DefaultMaxStale].
+	MaxStale time.Duration
 }
 
 // NewJWKS returns a verifier for tokens signed by a key in the JSON
 // Web Key Set at jwksURL. The set is fetched on first use, then again
 // once it is older than Refresh, and when a token names a kid it does
 // not hold — the issuer rotated its keys — at most once per
-// MinRefresh. A failed refetch keeps the last good set. The URL must
+// MinRefresh. A failed refetch keeps the last good set, for at most
+// MaxStale past its Refresh. The URL must
 // be https, or http to a loopback host.
 func NewJWKS(jwksURL string, remote Remote, opts Options) (*Verifier, error) {
 	if err := CheckURL(jwksURL); err != nil {
@@ -107,6 +117,7 @@ type remoteKeys struct {
 	client     *http.Client
 	refresh    time.Duration
 	minRefresh time.Duration
+	maxStale   time.Duration
 	now        func() time.Time
 	// resolve yields the key set's URL: fixed for JWKS, discovered
 	// for OIDC.
@@ -124,6 +135,7 @@ func newRemoteKeys(r Remote, opts Options, resolve func(context.Context) (string
 		client:     r.HTTPClient,
 		refresh:    r.Refresh,
 		minRefresh: r.MinRefresh,
+		maxStale:   r.MaxStale,
 		now:        opts.now,
 		resolve:    resolve,
 	}
@@ -135,6 +147,9 @@ func newRemoteKeys(r Remote, opts Options, resolve func(context.Context) (string
 	}
 	if rk.minRefresh <= 0 {
 		rk.minRefresh = DefaultMinRefresh
+	}
+	if rk.maxStale <= 0 {
+		rk.maxStale = DefaultMaxStale
 	}
 	return rk
 }
@@ -148,6 +163,10 @@ func (rk *remoteKeys) lookup(ctx context.Context, kid string) ([]jose.JSONWebKey
 	}
 	if rk.keys == nil {
 		return nil, fmt.Errorf("%w: %v", ErrKeySetUnavailable, rk.lastErr)
+	}
+	if age := now.Sub(rk.fetched); age >= rk.refresh+rk.maxStale {
+		return nil, fmt.Errorf("%w: key set fetched %s ago, past max stale %s: %v",
+			ErrKeySetUnavailable, age.Truncate(time.Second), rk.maxStale, rk.lastErr)
 	}
 	keys := match(rk.keys, kid)
 	if len(keys) == 0 && kid != "" && rk.mayFetch(now) {

@@ -13,7 +13,7 @@ How does a verifier get its signing keys from a URL: a JWKS document or an OpenI
 ## Contract
 
 - The set is fetched on first use, again once older than `Remote::refresh`, and when a token names an unknown `kid`, at most once per `Remote::min_refresh`.
-- A failed refetch keeps the last good set; a set with no signing key is a failure.
+- A failed refetch keeps the last good set until it is `Remote::max_stale` (default 24h) past its refresh, then `KeySetUnavailable` until a refetch succeeds; a set with no signing key is a failure.
 - URLs are `https`, or `http` to a loopback host. Fetches go through the guarded client, so `--offline` and allowlists apply.
 - The cache and refresh rules do no I/O; `http.rs` is the only module naming an HTTP crate.
 

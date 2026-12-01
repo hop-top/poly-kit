@@ -222,6 +222,46 @@ func TestJWKSUnavailable(t *testing.T) {
 	assert.Equal(t, int32(3), ks.jwksHits.Load())
 }
 
+// TestJWKSMaxStale pins how long the last good set outlives an
+// outage: until it is MaxStale past its Refresh (DefaultMaxStale when
+// unset), then ErrKeySetUnavailable naming the outage, until a refetch
+// succeeds.
+func TestJWKSMaxStale(t *testing.T) {
+	for name, c := range map[string]struct {
+		remote authn.Remote
+		limit  time.Duration // Refresh + MaxStale
+	}{
+		"set":     {authn.Remote{Refresh: time.Hour, MinRefresh: time.Minute, MaxStale: 3 * time.Hour}, 4 * time.Hour},
+		"default": {authn.Remote{Refresh: time.Hour, MinRefresh: time.Minute}, time.Hour + authn.DefaultMaxStale},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ks := newKeyServer(t)
+			key := ks.add(t, "k", jose.RS256)
+			clk := &fakeClock{t: time.Now()}
+			v, err := authn.NewJWKS(ks.URL+"/jwks.json", c.remote, authn.Options{Now: clk.now})
+			require.NoError(t, err)
+			verify := func() error {
+				_, err := v.Verify(t.Context(), signJWK(t, key, valid(clk.now())))
+				return err
+			}
+			require.NoError(t, verify())
+
+			ks.setDown(true)
+			clk.advance(c.limit - time.Minute)
+			require.NoError(t, verify(), "within MaxStale the last good set serves")
+
+			clk.advance(time.Minute)
+			err = verify()
+			require.ErrorIs(t, err, authn.ErrKeySetUnavailable, "past MaxStale it does not")
+			assert.Contains(t, err.Error(), "status 503")
+
+			ks.setDown(false)
+			clk.advance(time.Minute)
+			require.NoError(t, verify(), "a refetch that succeeds restores verification")
+		})
+	}
+}
+
 // TestOIDCDiscovery pins that discovery resolves the jwks_uri, that
 // the token's iss must be the issuer, and that a discovery document
 // naming another issuer is refused.

@@ -16,6 +16,7 @@ use base64::Engine;
 use ed25519_dalek::{Signer, SigningKey};
 use hop_top_kit::authn::{
     check_url, new_jwks, new_oidc, AuthnError, Fetch, HttpFetch, Kind, Options, Remote, Verifier,
+    DEFAULT_MAX_STALE,
 };
 use hop_top_kit::netpolicy::NetPolicy;
 use serde_json::{json, Value};
@@ -209,6 +210,48 @@ fn jwks_unavailable_then_recovers_and_keeps_the_last_good_set() {
     clock.advance(Duration::from_secs(2 * 3600));
     v.verify(&token(&k, "k", "x", &clock)).unwrap();
     assert_eq!(s.hits(JWKS), 4);
+}
+
+// --- Go: TestJWKSMaxStale --------------------------------------------------
+
+#[test]
+fn max_stale_bounds_how_long_the_last_good_set_outlives_an_outage() {
+    let hour = Duration::from_secs(3600);
+    for (name, max_stale, limit) in [
+        ("set", 3 * hour, 4 * hour),
+        ("default", Duration::ZERO, hour + DEFAULT_MAX_STALE),
+    ] {
+        let s = Arc::new(Script::default());
+        let k = signer(7);
+        s.set_json(JWKS, &json!({"keys": [jwk(&k, "k")]}));
+        let clock = Clock::new();
+        let r = Remote {
+            max_stale,
+            ..remote(&s, 3600, 60)
+        };
+        let v = new_jwks(JWKS, r, clock.opts()).unwrap();
+        v.verify(&token(&k, "k", "x", &clock)).unwrap();
+
+        s.set(JWKS, Err(format!("GET {JWKS}: status 503")));
+        clock.advance(limit - Duration::from_secs(60));
+        v.verify(&token(&k, "k", "x", &clock))
+            .unwrap_or_else(|e| panic!("{name}: within max_stale the last good set serves: {e}"));
+
+        clock.advance(Duration::from_secs(60));
+        let e = refusal(&v, &token(&k, "k", "x", &clock));
+        assert_eq!(
+            e.kind(),
+            Kind::KeySetUnavailable,
+            "{name}: past max_stale it does not"
+        );
+        assert!(e.to_string().contains("status 503"), "{name}: {e}");
+
+        s.set_json(JWKS, &json!({"keys": [jwk(&k, "k")]}));
+        clock.advance(Duration::from_secs(60));
+        v.verify(&token(&k, "k", "x", &clock)).unwrap_or_else(|e| {
+            panic!("{name}: a refetch that succeeds restores verification: {e}")
+        });
+    }
 }
 
 #[test]

@@ -17,12 +17,15 @@ import (
 	jose "github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/cli/svcconfig"
 	"hop.top/kit/go/core/identity"
 	"hop.top/kit/go/transport/api"
+	"hop.top/kit/go/transport/authn"
 	"hop.top/kit/go/transport/cmdsurface"
 )
 
@@ -322,6 +325,9 @@ func TestServeBearerConfigErrors(t *testing.T) {
 		{"jwks bad refresh", map[string]any{"services.api.auth.mode": "jwks",
 			"services.api.auth.jwks.url": "https://idp.example/jwks", "services.api.auth.jwks.audience": "a",
 			"services.api.auth.jwks.refresh": "0s"}, true, "services.api.auth.jwks.refresh: must be positive"},
+		{"jwks bad max_stale", map[string]any{"services.api.auth.mode": "jwks",
+			"services.api.auth.jwks.url": "https://idp.example/jwks", "services.api.auth.jwks.audience": "a",
+			"services.api.auth.jwks.max_stale": "-1h"}, true, "services.api.auth.jwks.max_stale: must be positive"},
 		{"oidc without issuer", map[string]any{"services.api.auth.mode": "oidc"}, true,
 			"services.api.auth.oidc.issuer: auth.mode \"oidc\" needs"},
 		{"oidc without audience", map[string]any{"services.api.auth.mode": "oidc",
@@ -493,4 +499,20 @@ func TestAPIInsufficientScopeNamesProtectedResource(t *testing.T) {
 	resp, body = doStream(t, http.MethodGet, base+"/v1/commands/export/stream", "", hdr)
 	require.Equal(t, http.StatusForbidden, resp.StatusCode, string(body))
 	assert.Equal(t, want, resp.Header.Get("WWW-Authenticate"), "stream route")
+}
+
+// TestServeBearerRemoteReadsRefreshAndMaxStale pins that a remote
+// block's refresh and max_stale reach the key set, and that leaving
+// them unset leaves authn's defaults in charge.
+func TestServeBearerRemoteReadsRefreshAndMaxStale(t *testing.T) {
+	v := viper.New()
+	v.Set("services.api.auth.oidc.refresh", "30m")
+	v.Set("services.all.auth.oidc.max_stale", "6h")
+	got, err := tlsResolver{cfg: svcconfig.New(v), svc: APIServiceName}.remote("auth.oidc")
+	require.NoError(t, err)
+	assert.Equal(t, authn.Remote{Refresh: 30 * time.Minute, MaxStale: 6 * time.Hour}, got)
+
+	got, err = tlsResolver{cfg: svcconfig.New(viper.New()), svc: APIServiceName}.remote("auth.oidc")
+	require.NoError(t, err)
+	assert.Equal(t, authn.Remote{}, got)
 }
