@@ -64,7 +64,7 @@ unparseable.
 | Symbol | Direction | Accepts |
 |--------|-----------|---------|
 | `ParseSince(s)` / `ParseSinceAt(s, now)` | Backward | `yesterday`, `N unit(s) ago`, short `7d 24h 30m 2w 3M 1y` (`m` minutes, `M` months), natural phrases (`last week`), month names, ISO 8601 |
-| `ParseUntil(s)` / `ParseUntilAt(s, now)` | Forward | `tomorrow`, `in N unit(s)`, short `+3d`, weekday names (next occurrence, never today), natural phrases (`next monday`), month names, ISO 8601 |
+| `ParseUntil(s)` / `ParseUntilAt(s, now)` | Forward | `tomorrow`, `in N unit(s)`, `in 3d` / `in 3 d` (compact units after `in`: `m` minutes, `M` months), short `+3d`, weekday names (next occurrence, never today), natural phrases (`next monday`), month names, ISO 8601 |
 
 Pass `now` explicitly (`...At`) in tests. Month and year arithmetic
 clamps to the last valid day instead of rolling over, matching the

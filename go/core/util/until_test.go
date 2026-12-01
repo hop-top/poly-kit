@@ -43,6 +43,21 @@ func TestParseUntil(t *testing.T) {
 		{"in 5 seconds", "in 5 seconds",
 			now.Add(5 * time.Second)},
 
+		// compact units after "in", with and without a space; unit
+		// letters match the short form ("m" minutes, "M" months)
+		{"in 3d", "in 3d", now.AddDate(0, 0, 3)},
+		{"in 3 d", "in 3 d", now.AddDate(0, 0, 3)},
+		{"in 2w", "in 2w", now.AddDate(0, 0, 14)},
+		{"in 2 w", "in 2 w", now.AddDate(0, 0, 14)},
+		{"in 1M", "in 1M", time.Date(2026, 5, 19, 12, 0, 0, 0, time.UTC)},
+		{"in 1 M", "in 1 M", time.Date(2026, 5, 19, 12, 0, 0, 0, time.UTC)},
+		{"in 90m", "in 90m", now.Add(90 * time.Minute)},
+		{"in 90 m", "in 90 m", now.Add(90 * time.Minute)},
+		{"in 5h", "in 5h", now.Add(5 * time.Hour)},
+		{"in 10s", "in 10s", now.Add(10 * time.Second)},
+		{"in 1y", "in 1y", time.Date(2027, 4, 19, 12, 0, 0, 0, time.UTC)},
+		{"in 1 y", "in 1 y", time.Date(2027, 4, 19, 12, 0, 0, 0, time.UTC)},
+
 		// short relative: +Nd, +Nh, etc.
 		{"+3d", "+3d", now.AddDate(0, 0, 3)},
 		{"+24h", "+24h", now.Add(24 * time.Hour)},
@@ -128,6 +143,20 @@ func TestParseUntil_MonthClamping(t *testing.T) {
 			"+1M",
 			time.Date(2026, 2, 28, 12, 0, 0, 0, time.UTC)},
 
+		// compact units after "in" clamp the same way
+		{"jan 31 plus 1 month, in compact",
+			time.Date(2026, 1, 31, 12, 0, 0, 0, time.UTC),
+			"in 1M",
+			time.Date(2026, 2, 28, 12, 0, 0, 0, time.UTC)},
+		{"jan 31 plus 1 month, in compact spaced",
+			time.Date(2026, 1, 31, 12, 0, 0, 0, time.UTC),
+			"in 1 M",
+			time.Date(2026, 2, 28, 12, 0, 0, 0, time.UTC)},
+		{"feb 29 plus 1 year, in compact",
+			time.Date(2028, 2, 29, 12, 0, 0, 0, time.UTC),
+			"in 1y",
+			time.Date(2029, 2, 28, 12, 0, 0, 0, time.UTC)},
+
 		// no clamp needed: ordinary month arithmetic is unaffected
 		{"jan 15 plus 1 month, no clamp",
 			time.Date(2026, 1, 15, 12, 0, 0, 0, time.UTC),
@@ -204,6 +233,26 @@ func TestParseUntil_Errors(t *testing.T) {
 		{"unknown unit", "in 3 fortnights"},
 		{"invalid short", "+0d"},
 		{"negative short", "+-3d"},
+
+		// pinned: forms rejected before compact units after "in"
+		{"in word glued, no space", "in 3days"},
+		{"in unknown word unit m", "in 3 ms"},
+		{"in unknown letter", "in 3x"},
+		{"in unknown letter spaced", "in 3 x"},
+		{"in no count", "in d"},
+		{"in no count spaced", "in  d"},
+		{"in trailing unit only", "in days"},
+		{"in extra token", "in 3 days later"},
+		{"in uppercase word", "in 3 Days"},
+		{"in compact zero", "in 0d"},
+		{"in compact zero spaced", "in 0 d"},
+		{"in compact negative", "in -3d"},
+		{"in compact negative spaced", "in -3 d"},
+		{"in compact non-numeric", "in ad"},
+		{"in compact uppercase D", "in 3D"},
+		{"in compact uppercase W", "in 2W"},
+		{"in compact lowercase y typo Y", "in 1Y"},
+		{"in compact fractional", "in 1.5d"},
 	}
 
 	for _, tt := range tests {
