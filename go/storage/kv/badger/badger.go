@@ -110,19 +110,34 @@ func (s *Store) List(ctx context.Context, prefix string) ([]string, error) {
 	return keys, err
 }
 
+// PutWithTTL stores value under key until ttl has passed. A ttl of zero
+// or less stores it already expired, as the sqlite backend does.
 func (s *Store) PutWithTTL(ctx context.Context, key string, value []byte, ttl time.Duration) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	return s.db.Update(func(txn *badgerdb.Txn) error {
-		e := badgerdb.NewEntry([]byte(key), value).WithTTL(ttl)
-		return txn.SetEntry(e)
+		return txn.SetEntry(ttlEntry(key, value, ttl))
 	})
 }
 
+// ttlEntry is the entry for key expiring after ttl. Zero or less is
+// already expired: badger's WithTTL keeps expiry as unsigned Unix
+// seconds, so an expiry before 1970 (the most negative ttl) would wrap
+// to one far in the future; 1 is past, and not the 0 that means none.
+func ttlEntry(key string, value []byte, ttl time.Duration) *badgerdb.Entry {
+	e := badgerdb.NewEntry([]byte(key), value)
+	if ttl <= 0 {
+		e.ExpiresAt = 1
+		return e
+	}
+	return e.WithTTL(ttl)
+}
+
 // PutIfAbsentWithTTL stores value under key until ttl has passed, unless
-// a live entry already holds the key, and reports whether it stored. It
-// runs as one transaction; badger's conflict detection aborts the losers
+// a live entry already holds the key, and reports whether it stored. A
+// ttl of zero or less stores it already expired. It runs as one
+// transaction; badger's conflict detection aborts the losers
 // of a race, which retry and then see the winner's entry.
 func (s *Store) PutIfAbsentWithTTL(ctx context.Context, key string, value []byte, ttl time.Duration) (bool, error) {
 	for {
@@ -140,7 +155,7 @@ func (s *Store) PutIfAbsentWithTTL(ctx context.Context, key string, value []byte
 				return err
 			}
 			inserted = true
-			return txn.SetEntry(badgerdb.NewEntry([]byte(key), value).WithTTL(ttl))
+			return txn.SetEntry(ttlEntry(key, value, ttl))
 		})
 		if errors.Is(err, badgerdb.ErrConflict) {
 			continue

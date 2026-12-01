@@ -3,6 +3,7 @@ package badger_test
 import (
 	"context"
 	"fmt"
+	"math"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -98,6 +99,28 @@ func TestPutWithTTL(t *testing.T) {
 	_, ok, err = s.Get(ctx, "ttl-key")
 	require.NoError(t, err)
 	assert.False(t, ok, "expected key to expire after TTL")
+}
+
+// A ttl of zero or less stores the entry already expired, as sqlite
+// does, the most negative included: badger keeps expiry as unsigned
+// Unix seconds, where an expiry before 1970 would wrap into the future.
+func TestNonPositiveTTLStoresExpired(t *testing.T) {
+	ctx := context.Background()
+	for _, ttl := range []time.Duration{0, -time.Millisecond, time.Duration(math.MinInt64)} {
+		s := newStore(t)
+		require.NoError(t, s.Put(ctx, "k", []byte("live")))
+		require.NoError(t, s.PutWithTTL(ctx, "k", []byte("v"), ttl))
+		_, ok, err := s.Get(ctx, "k")
+		require.NoError(t, err)
+		assert.False(t, ok, "ttl %v: PutWithTTL entry must read as absent", ttl)
+
+		inserted, err := s.PutIfAbsentWithTTL(ctx, "c", []byte("v"), ttl)
+		require.NoError(t, err)
+		assert.True(t, inserted, "ttl %v", ttl)
+		_, ok, err = s.Get(ctx, "c")
+		require.NoError(t, err)
+		assert.False(t, ok, "ttl %v: PutIfAbsentWithTTL entry must read as absent", ttl)
+	}
 }
 
 func TestConcurrentAccess(t *testing.T) {

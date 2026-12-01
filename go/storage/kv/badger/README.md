@@ -8,7 +8,7 @@ readers only. Wrong package when another language must open the data
 
 ## Use it when
 
-- `kv.Config{Backend: "badger", Path: "state/"}` after a blank import of this package; `Path` is a directory and is required. `PutWithTTL` maps to Badger's own TTL.
+- `kv.Config{Backend: "badger", Path: "state/"}` after a blank import of this package; `Path` is a directory and is required. `PutWithTTL` maps to Badger's own TTL; zero or less stores the entry already expired, as `sqlite` does.
 
 ## Quick start
 
