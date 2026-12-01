@@ -64,7 +64,7 @@ Needs `_ "hop.top/kit/go/storage/kv/sqlite"` in the imports; see
   a TEXT-bound one. Corpus: [`contracts/kv-v1/keys.json`](../../../contracts/kv-v1/keys.json).
   The Go/Python, Rust/Python and
   Go/Rust cross-process gate is `make test-parity-kv` (`KV_CROSSLANG=1`).
-- `List` returns a set; no `ORDER BY`. A positive TTL always expires (1 ns at once); `CompareAndSwap` and `Increment` read zero or less as no expiry. Atomic ops treat expired as absent; counters are canonical ASCII decimal (`kv.EncodeInt`/`kv.DecodeInt`); corpora [`ttl.json`, `atomic.json`](../../../contracts/kv-v1/README.md); see [Atomic updates](../../../docs/adopters/concepts/storage-abstractions.md#atomic-updates).
+- `List` returns a set; no `ORDER BY`. A positive TTL always expires (1 ns at once); zero or less stores a `PutWithTTL` or `PutIfAbsentWithTTL` entry already expired, but is no expiry to `CompareAndSwap` and `Increment`. Atomic ops treat expired as absent; counters are canonical ASCII decimal (`kv.EncodeInt`/`kv.DecodeInt`); corpora [`ttl.json`, `atomic.json`](../../../contracts/kv-v1/README.md); see [Atomic updates](../../../docs/adopters/concepts/storage-abstractions.md#atomic-updates).
 - Tests: `sqlite` and `badger` run embedded; `etcd` and `tidb` start
   testcontainers and skip under `-short` or without Docker.
 

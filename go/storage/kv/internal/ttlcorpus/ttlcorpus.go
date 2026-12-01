@@ -1,6 +1,7 @@
 // Package ttlcorpus replays contracts/kv-v1/ttl.json against any
 // kv.TTLInserter, so the memory, sqlite and badger backends share one
-// definition of put-if-absent-with-TTL with the Rust SqliteStore.
+// definition of put-if-absent-with-TTL, and of a ttl of zero or less
+// given to either TTL put, with the Rust and Python SqliteStore.
 package ttlcorpus
 
 import (
@@ -24,6 +25,7 @@ type step struct {
 	KeyHex   string  `json:"key_hex"`
 	ValueHex *string `json:"value_hex"`
 	TTLMs    int64   `json:"ttl_ms"`
+	TTLNs    int64   `json:"ttl_ns"`
 	Inserted bool    `json:"inserted"`
 	Ms       int64   `json:"ms"`
 }
@@ -77,12 +79,14 @@ func Run(t *testing.T, open func(t *testing.T) kv.TTLInserter) {
 			s := open(t)
 			for i, st := range sc.Steps {
 				key := string(unhex(t, st.KeyHex))
+				ttl := time.Duration(st.TTLMs)*time.Millisecond + time.Duration(st.TTLNs)
 				switch st.Op {
 				case "put_if_absent":
-					got, err := s.PutIfAbsentWithTTL(ctx, key, unhex(t, *st.ValueHex),
-						time.Duration(st.TTLMs)*time.Millisecond)
+					got, err := s.PutIfAbsentWithTTL(ctx, key, unhex(t, *st.ValueHex), ttl)
 					require.NoError(t, err, "step %d", i)
 					assert.Equal(t, st.Inserted, got, "step %d inserted", i)
+				case "put_with_ttl":
+					require.NoError(t, s.PutWithTTL(ctx, key, unhex(t, *st.ValueHex), ttl), "step %d", i)
 				case "put":
 					require.NoError(t, s.Put(ctx, key, unhex(t, *st.ValueHex)), "step %d", i)
 				case "sleep_ms":
