@@ -288,7 +288,7 @@ func Migrate(db *sql.DB, table string, migrations map[int]string) error {
 	if err != nil {
 		return fmt.Errorf("sqldb: migrate: conn: %w", err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	restore, err := raiseBusyTimeout(ctx, conn)
 	if err != nil {
 		return err
