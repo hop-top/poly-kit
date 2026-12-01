@@ -3452,6 +3452,95 @@
       "findings": [],
       "spans": [],
       "output": "hi=aabbcdef"
+    },
+    {
+      "name": "default-generic-bang-closed-under-password",
+      "note": "a value may contain and end with '!': a kit patch on the generic-api-key regex; Scan keeps the 3.5 floor, which an 11-character value never reaches",
+      "strategy": "tag",
+      "input": "  password: Summer2024!\n",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 12,
+          "end": 23
+        }
+      ],
+      "output": "  password: <generic-api-key>\n"
+    },
+    {
+      "name": "default-generic-bang-closed-random-value",
+      "note": "same value class, a random value: Scan reports it too",
+      "strategy": "tag",
+      "input": "api_key = \"Zx81kQ0vT2mN7pLw!\"\n",
+      "findings": [
+        {
+          "rule": "generic-api-key",
+          "start": 11,
+          "end": 28
+        }
+      ],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 11,
+          "end": 28
+        }
+      ],
+      "output": "api_key = \"<generic-api-key>\"\n"
+    },
+    {
+      "name": "default-generic-bang-inside-value",
+      "note": "a '!' in the middle of a value is part of it",
+      "strategy": "tag",
+      "input": "secret: Wq7Lz2!Rk9Vt4x\n",
+      "findings": [
+        {
+          "rule": "generic-api-key",
+          "start": 8,
+          "end": 22
+        }
+      ],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 8,
+          "end": 22
+        }
+      ],
+      "output": "secret: <generic-api-key>\n"
+    },
+    {
+      "name": "default-generic-bang-closed-in-parentheses",
+      "strategy": "tag",
+      "input": "(password=Hunter2024!!)",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 10,
+          "end": 22
+        }
+      ],
+      "output": "(password=<generic-api-key>)"
+    },
+    {
+      "name": "default-generic-bang-first-kept",
+      "note": "a value cannot start with '!': a YAML tag or a negation",
+      "strategy": "tag",
+      "input": "api_key: !vault-encrypted-value-2024\n",
+      "findings": [],
+      "spans": [],
+      "output": "api_key: !vault-encrypted-value-2024\n"
+    },
+    {
+      "name": "default-generic-bang-closed-before-comma-kept",
+      "note": "a comma is not a terminator, with or without a '!' before it",
+      "strategy": "tag",
+      "input": "f(password=Summer2024!, x)",
+      "findings": [],
+      "spans": [],
+      "output": "f(password=Summer2024!, x)"
     }
   ]
 }

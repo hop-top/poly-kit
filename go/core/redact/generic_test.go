@@ -210,6 +210,34 @@ func TestGeneric_StrongNameLowersFloor(t *testing.T) {
 	})
 }
 
+// A value may hold and end with '!': Summer2024! is one value, not a
+// value Summer2024 followed by a character that is not a terminator.
+func TestGeneric_BangInValues(t *testing.T) {
+	r := genericRedactor(t)
+	assertGenericRedacted(t, r, []genericHit{
+		{"  password: Summer2024!\n", "Summer2024!"},
+		{"PASSWORD=Summer2024!!\n", "Summer2024!!"},
+		{"api_key = \"Zx81kQ0vT2mN7pLw!\"\n", "Zx81kQ0vT2mN7pLw!"},
+		{"secret: Wq7Lz2!Rk9Vt4x\n", "Wq7Lz2!Rk9Vt4x"},
+		{"(password=Hunter2024!!)", "Hunter2024!!"},
+		{"export DB_PASSWORD='Lantern-Otter-77!'\n", "Lantern-Otter-77!"},
+		{"  client_secret: Mz6Wq1Lk8Rv3Tx5Pn2!\n", "Mz6Wq1Lk8Rv3Tx5Pn2!"},
+	})
+	assert.Empty(t, r.Scan("  password: Summer2024!\n"), "Scan keeps the rule floor")
+	assert.NotEmpty(t, r.Scan("api_key = \"Zx81kQ0vT2mN7pLw!\"\n"))
+	assertGenericKept(t, r, []string{
+		// a value does not start with '!'
+		"api_key: !vault-encrypted-value-2024\n",
+		"token = !Ref DbPasswordToken\n",
+		// a negation or comparison
+		"if token != expectedvalue1234 {",
+		// a comma still ends nothing
+		"f(password=Summer2024!, x)",
+		// other names keep the rule floor
+		"token: Summer2024!\n",
+	})
+}
+
 // Accepted false positives of the lowered floor: a placeholder with
 // digits under a password name is redacted, fail closed.
 func TestGeneric_StrongNamePlaceholdersRedacted(t *testing.T) {
