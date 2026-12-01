@@ -160,7 +160,7 @@ func compactSplit(s string) int {
 var errUnknownSuffix = errors.New("unknown suffix")
 
 // addShortUnit adds n of the compact unit suffix (s m h d w M y) to now.
-// An unrecognised suffix is errUnknownSuffix.
+// An unrecognized suffix is errUnknownSuffix.
 func addShortUnit(now time.Time, n int, suffix byte) (time.Time, error) {
 	switch suffix {
 	case 's':
