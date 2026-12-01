@@ -11,6 +11,11 @@ package sqlite_test
 // contracts/kv-v1/keys.json: Go and Rust, Go and Python, Rust and Python,
 // each in both directions.
 //
+// Counters cross the boundary too, between the ports that implement
+// kv.CompareAndSwapper and kv.Incrementer (Go and Python): each increments
+// a counter the other wrote and compare-and-swaps one with the other's
+// bytes as the expectation, which fails if either binds a counter as TEXT.
+//
 // The Rust half runs as a subprocess through `cargo test`, the Python half
 // through `uv run pytest` in sdk/py. Set KV_CROSSLANG=1 to enable; without
 // it those tests skip, so the default `go test ./...` needs neither
@@ -30,6 +35,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"hop.top/kit/go/storage/kv"
 	"hop.top/kit/go/storage/kv/sqlite"
 	"hop.top/kit/go/storage/sqldb"
 )
@@ -317,4 +323,103 @@ func TestCrossLang_RustWritesPythonReads(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "kv.db")
 	runRustKV(t, root, "write", path)
 	runPythonKV(t, root, "read", path)
+}
+
+// The atomic steps alternate between two ports on one file: first and
+// third in one, second in the other. The Python half is atomic_first,
+// atomic_second and atomic_third in sdk/py/tests/test_kv_crosslang.py.
+
+func withStore(t *testing.T, path string, fn func(s *sqlite.Store)) {
+	t.Helper()
+	s, err := sqlite.New(path)
+	require.NoError(t, err)
+	defer s.Close()
+	fn(s)
+}
+
+func requireIncrement(t *testing.T, s *sqlite.Store, key string, delta, want int64) {
+	t.Helper()
+	got, applied, err := s.Increment(context.Background(), key, delta, kv.NoCeiling, 0)
+	require.NoErrorf(t, err, "increment %s", key)
+	require.Truef(t, applied, "increment %s refused", key)
+	require.Equalf(t, want, got, "increment %s", key)
+}
+
+func requireSwap(t *testing.T, s *sqlite.Store, key string, old, value []byte) {
+	t.Helper()
+	swapped, err := s.CompareAndSwap(context.Background(), key, old, true, value, 0)
+	require.NoErrorf(t, err, "compare-and-swap %s", key)
+	require.Truef(t, swapped,
+		"compare-and-swap %s expecting %q: the other port's counter must equal its decimal bytes bound as BLOB", key, old)
+}
+
+func valueClasses(t *testing.T, path string) []string {
+	t.Helper()
+	db, err := sqldb.Open(sqldb.Options{Path: path})
+	require.NoError(t, err)
+	defer db.Close()
+	rows, err := db.Query(`SELECT DISTINCT typeof(value) FROM kv`)
+	require.NoError(t, err)
+	defer rows.Close()
+	var classes []string
+	for rows.Next() {
+		var c string
+		require.NoError(t, rows.Scan(&c))
+		classes = append(classes, c)
+	}
+	require.NoError(t, rows.Err())
+	return classes
+}
+
+func atomicFirst(t *testing.T, path string) {
+	t.Helper()
+	withStore(t, path, func(s *sqlite.Store) {
+		requireIncrement(t, s, "a", 41, 41)
+		requireIncrement(t, s, "b", 7, 7)
+	})
+}
+
+func atomicSecond(t *testing.T, path string) {
+	t.Helper()
+	withStore(t, path, func(s *sqlite.Store) {
+		requireSwap(t, s, "a", kv.EncodeInt(41), kv.EncodeInt(100))
+		requireIncrement(t, s, "b", 1, 8)
+	})
+	assert.Equal(t, []string{"blob"}, valueClasses(t, path))
+}
+
+func atomicThird(t *testing.T, path string) {
+	t.Helper()
+	withStore(t, path, func(s *sqlite.Store) {
+		requireSwap(t, s, "b", kv.EncodeInt(8), []byte("done"))
+		requireIncrement(t, s, "a", 1, 101)
+	})
+	assert.Equal(t, []string{"blob"}, valueClasses(t, path))
+}
+
+// TestCrossLang_GoAtomicGo is the control for the atomic steps.
+func TestCrossLang_GoAtomicGo(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kv.db")
+	atomicFirst(t, path)
+	atomicSecond(t, path)
+	atomicThird(t, path)
+}
+
+// TestCrossLang_GoAtomicPython: Go increments, Python increments and
+// compare-and-swaps Go's counters, Go does the same to Python's.
+func TestCrossLang_GoAtomicPython(t *testing.T) {
+	_, root := loadKVContract(t)
+	path := filepath.Join(t.TempDir(), "kv.db")
+	atomicFirst(t, path)
+	runPythonKV(t, root, "atomic_second", path)
+	atomicThird(t, path)
+}
+
+// TestCrossLang_PythonAtomicGo: the same steps with the ports swapped.
+func TestCrossLang_PythonAtomicGo(t *testing.T) {
+	_, root := loadKVContract(t)
+	path := filepath.Join(t.TempDir(), "kv.db")
+	runPythonKV(t, root, "atomic_first", path)
+	atomicSecond(t, path)
+	runPythonKV(t, root, "atomic_third", path)
 }

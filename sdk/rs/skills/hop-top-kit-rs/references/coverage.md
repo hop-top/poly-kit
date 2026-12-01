@@ -21,7 +21,7 @@ The SDK ships a subset: a documented gap, one leg of the capability, or a stub.
 - TUI components (CLI and console): parity.json blocks (status, spinner, anim, help, verbosity, streams); ts:tui/ py:tui/ rs:tui/ (progress, bar, spinner, status, confirm, app shell; no list or dialog); php Tui.php is an empty placeholder
 - Layered config (Config, storage and secrets): make test-parity-config (Go/Rs, contracts/config-v1); rs:config/ lacks PKL wizard and config command; ts:config.ts py:config.py
 - XDG paths (Config, storage and secrets): ts:xdg.ts py:xdg.py rs:xdg/ (home and config home only, rs-sdk.md)
-- Key-value store (Config, storage and secrets): make test-parity-kv (Go<->Rs, Go<->Py, Rs<->Py, contracts/kv-v1); rs:kv.rs py:kv.py (SQLite only; etcd/TiDB absent by design)
+- Key-value store (Config, storage and secrets): make test-parity-kv (Go<->Rs, Go<->Py, Rs<->Py, contracts/kv-v1); rs:kv.rs py:kv.py (SQLite only; etcd/TiDB absent by design; compare-and-swap and increment in py, not rs)
 - Blob store (Config, storage and secrets): rs:blob/ (local and S3 backends, blobtest port; no cross-language corpus)
 - SQLite JSON store (Config, storage and secrets): ts:sqlstore.ts py:sqlstore.py rs:sqlstore/ (identity-v1 key derivation covered by rs tests/sqlstore.rs)
 - Command surface bridge (Serving and transports): MCP leg only: ts:mcp/bridge.ts py:mcp/bridge.py rs:mcp/bridge.rs php:Mcp/Bridge.php
