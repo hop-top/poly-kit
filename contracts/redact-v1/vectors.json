@@ -2625,6 +2625,78 @@
       "output": "prod:secret_name=billing-api-creds-3"
     },
     {
+      "name": "default-generic-paren-closed-redacted",
+      "note": "a value may end at a closing parenthesis: a kit patch on the generic-api-key regex",
+      "strategy": "tag",
+      "input": "(password=Mz6Wq1Lk8Rv3Tx5Pn2)",
+      "findings": [
+        {
+          "rule": "generic-api-key",
+          "start": 10,
+          "end": 28
+        }
+      ],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 10,
+          "end": 28
+        }
+      ],
+      "output": "(password=<generic-api-key>)"
+    },
+    {
+      "name": "default-generic-colon-prefixed-paren-closed-redacted",
+      "note": "same, with a colon-prefixed key",
+      "strategy": "tag",
+      "input": "(db:password=Mz6Wq1Lk8Rv3Tx5Pn2)",
+      "findings": [
+        {
+          "rule": "generic-api-key",
+          "start": 13,
+          "end": 31
+        }
+      ],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 13,
+          "end": 31
+        }
+      ],
+      "output": "(db:password=<generic-api-key>)"
+    },
+    {
+      "name": "default-generic-paren-closed-call-argument-redacted",
+      "note": "same, as the last argument of a call",
+      "strategy": "tag",
+      "input": "call(token: Mz6Wq1Lk8Rv3Tx5Pn2)",
+      "findings": [
+        {
+          "rule": "generic-api-key",
+          "start": 12,
+          "end": 30
+        }
+      ],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 12,
+          "end": 30
+        }
+      ],
+      "output": "call(token: <generic-api-key>)"
+    },
+    {
+      "name": "default-generic-paren-after-comma-kept",
+      "note": "a comma is not a terminator: the value runs to the comma, which the rule does not accept",
+      "strategy": "tag",
+      "input": "f(api_key=Mz6Wq1Lk8Rv3Tx5Pn2, x)",
+      "findings": [],
+      "spans": [],
+      "output": "f(api_key=Mz6Wq1Lk8Rv3Tx5Pn2, x)"
+    },
+    {
       "name": "default-distinctive-airtable-pat-without-keyword",
       "strategy": "tag",
       "input": "a p\u0061tZq9Lm2Wx7Rt4Vb.0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef b",

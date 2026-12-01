@@ -68,11 +68,14 @@ type gitleaksRule struct {
 
 // corpusPatch is a kit-side fix to the vendored corpus, applied at
 // load time so the vendored file stays verbatim. rule "" targets the
-// global allowlists. A patch either rewrites old to new in an
-// allowlist regex, or, with add set, appends add to the rule's
-// allowlists.
+// global allowlists. A patch rewrites old to new in an allowlist
+// regex; or, with rx set, in the rule's own regex (rule must be set;
+// old must occur exactly once there, so a refreshed upstream whose
+// text moved is left alone, not misapplied); or, with add set, appends
+// add to the rule's allowlists.
 type corpusPatch struct {
 	rule, old, new string
+	rx             bool
 	add            *AllowlistSpec
 }
 
@@ -85,10 +88,10 @@ const (
 )
 
 // gitleaksPatches close upstream allowlist entries that exempt live
-// secrets, and let generic-api-key keep values that name a secret
-// rather than hold one. A rewrite whose text is absent (a custom
-// corpus, a refreshed upstream) or an addition whose rule is absent is
-// skipped; TestGitleaksPatchesApply pins the vendored corpus.
+// secrets, let generic-api-key keep values that name a secret rather
+// than hold one, and let its value end at a closing parenthesis. A
+// rewrite whose text is absent (a custom corpus, a refreshed upstream)
+// or an addition whose rule is absent is skipped; TestGitleaksPatchesApply pins the vendored corpus.
 var gitleaksPatches = []corpusPatch{
 	// The alternation escaped its anchors: any secret containing
 	// "false" anywhere was exempt.
@@ -97,6 +100,11 @@ var gitleaksPatches = []corpusPatch{
 	// credentials (Azure storage PrimaryKey).
 	{rule: "generic-api-key", old: `|author|X-MS-Exchange-Organization-Auth|`, new: `|X-MS-Exchange-Organization-Auth|`},
 	{rule: "generic-api-key", old: `|natural|primary|pub(?:lic)?|`, new: `|natural|pub(?:lic)?|`},
+	// The value must end at a quote, whitespace, ';', an escaped newline
+	// or the end of input; add ')' so "(password=X)" and "f(token: X)"
+	// are found. Only this rule: the terminator is shared by 150 other
+	// rules, which stay as upstream has them.
+	{rule: "generic-api-key", rx: true, old: `\s;]|\\[nr]|$)`, new: `\s;)]|\\[nr]|$)`},
 	// Values that are references by their shape alone: a Terraform
 	// reference (var.x, data.x.y.z, a resource attribute) and a
 	// lower-case file name with a key, certificate or config extension.
@@ -125,7 +133,7 @@ var gitleaksPatches = []corpusPatch{
 	}},
 }
 
-// applyPatches rewrites allowlist regexes in place, appends added
+// applyPatches rewrites allowlist and rule regexes in place, appends added
 // allowlists a rule does not hold yet, and returns how many patches
 // changed something.
 func applyPatches(global []AllowlistSpec, rules []RuleSpec, patches []corpusPatch) int {
@@ -137,6 +145,15 @@ func applyPatches(global []AllowlistSpec, rules []RuleSpec, patches []corpusPatc
 					return reflect.DeepEqual(a, *p.add)
 				}) {
 					rules[i].Allowlists = append(rules[i].Allowlists, p.add.clone())
+					applied++
+				}
+			}
+			continue
+		}
+		if p.rx {
+			for i := range rules {
+				if rules[i].ID == p.rule && strings.Count(rules[i].Regex, p.old) == 1 {
+					rules[i].Regex = strings.Replace(rules[i].Regex, p.old, p.new, 1)
 					applied++
 				}
 			}

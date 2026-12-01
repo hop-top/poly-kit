@@ -70,7 +70,8 @@ then to the rule added first. Rules follow gitleaks v8.30.1:
   an unset `secretGroup` to 1 when the pattern has exactly one group;
   with several groups the whole match is replaced.
 - **Entropy**: a secret at or below the floor is not a finding.
-- **Two modes**: `Scan` is detection and follows gitleaks exactly.
+- **Two modes**: `Scan` is detection with the vendored gitleaks rules plus the kit
+  corpus patches below.
   `Apply`, `ApplyBytes` and `Spans` fail closed: stopwords never exempt,
   a regex exempts only when it matches the whole target, and a
   distinctive rule skips the keyword gate and the entropy floor. A rule
@@ -81,8 +82,11 @@ then to the rule added first. Rules follow gitleaks v8.30.1:
 - Kit patches the vendored corpus at load time, so a refresh keeps the
   patches: two upstream allowlist entries (an unanchored
   `true|false|null`, and the `author`/`primary` key names in
-  `generic-api-key`), and two `generic-api-key` allowlists for values
-  that name a secret rather than hold one. Rules scoped to a `path`
+  `generic-api-key`), one regex patch on `generic-api-key` (a value may
+  end at `)`; the terminator shared by the other rules is untouched, and
+  the patch is skipped if the upstream text moved), and two
+  `generic-api-key` allowlists for values that name a secret rather than
+  hold one. Rules scoped to a `path`
   run on all text; the scope is kept as data.
 
 ### The generic key rule
@@ -104,8 +108,8 @@ The same value under `password` is redacted
 `secretName`. Known limits: the inclusive 3.5 entropy floor drops
 values of 11 characters or fewer and some word passphrases
 (`correct-horse-battery-41` scores 3.49); a value must end at a quote,
-whitespace, `;`, an escaped newline or the end of input, so one closed
-by `)` is missed; and the name after `secret:` in a Secrets Manager
+whitespace, `;`, `)`, an escaped newline or the end of input, so one
+followed by `,`, `]` or `}` is missed; and the name after `secret:` in a Secrets Manager
 ARN is redacted, since the rule's match holds nothing of the ARN.
 
 ## Replacement strategies
