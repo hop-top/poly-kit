@@ -72,7 +72,8 @@ type gitleaksRule struct {
 // regex; or, with rx set, in the rule's own regex (rule must be set;
 // old must occur exactly once there, so a refreshed upstream whose
 // text moved is left alone, not misapplied); or, with add set, appends
-// add to the rule's allowlists; or, with floor set, adds it to the
+// add to the rule's allowlists; or, with addRule set, appends that
+// rule; or, with floor set, adds it to the
 // rule's ApplyEntropy, but only to a rule that can carry it (entropy
 // above the override's, a secret group, not distinctive): an upstream
 // that changed those leaves the rule as it is, not invalid.
@@ -81,6 +82,12 @@ type corpusPatch struct {
 	rx             bool
 	add            *AllowlistSpec
 	floor          *EntropyOverride
+	// addRule appends a rule (applies once; skipped when a rule with
+	// its id exists, or when allowFrom names a rule that is absent).
+	// allowFrom copies that rule's allowlists, as patched so far and
+	// without stopwords, into the new one.
+	addRule   *RuleSpec
+	allowFrom string
 }
 
 // strongNameFloor lowers generic-api-key's entropy floor in redaction
@@ -88,9 +95,32 @@ type corpusPatch struct {
 // secret or secret_key (client_secret, existingSecret and db.password
 // count; password_hash, secretName and passwordless do not). The
 // regex is tried on the match text before the value.
-var strongNameFloor = EntropyOverride{
-	Regex:   `(?i:passw(?:or)?d|secret(?:[_.-]?key)?)["'\x60]?[ \t]{0,3}(?::{1,3}=?|=>?|\?=|,)`,
-	Entropy: 2.0,
+var strongNameFloor = EntropyOverride{Regex: `(?i:` + strongNames + `)` + strongSep, Entropy: 2.0}
+
+// strongNames are the names right before the separator that make a
+// value a password or secret; strongSep is what follows the name.
+const (
+	strongNames = `passw(?:or)?d|secret(?:[_.-]?key)?`
+	strongSep   = `["'\x60]?[ \t]{0,3}(?::{1,3}=?|=>?|\?=|,)`
+)
+
+// shortSecretRule finds 7-9 character values under a strong name, which
+// generic-api-key's 10-character minimum leaves out. It is a rule of its
+// own because a shorter minimum on the generic rule would let a 7
+// character key name ("api_key" after a keyword-bearing value, as in
+// "Authors","api_key":"...") be read as a value and consume the
+// quote the next match starts after. Its floor of 3.5 is out of reach
+// for a value under 12 characters, so Scan finds nothing; redaction
+// lowers it as the generic rule does.
+var shortSecretRule = RuleSpec{
+	ID:          "generic-short-secret",
+	Description: "kit: a 7-9 character value under a password or secret name (redaction only)",
+	Regex: `(?i)[\w.-]{0,50}?(?:` + strongNames + `)` + strongSep +
+		`[\x60'"\s=]{0,5}([\w.=-][\w.=!-]{6,8})(?:[\x60'"\s;)]|\\[nr]|$)`,
+	SecretGroup:  1,
+	Entropy:      3.5,
+	ApplyEntropy: []EntropyOverride{strongNameFloor},
+	Keywords:     []string{"password", "passwd", "secret"},
 }
 
 // Pieces of a generic-api-key match, for the reference allowlist: the
@@ -156,14 +186,18 @@ var gitleaksPatches = []corpusPatch{
 				refOp + `(?-i:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)` + refTerm + `$`,
 		},
 	}},
+	// 7-9 character values under strong names: a rule of its own, with
+	// generic-api-key's allowlists as patched above.
+	{addRule: &shortSecretRule, allowFrom: "generic-api-key"},
 }
 
 // applyPatches rewrites allowlist and rule regexes in place, appends added
 // allowlists a rule does not hold yet, and returns how many patches
 // changed something.
-func applyPatches(global []AllowlistSpec, rules []RuleSpec, patches []corpusPatch) int {
+func applyPatches(global []AllowlistSpec, ruleSet *[]RuleSpec, patches []corpusPatch) int {
 	applied := 0
 	for _, p := range patches {
+		rules := *ruleSet
 		if p.floor != nil {
 			for i := range rules {
 				r := &rules[i]
@@ -173,6 +207,30 @@ func applyPatches(global []AllowlistSpec, rules []RuleSpec, patches []corpusPatc
 					applied++
 				}
 			}
+			continue
+		}
+		if p.addRule != nil {
+			if slices.ContainsFunc(rules, func(r RuleSpec) bool { return r.ID == p.addRule.ID }) {
+				continue
+			}
+			add := p.addRule.clone()
+			if p.allowFrom != "" {
+				i := slices.IndexFunc(rules, func(r RuleSpec) bool { return r.ID == p.allowFrom })
+				if i < 0 {
+					continue
+				}
+				// Stopwords are left out: they never hold in redaction, and
+				// the rule's floor keeps Scan from finding anything.
+				for _, a := range rules[i].Allowlists {
+					a = a.clone()
+					a.StopWords = nil
+					if len(a.Regexes)+len(a.Paths)+len(a.Commits) > 0 {
+						add.Allowlists = append(add.Allowlists, a)
+					}
+				}
+			}
+			*ruleSet = append(*ruleSet, add)
+			applied++
 			continue
 		}
 		if p.add != nil {
@@ -247,7 +305,7 @@ func LoadGitleaksPolicy(path string) (Policy, error) {
 	if err != nil {
 		return Policy{}, err
 	}
-	applyPatches(p.Allowlists, p.Rules, gitleaksPatches)
+	applyPatches(p.Allowlists, &p.Rules, gitleaksPatches)
 	return p, nil
 }
 

@@ -238,6 +238,62 @@ func TestGeneric_BangInValues(t *testing.T) {
 	})
 }
 
+// A value of 7 to 9 characters under a strong name is redacted by the
+// companion rule generic-short-secret (the generic rule's value
+// minimum stays 10, so it cannot hide the next secret's name, as in
+// "Authors","api_key": that 7-character key is no value). The rule's
+// floor is 3.5, which no value under 12 characters reaches, so Scan
+// finds nothing; the lowered floor of 2.0 applies in redaction.
+func TestGeneric_ShortValuesUnderStrongNames(t *testing.T) {
+	r := genericRedactor(t)
+	const tag = "<generic-short-secret>"
+	for _, c := range []genericHit{
+		{"PASSWORD=hunter2\n", "hunter2"},
+		{"MYAPP_DB_PASSWORD=hunter2 in the shell", "hunter2"},
+		{"host=db password=pw-77aa\n", "pw-77aa"},
+		{"client_secret: \"Summer24\"\n", "Summer24"},
+		{"SECRET_KEY=Zk4Wq7Lm9\n", "Zk4Wq7Lm9"},
+		{"  password: Zk4Wq7Lm\n", "Zk4Wq7Lm"},
+		{"(password=Zk4Wq7Lm)", "Zk4Wq7Lm"},
+		{"'secret' => 'hunter2'", "hunter2"},
+		{"  db.passwd: Hq4Zr8L!\n", "Hq4Zr8L!"},
+	} {
+		assert.Equal(t, strings.Replace(c.in, c.secret, tag, 1), r.Apply(c.in), "%q", c.in)
+		assert.Empty(t, r.Scan(c.in), "Scan keeps the rule floor: %q", c.in)
+	}
+	assertGenericKept(t, r, []string{
+		// other names keep the rule floor
+		"token = Wq7Lz2Rk\n",
+		"api_key: hunter2\n",
+		// known limit: under 7 characters
+		"password=s3cr3t\n",
+		"password: abc123\n",
+		// below the lowered floor
+		"password: aaaabbbb\n",
+		// the name goes on past the strong word
+		"  password_hash: Zk4Wq7Lm\n",
+		"  secretName: Zk4Wq7Lm\n",
+		// references and templates keep the generic rule's allowlists
+		"  existingSecret: db-creds\n",
+		"password: ${DB_PASS}\n",
+		"password: $DB_PASS\n",
+	})
+}
+
+// The companion rule never takes text the generic rule needs: a 7
+// character key name after a keyword-bearing value is not read as a
+// value, and a span the generic rule finds is still its own.
+func TestGeneric_ShortValueRuleKeepsGenericSpans(t *testing.T) {
+	r := genericRedactor(t)
+	secret := "Zx9Qm2Lp7Wv4Rt8Kd3Nb6"
+	in := `{"supplier":"Organization: Go Authors","api_key":"` + secret + `"}`
+	assert.NotContains(t, r.Apply(in), secret)
+	in = `withConfigArgs(t, r, "services.mcp.auth.mode=apikey", "services.mcp.auth.apikey.path="+path)`
+	assert.Equal(t, strings.Replace(in, "services.mcp.auth.apikey.path=", "<generic-api-key>", 1), r.Apply(in))
+	in = "password: Zx81kQ0vT2mN7pLw\n"
+	assert.Equal(t, "password: <generic-api-key>\n", r.Apply(in))
+}
+
 // Accepted false positives of the lowered floor: a placeholder with
 // digits under a password name is redacted, fail closed.
 func TestGeneric_StrongNamePlaceholdersRedacted(t *testing.T) {

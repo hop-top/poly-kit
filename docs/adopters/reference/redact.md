@@ -77,7 +77,7 @@ then to the rule added first. Rules follow gitleaks v8.30.1:
   distinctive rule skips the keyword gate and the entropy floor. A rule
   is distinctive (`Rule.Distinctive()`) when every match starts with a
   literal of at least 3 characters (`ghp_`, `xoxb-`, `AKIA`, `sk-ant-`);
-  of the 232 default rules 111 are, 121 are generic and keep both
+  of the 233 default rules 111 are, 122 are generic and keep both
   checks. Path and commit checks never hold on text.
 - Kit patches the vendored corpus at load time, so a refresh keeps the
   patches: two upstream allowlist entries (an unanchored
@@ -85,9 +85,9 @@ then to the rule added first. Rules follow gitleaks v8.30.1:
   `generic-api-key`), two regex patches on `generic-api-key` (a value may
   end at `)`, and hold and end with `!`; the terminator and value class
   shared by the other rules are untouched, and a patch is skipped if the
-  upstream text moved), and two
+  upstream text moved), two
   `generic-api-key` allowlists for values that name a secret rather than
-  hold one. Rules scoped to a `path`
+  hold one, and one added rule, `generic-short-secret` (below). Rules scoped to a `path`
   run on all text; the scope is kept as data.
 
 ### The generic key rule
@@ -117,9 +117,19 @@ redacted although `Scan` reports nothing. A placeholder with digits
 under those names (`min-8-chars`, `test-password-1`) is redacted too:
 the redactor fails closed.
 
+A value of 7 to 9 characters under those names (`PASSWORD=hunter2`) is
+found by `generic-short-secret`, a rule of its own that starts only at a
+strong name and takes the generic rule's allowlists, so
+`existingSecret: db-creds` and `password: ${DB_PASS}` stay. Its floor is
+3.5, which no value under 12 characters reaches: `Scan` finds nothing,
+`Apply` redacts under the 2.0 floor. It is separate because a shorter
+minimum on `generic-api-key` would read a short key name after a
+keyword-bearing value (`"Authors","api_key":"…"`) as a value, and the
+match would consume the quote the real secret's match starts after.
+
 Known limits: a value must end at a quote, whitespace, `;`, `)`, an
 escaped newline or the end of input, so one followed by `,`, `]` or
-`}` is missed, as are values under 10 characters, a value that starts
+`}` is missed, as are values under 7 characters, a value that starts
 with `!`, all-letter passphrases and the names `passphrase`, `pwd` and
 `pass`; and the name after `secret:` in a Secrets Manager ARN is
 redacted, since the rule's match holds nothing of the ARN.
