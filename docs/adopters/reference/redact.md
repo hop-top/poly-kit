@@ -82,9 +82,10 @@ then to the rule added first. Rules follow gitleaks v8.30.1:
 - Kit patches the vendored corpus at load time, so a refresh keeps the
   patches: two upstream allowlist entries (an unanchored
   `true|false|null`, and the `author`/`primary` key names in
-  `generic-api-key`), one regex patch on `generic-api-key` (a value may
-  end at `)`; the terminator shared by the other rules is untouched, and
-  the patch is skipped if the upstream text moved), and two
+  `generic-api-key`), two regex patches on `generic-api-key` (a value may
+  end at `)`, and hold and end with `!`; the terminator and value class
+  shared by the other rules are untouched, and a patch is skipped if the
+  upstream text moved), and two
   `generic-api-key` allowlists for values that name a secret rather than
   hold one. Rules scoped to a `path`
   run on all text; the scope is kept as data.
@@ -118,9 +119,9 @@ the redactor fails closed.
 
 Known limits: a value must end at a quote, whitespace, `;`, `)`, an
 escaped newline or the end of input, so one followed by `,`, `]` or
-`}` is missed, as are one closed by `!`, values under 10 characters,
-all-letter passphrases and the names `passphrase`, `pwd` and `pass`
-are missed; and the name after `secret:` in a Secrets Manager ARN is
+`}` is missed, as are values under 10 characters, a value that starts
+with `!`, all-letter passphrases and the names `passphrase`, `pwd` and
+`pass`; and the name after `secret:` in a Secrets Manager ARN is
 redacted, since the rule's match holds nothing of the ARN.
 
 ### Lowering the floor in your own rule

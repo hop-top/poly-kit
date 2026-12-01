@@ -103,8 +103,9 @@ const (
 
 // gitleaksPatches close upstream allowlist entries that exempt live
 // secrets, let generic-api-key keep values that name a secret rather
-// than hold one, let its value end at a closing parenthesis, and lower
-// its entropy floor in redaction under strong secret names. A
+// than hold one, let its value end at a closing parenthesis and hold a
+// '!', and lower its entropy floor in redaction under strong secret
+// names. A
 // rewrite whose text is absent (a custom corpus, a refreshed upstream)
 // or an addition whose rule is absent is skipped; TestGitleaksPatchesApply pins the vendored corpus.
 var gitleaksPatches = []corpusPatch{
@@ -120,6 +121,10 @@ var gitleaksPatches = []corpusPatch{
 	// are found. Only this rule: the terminator is shared by 150 other
 	// rules, which stay as upstream has them.
 	{rule: "generic-api-key", rx: true, old: `\s;]|\\[nr]|$)`, new: `\s;)]|\\[nr]|$)`},
+	// A value may hold and end with '!' ("Summer2024!", "a!b..."), which
+	// the value class left out; it may not start with one (YAML tags,
+	// negations).
+	{rule: "generic-api-key", rx: true, old: `[\w.=-]{10,150}`, new: `[\w.=-][\w.=!-]{9,149}`},
 	// Redaction only (Scan ignores it): a 10-11 character value or a
 	// word passphrase scores under 3.5 whatever its name; under a name
 	// that says "password" or "secret" a floor of 2.0 still drops
