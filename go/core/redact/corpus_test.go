@@ -98,10 +98,10 @@ func TestGitleaksPatchesApply(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := applyPatches(p.Allowlists, p.Rules, gitleaksPatches); n != len(gitleaksPatches) {
+	if n := applyPatches(p.Allowlists, &p.Rules, gitleaksPatches); n != len(gitleaksPatches) {
 		t.Fatalf("%d of %d corpus patches applied to the vendored corpus", n, len(gitleaksPatches))
 	}
-	if n := applyPatches(p.Allowlists, p.Rules, gitleaksPatches); n != 0 {
+	if n := applyPatches(p.Allowlists, &p.Rules, gitleaksPatches); n != 0 {
 		t.Fatalf("%d patches still find their text once applied", n)
 	}
 }
@@ -119,7 +119,7 @@ func TestApplyPatches_RegexRewriteNeedsOneMatch(t *testing.T) {
 		{`x[a]a]`, `x[a]a]`, 0},
 	} {
 		rules := []RuleSpec{{ID: "r", Regex: tc.regex}, {ID: "other", Regex: tc.regex}}
-		if n := applyPatches(nil, rules, patch); n != tc.n || rules[0].Regex != tc.want {
+		if n := applyPatches(nil, &rules, patch); n != tc.n || rules[0].Regex != tc.want {
 			t.Errorf("%q: applied %d, regex %q; want %d, %q", tc.regex, n, rules[0].Regex, tc.n, tc.want)
 		}
 		if rules[1].Regex != tc.regex {
@@ -146,14 +146,14 @@ func TestApplyPatches_EntropyOverrideNeedsAFitRule(t *testing.T) {
 		{"distinctive", RuleSpec{ID: "r", Regex: `abc_(\w+)`, SecretGroup: 1, Entropy: 3.5}, 0},
 	} {
 		rules := []RuleSpec{tc.spec, {ID: "other", Regex: tc.spec.Regex, SecretGroup: tc.spec.SecretGroup, Entropy: tc.spec.Entropy}}
-		if n := applyPatches(nil, rules, patch); n != tc.n || len(rules[0].ApplyEntropy) != tc.n {
+		if n := applyPatches(nil, &rules, patch); n != tc.n || len(rules[0].ApplyEntropy) != tc.n {
 			t.Errorf("%s: applied %d, entries %v; want %d", tc.name, n, rules[0].ApplyEntropy, tc.n)
 		}
 		if len(rules[1].ApplyEntropy) != 0 {
 			t.Errorf("%s: other rule patched", tc.name)
 		}
 		if tc.n == 1 {
-			if n := applyPatches(nil, rules, patch); n != 0 || len(rules[0].ApplyEntropy) != 1 {
+			if n := applyPatches(nil, &rules, patch); n != 0 || len(rules[0].ApplyEntropy) != 1 {
 				t.Errorf("%s: applied again (%d, %v)", tc.name, n, rules[0].ApplyEntropy)
 			}
 		}
@@ -186,6 +186,44 @@ func TestKeywordScanner_MatchesReference(t *testing.T) {
 			if want := keywordGate(r.rules[i].spec.Keywords, lower); has(kw, i) != want {
 				t.Errorf("%q: rule %s keyword scanner %v, reference %v", in, r.rules[i].spec.ID, has(kw, i), want)
 			}
+		}
+	}
+}
+
+// An added rule lands once, after the rules, with the allowlists of the
+// rule it takes them from; it is skipped when its id is taken or that
+// rule is absent.
+func TestApplyPatches_AddRule(t *testing.T) {
+	add := RuleSpec{ID: "new", Regex: `x=(\w+)`, SecretGroup: 1}
+	patch := []corpusPatch{{addRule: &add, allowFrom: "src"}}
+	al := AllowlistSpec{Regexes: []string{`^a$`}, StopWords: []string{"stop"}}
+	for _, tc := range []struct {
+		name  string
+		rules []RuleSpec
+		n     int
+	}{
+		{"fits", []RuleSpec{{ID: "src", Regex: `a`, Allowlists: []AllowlistSpec{al}}}, 1},
+		{"id taken", []RuleSpec{{ID: "src", Regex: `a`}, {ID: "new", Regex: `b`}}, 0},
+		{"source absent", []RuleSpec{{ID: "other", Regex: `a`}}, 0},
+	} {
+		rules := tc.rules
+		if n := applyPatches(nil, &rules, patch); n != tc.n {
+			t.Errorf("%s: applied %d, want %d", tc.name, n, tc.n)
+		}
+		if tc.n == 1 {
+			last := rules[len(rules)-1]
+			if last.ID != "new" || len(last.Allowlists) != 1 || last.Allowlists[0].Regexes[0] != `^a$` || len(last.Allowlists[0].StopWords) != 0 {
+				t.Errorf("%s: added %+v", tc.name, last)
+			}
+			rules[0].Allowlists[0].Regexes[0] = "changed"
+			if last.Allowlists[0].Regexes[0] != `^a$` {
+				t.Errorf("%s: allowlists are shared with the source rule", tc.name)
+			}
+			if n := applyPatches(nil, &rules, patch); n != 0 || len(rules) != 2 {
+				t.Errorf("%s: applied again (%d, %d rules)", tc.name, n, len(rules))
+			}
+		} else if len(rules) != len(tc.rules) {
+			t.Errorf("%s: rules changed", tc.name)
 		}
 	}
 }

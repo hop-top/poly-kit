@@ -3541,6 +3541,122 @@
       "findings": [],
       "spans": [],
       "output": "f(password=Summer2024!, x)"
+    },
+    {
+      "name": "default-generic-short-under-password",
+      "note": "a 7-character value: the generic rule needs 10; the companion rule generic-short-secret starts only at a strong name; Scan keeps its 3.5 floor, which no value under 12 characters reaches",
+      "strategy": "tag",
+      "input": "PASSWORD=hunter2\n",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-short-secret",
+          "start": 9,
+          "end": 16
+        }
+      ],
+      "output": "PASSWORD=<generic-short-secret>\n"
+    },
+    {
+      "name": "default-generic-short-quoted-client-secret",
+      "note": "8 characters",
+      "strategy": "tag",
+      "input": "client_secret: \"Summer24\"\n",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-short-secret",
+          "start": 16,
+          "end": 24
+        }
+      ],
+      "output": "client_secret: \"<generic-short-secret>\"\n"
+    },
+    {
+      "name": "default-generic-short-9-char-under-secret-key",
+      "note": "9 characters",
+      "strategy": "tag",
+      "input": "SECRET_KEY=Zk4Wq7Lm9\n",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-short-secret",
+          "start": 11,
+          "end": 20
+        }
+      ],
+      "output": "SECRET_KEY=<generic-short-secret>\n"
+    },
+    {
+      "name": "default-generic-short-bang-closed",
+      "strategy": "tag",
+      "input": "  db.passwd: Hq4Zr8L!\n",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-short-secret",
+          "start": 13,
+          "end": 21
+        }
+      ],
+      "output": "  db.passwd: <generic-short-secret>\n"
+    },
+    {
+      "name": "default-generic-short-other-name-kept",
+      "note": "token is not a strong name: no short-value rule, the 3.5 floor holds",
+      "strategy": "tag",
+      "input": "token = Wq7Lz2Rk\n",
+      "findings": [],
+      "spans": [],
+      "output": "token = Wq7Lz2Rk\n"
+    },
+    {
+      "name": "default-generic-short-6-char-kept",
+      "note": "known limit: the minimum value length is 7",
+      "strategy": "tag",
+      "input": "password=s3cr3t\n",
+      "findings": [],
+      "spans": [],
+      "output": "password=s3cr3t\n"
+    },
+    {
+      "name": "default-generic-short-low-entropy-kept",
+      "note": "entropy 1.0 is at or below the lowered floor of 2.0",
+      "strategy": "tag",
+      "input": "password: aaaabbbb\n",
+      "findings": [],
+      "spans": [],
+      "output": "password: aaaabbbb\n"
+    },
+    {
+      "name": "default-generic-short-reference-kept",
+      "note": "the generic rule's reference allowlists apply to the companion rule",
+      "strategy": "tag",
+      "input": "  existingSecret: db-creds\n",
+      "findings": [],
+      "spans": [],
+      "output": "  existingSecret: db-creds\n"
+    },
+    {
+      "name": "default-generic-short-next-key-not-a-value",
+      "note": "the 7-character key api_key after a keyword-bearing value is no value: the secret after it is still found by the generic rule",
+      "strategy": "tag",
+      "input": "{\"supplier\":\"Organization: Go Authors\",\"api_key\":\"Zx9Qm2Lp7Wv4Rt8Kd3Nb6\"}",
+      "findings": [
+        {
+          "rule": "generic-api-key",
+          "start": 50,
+          "end": 71
+        }
+      ],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 50,
+          "end": 71
+        }
+      ],
+      "output": "{\"supplier\":\"Organization: Go Authors\",\"api_key\":\"<generic-api-key>\"}"
     }
   ]
 }
