@@ -2575,6 +2575,56 @@
       "output": "SECRET_KEY=<generic-api-key>\n"
     },
     {
+      "name": "default-generic-existing-secret-name-kept",
+      "note": "Helm existingSecret holds the name of a Kubernetes Secret, not a secret",
+      "strategy": "tag",
+      "input": "  existingSecret: postgresql-credentials-2024\n",
+      "findings": [],
+      "spans": [],
+      "output": "  existingSecret: postgresql-credentials-2024\n"
+    },
+    {
+      "name": "default-generic-secret-name-kept",
+      "note": "same value as the password vector: under secretName it is an object name",
+      "strategy": "tag",
+      "input": "  secretName: db-credentials-2024\n",
+      "findings": [],
+      "spans": [],
+      "output": "  secretName: db-credentials-2024\n"
+    },
+    {
+      "name": "default-generic-terraform-reference-kept",
+      "strategy": "tag",
+      "input": "  password = var.db_password_v2\n",
+      "findings": [],
+      "spans": [],
+      "output": "  password = var.db_password_v2\n"
+    },
+    {
+      "name": "default-generic-env-variable-name-kept",
+      "strategy": "tag",
+      "input": "api_key_env = \"PAYMENTS_API_KEY_2024\"\n",
+      "findings": [],
+      "spans": [],
+      "output": "api_key_env = \"PAYMENTS_API_KEY_2024\"\n"
+    },
+    {
+      "name": "default-generic-file-name-kept",
+      "strategy": "tag",
+      "input": "  credentials_file: acme-prod-2024-5f3a9c1b2d4e.json\n",
+      "findings": [],
+      "spans": [],
+      "output": "  credentials_file: acme-prod-2024-5f3a9c1b2d4e.json\n"
+    },
+    {
+      "name": "default-generic-colon-prefixed-reference-kept",
+      "strategy": "tag",
+      "input": "prod:secret_name=billing-api-creds-3",
+      "findings": [],
+      "spans": [],
+      "output": "prod:secret_name=billing-api-creds-3"
+    },
+    {
       "name": "default-distinctive-airtable-pat-without-keyword",
       "strategy": "tag",
       "input": "a p\u0061tZq9Lm2Wx7Rt4Vb.0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef b",

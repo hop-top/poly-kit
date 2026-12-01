@@ -99,6 +99,77 @@ func TestGeneric_ColonPrefixedAssignmentRedacted(t *testing.T) {
 	})
 }
 
+// A value that names or points to a secret is not one: a Kubernetes
+// Secret name under a name that holds one, a Terraform reference, an
+// environment variable name, a file name, a path or resource name.
+func TestGeneric_ReferencesKept(t *testing.T) {
+	assertGenericKept(t, genericRedactor(t), []string{
+		// Helm values
+		"  existingSecret: postgresql-credentials-2024\n",
+		"auth:\n  existingSecret: \"redis-auth-prod-7\"\n",
+		"  existingSecretPasswordKey: postgres-password-1\n",
+		"--set auth.existingSecret=mysql-root-creds-v3",
+		"    existingSecretKey: admin-password-key-2\n",
+		"  existing_secret: keycloak-admin-2025-q1\n",
+		"  passwordSecretName: grafana-admin-creds-9\n",
+		"  tlsSecretName: ingress-tls-wildcard-2024\n",
+		"  userPasswordKey: user-password-v2\n",
+		// Kubernetes
+		"      secretName: db-credentials-2024\n",
+		"  - secretRef:\n      name: app-env-prod-2\n",
+		"        secretRef: prod-db-01\n",
+		"          secretKeyRef:\n            name: billing-api-creds-3\n            key: api-key\n",
+		"{\"secretName\": \"registry-pull-secret-2024\"}",
+		"  imagePullSecretName: regcred-europe-west-1\n",
+		"kubectl create secret generic app-secrets-2024 --from-literal=mode=prod",
+		"secret_name = \"payments-api-key-v4\"\n",
+		"  tokenSecretRef: vault-token-ref-2025\n",
+		"prod:secret_name=billing-api-creds-3",
+		// Terraform
+		"  password = var.db_password_v2\n",
+		"  master_password = data.aws_secretsmanager_secret_version.db.secret_string\n",
+		"  api_key = module.secrets.api_key_value\n",
+		"  client_secret = local.oidc_client_secret_2024\n",
+		"  token = random_password.bootstrap_token.result\n",
+		"  secret_id = aws_secretsmanager_secret.app_credentials_2024.id\n",
+		"  auth_token = google_secret_manager_secret_version.redis_auth_v1.secret_data\n",
+		// Vault and cloud secret managers
+		"  secret_path: secret/data/prod/db-2024\n",
+		"vault kv get -field=password secret/apps/billing-2024",
+		"VAULT_SECRET_PATH=kv/data/payments/api-key-v3\n",
+		"  passwordPath: \"secret/data/postgres/admin-2025\"\n",
+		"  secret: projects/1234/secrets/api-key/versions/3\n",
+		"  secret_arn: arn:aws:secretsmanager:eu-west-1:123456789012:secret:prod/db-AbCdEf\n",
+		"  keyVaultSecretId: https://acme-kv-prod.vault.azure.net/secrets/db-password/7\n",
+		"api_key_secret = \"projects/acme-prod-42/secrets/payments-api-key/versions/latest\"\n",
+		"  token: ssm:/prod/app/bootstrap-token-v2\n",
+		// Environment variable names
+		"  password_env: DB_PASSWORD_V2\n",
+		"api_key_env = \"PAYMENTS_API_KEY_2024\"\n",
+		"  tokenEnvVar: GITLAB_RUNNER_TOKEN_V3\n",
+		"export SECRET_VAR_NAME=STRIPE_WEBHOOK_SECRET_V2",
+		"password = os.environ[\"DB_PASSWORD_2024\"]\n",
+		"  auth_token_variable: SLACK_BOT_TOKEN_PROD\n",
+		// File names
+		"  api_key_path: key-2024.pem\n",
+		"  credentials_file: acme-prod-2024-5f3a9c1b2d4e.json\n",
+		"GOOGLE_APPLICATION_CREDENTIALS=/var/run/secrets/gcp/sa-key-2024.json\n",
+		"  token_file: bootstrap-token-v2.txt\n",
+		"password_file = \"db-password-2025.secret\"\n",
+		"  secretFile: ./secrets/client-secret-2024.yaml\n",
+		"ssl_key = server-2024-wildcard.key\n",
+	})
+}
+
+// An ARN's secret name after "secret:" still reads as a secret
+// assignment: the rule's match is "secret:rds-master-Q1w2E3", with
+// nothing left of the ARN in it, and only the whole line could tell.
+func TestGeneric_KnownFalsePositive(t *testing.T) {
+	r := genericRedactor(t)
+	in := `"password": "arn:aws:secretsmanager:us-east-2:210987654321:secret:rds-master-Q1w2E3"`
+	assert.Equal(t, strings.Replace(in, "rds-master-Q1w2E3", "<generic-api-key>", 1), r.Apply(in))
+}
+
 // Known limits, pinned so a change to them is deliberate. The entropy
 // floor (3.5, inclusive) drops low-entropy secrets: a 10-character
 // value scores at most log2(10) ≈ 3.32, and a word passphrase can
