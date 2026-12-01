@@ -2,6 +2,8 @@
 
 ## [0.5.0-alpha.11](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.10...kit-rs/v0.5.0-alpha.11) (2026-12-01)
 
+The hop-top team is happy to announce Kit's Rust SDK 0.5.0-alpha.11. This release includes new features and bug fixes.
+
 
 ### ⚠ BREAKING CHANGES
 
@@ -19,6 +21,8 @@
 
 * **deps:** curve25519-dalek 5.1.0 for RUSTSEC-2026-0620 ([e8ea815](https://github.com/hop-top/poly-kit/commit/e8ea815164cd958933db026a1757bb19befed060))
 * **sdk/rs:** bind openai-family hosted key to default endpoint ([08298a5](https://github.com/hop-top/poly-kit/commit/08298a52d747b8547d47234be4a587abd9a08b37))
+
+Full diff: [kit-rs/v0.5.0-alpha.10...kit-rs/v0.5.0-alpha.11](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.10...kit-rs/v0.5.0-alpha.11)
 
 ## [0.5.0-alpha.10](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.9...kit-rs/v0.5.0-alpha.10) (2026-11-28)
 
