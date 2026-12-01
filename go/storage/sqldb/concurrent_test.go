@@ -325,3 +325,41 @@ func TestProcessesOpeningNewFileAtOnce(t *testing.T) {
 		}
 	}
 }
+
+// TestMigrateOutwaitsShortBusyTimeout: another connection holds the write
+// lock for 300ms while Migrate runs on a pool opened with a 1ms
+// BusyTimeout. The migration waits for it; afterwards every pooled
+// connection is back on the caller's timeout.
+func TestMigrateOutwaitsShortBusyTimeout(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "db.sqlite")
+	db, err := sqldb.Open(sqldb.Options{Path: path, BusyTimeout: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	done := holdWriteLock(t, path, 300*time.Millisecond)
+	err = sqldb.Migrate(db, "schema_versions", map[int]string{
+		1: "CREATE TABLE items (id TEXT PRIMARY KEY)",
+	})
+	<-done
+	if err != nil {
+		t.Fatalf("Migrate under a held lock with BusyTimeout 1: %v", err)
+	}
+
+	ctx := context.Background()
+	for i := range 3 {
+		c, err := db.Conn(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		var ms int
+		if err := c.QueryRowContext(ctx, "PRAGMA busy_timeout").Scan(&ms); err != nil {
+			t.Fatal(err)
+		}
+		if ms != 1 {
+			t.Errorf("pooled connection %d after Migrate: busy_timeout = %d, want 1", i, ms)
+		}
+	}
+}

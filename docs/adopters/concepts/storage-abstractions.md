@@ -183,7 +183,8 @@ Use when: file storage, backups, large payloads, media.
   first opens survive the WAL switch race. That setup waits at least
   5000 ms however short `BusyTimeout` is; every connection the pool then
   hands out uses `BusyTimeout`. Python's `sqldb.open` does the same.
-- Migration helper included.
+- Migration helper included; `Migrate` waits like the open, at least
+  5000 ms, then puts the connection back on `BusyTimeout`.
 - Used by `domain/sqlite`, `store` (kit serve), `core/upgrade`,
   `runtime/bus/sqlite`.
 
