@@ -903,12 +903,12 @@
     {
       "id": "generic-api-key",
       "description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
-      "regex": "(?i)[\\w.-]{0,50}?(?:access|auth|(?-i:[Aa]pi|API)|credential|creds|key|passw(?:or)?d|secret|token)(?:[ \\t\\w.-]{0,20})[\\s'\"]{0,3}(?:=|>|:{1,3}=|\\|\\||:|=>|\\?=|,)[\\x60'\"\\s=]{0,5}([\\w.=-][\\w.=!-]{9,149}|[a-z0-9][a-z0-9+/]{11,}={0,3})(?:[\\x60'\"\\s;)]|\\\\[nr]|$)",
+      "regex": "(?i)[\\w.-]{0,50}?(?:access|auth|(?-i:[Aa]pi|API)|credential|creds|key|passw(?:or)?d|passphrase|pwd|(?:^|[^a-z=])pass|secret|token)(?:[ \\t\\w.-]{0,20})[\\s'\"]{0,3}(?:=|>|:{1,3}=|\\|\\||:|=>|\\?=|,)[\\x60'\"\\s=]{0,5}([\\w.=-][\\w.=!-]{9,149}|[a-z0-9][a-z0-9+/]{11,}={0,3})(?:[\\x60'\"\\s;)]|\\\\[nr]|$)",
       "secret_group": 1,
       "entropy": 3.5,
       "apply_entropy": [
         {
-          "regex": "(?i:passw(?:or)?d|secret(?:[_.-]?key)?)[\"'\\x60]?[ \\t]{0,3}(?::{1,3}=?|=>?|\\?=|,)",
+          "regex": "(?i:passw(?:or)?d|passphrase|pwd|(?:^|[^a-z=])pass|secret(?:[_.-]?key)?)[\"'\\x60]?[ \\t]{0,3}(?::{1,3}=?|=>?|\\?=|,)",
           "entropy": 2
         }
       ],
@@ -922,7 +922,9 @@
         "passwd",
         "password",
         "secret",
-        "token"
+        "token",
+        "pass",
+        "pwd"
       ],
       "allowlists": [
         {
@@ -3989,19 +3991,21 @@
     {
       "id": "generic-short-secret",
       "description": "kit: a 7-9 character value under a password or secret name (redaction only)",
-      "regex": "(?i)[\\w.-]{0,50}?(?:passw(?:or)?d|secret(?:[_.-]?key)?)[\"'\\x60]?[ \\t]{0,3}(?::{1,3}=?|=>?|\\?=|,)[\\x60'\"\\s=]{0,5}([\\w.=-][\\w.=!-]{6,8})(?:[\\x60'\"\\s;)]|\\\\[nr]|$)",
+      "regex": "(?i)[\\w.-]{0,50}?(?:passw(?:or)?d|passphrase|pwd|(?:^|[^a-z=])pass|secret(?:[_.-]?key)?)[\"'\\x60]?[ \\t]{0,3}(?::{1,3}=?|=>?|\\?=|,)[\\x60'\"\\s=]{0,5}([\\w.=-][\\w.=!-]{6,8})(?:[\\x60'\"\\s;)]|\\\\[nr]|$)",
       "secret_group": 1,
       "entropy": 3.5,
       "apply_entropy": [
         {
-          "regex": "(?i:passw(?:or)?d|secret(?:[_.-]?key)?)[\"'\\x60]?[ \\t]{0,3}(?::{1,3}=?|=>?|\\?=|,)",
+          "regex": "(?i:passw(?:or)?d|passphrase|pwd|(?:^|[^a-z=])pass|secret(?:[_.-]?key)?)[\"'\\x60]?[ \\t]{0,3}(?::{1,3}=?|=>?|\\?=|,)",
           "entropy": 2
         }
       ],
       "keywords": [
         "password",
         "passwd",
-        "secret"
+        "secret",
+        "pass",
+        "pwd"
       ],
       "allowlists": [
         {

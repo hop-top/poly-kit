@@ -294,6 +294,49 @@ func TestGeneric_ShortValueRuleKeepsGenericSpans(t *testing.T) {
 	assert.Equal(t, "password: <generic-api-key>\n", r.Apply(in))
 }
 
+// passphrase, pwd and pass are names of secrets too: they gate the rule,
+// match as names and, as strong names, lower the floor in redaction.
+// Bare pass needs a non-letter before it (db_pass, --pass, a line
+// start), so bypass and compass are not names.
+func TestGeneric_PassphraseNames(t *testing.T) {
+	r := genericRedactor(t)
+	assertGenericRedacted(t, r, []genericHit{
+		{"passphrase: correct-horse-battery-41\n", "correct-horse-battery-41"},
+		{"ssh_passphrase = \"Lantern-Otter-77\"\n", "Lantern-Otter-77"},
+		{"keyPassphrase: Xk4Wq7Lm9Zr2Tv\n", "Xk4Wq7Lm9Zr2Tv"},
+		{"pwd=Xk4Wq7Lm9Zr2\n", "Xk4Wq7Lm9Zr2"},
+		{"DB_PWD: Xk4Wq7Lm9Zr2\n", "Xk4Wq7Lm9Zr2"},
+		{"db_pass: Xk4Wq7Lm9Zr2\n", "Xk4Wq7Lm9Zr2"},
+		{"pass: correct-horse-battery-41\n", "correct-horse-battery-41"},
+		{"mysql --user=app --pass=Xk4Wq7Lm9Zr2 db", "Xk4Wq7Lm9Zr2"},
+		{"x\n  pass = \"Xk4Wq7Lm9Zr2\"\n", "Xk4Wq7Lm9Zr2"},
+	})
+	// a short value under them: the companion rule
+	for _, c := range []genericHit{
+		{"pwd: hunter2\n", "hunter2"},
+		{"passphrase: Summer24\n", "Summer24"},
+		{"db_pass=hunter2\n", "hunter2"},
+	} {
+		assert.Equal(t, strings.Replace(c.in, c.secret, "<generic-short-secret>", 1), r.Apply(c.in), "%q", c.in)
+		assert.Empty(t, r.Scan(c.in), "%q", c.in)
+	}
+	// a random value is found by Scan too; the floor of 2.0 is Apply's
+	assert.NotEmpty(t, r.Scan("passphrase: Xk4Wq7Lm9Zr2Tv\n"))
+	assert.Empty(t, r.Scan("passphrase: correct-horse-battery-41\n"))
+	assertGenericKept(t, r, []string{
+		// no boundary before pass
+		"bypass: Xk4Wq7Lm9Zr2\n",
+		"compass = Xk4Wq7Lm9Zr2\n",
+		// a value of a tag list, not a name
+		"Label string `json:\"label\" jsonschema:\"enum=pass,enum=fail\"`",
+		// templates and references
+		"passphrase: ${SSH_PASSPHRASE}\n",
+		"pwd = var.db_pwd_v2\n",
+		// low entropy, below even the lowered floor
+		"passphrase: aaaabbbbcc\n",
+	})
+}
+
 // Accepted false positives of the lowered floor: a placeholder with
 // digits under a password name is redacted, fail closed.
 func TestGeneric_StrongNamePlaceholdersRedacted(t *testing.T) {

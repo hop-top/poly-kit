@@ -3657,6 +3657,138 @@
         }
       ],
       "output": "{\"supplier\":\"Organization: Go Authors\",\"api_key\":\"<generic-api-key>\"}"
+    },
+    {
+      "name": "default-generic-passphrase-random-found-by-scan",
+      "note": "passphrase is a generic key name now: a random value is found by Scan too",
+      "strategy": "tag",
+      "input": "keyPassphrase: Xk4Wq7Lm9Zr2Tv\n",
+      "findings": [
+        {
+          "rule": "generic-api-key",
+          "start": 15,
+          "end": 29
+        }
+      ],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 15,
+          "end": 29
+        }
+      ],
+      "output": "keyPassphrase: <generic-api-key>\n"
+    },
+    {
+      "name": "default-generic-passphrase-apply-floor",
+      "note": "passphrase is a strong name: entropy 3.49 is above the lowered floor of 2.0, below Scan's 3.5",
+      "strategy": "tag",
+      "input": "passphrase: correct-horse-battery-41\n",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 12,
+          "end": 36
+        }
+      ],
+      "output": "passphrase: <generic-api-key>\n"
+    },
+    {
+      "name": "default-generic-pwd-name",
+      "strategy": "tag",
+      "input": "DB_PWD: Xk4Wq7Lm9Zr2\n",
+      "findings": [
+        {
+          "rule": "generic-api-key",
+          "start": 8,
+          "end": 20
+        }
+      ],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 8,
+          "end": 20
+        }
+      ],
+      "output": "DB_PWD: <generic-api-key>\n"
+    },
+    {
+      "name": "default-generic-bare-pass-after-separator",
+      "note": "bare pass needs a non-letter before it",
+      "strategy": "tag",
+      "input": "mysql --user=app --pass=Xk4Wq7Lm9Zr2 db",
+      "findings": [
+        {
+          "rule": "generic-api-key",
+          "start": 24,
+          "end": 36
+        }
+      ],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 24,
+          "end": 36
+        }
+      ],
+      "output": "mysql --user=app --pass=<generic-api-key> db"
+    },
+    {
+      "name": "default-generic-bare-pass-apply-floor",
+      "strategy": "tag",
+      "input": "pass: correct-horse-battery-41\n",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 6,
+          "end": 30
+        }
+      ],
+      "output": "pass: <generic-api-key>\n"
+    },
+    {
+      "name": "default-generic-short-under-pwd",
+      "note": "the short-value rule starts at the new strong names too",
+      "strategy": "tag",
+      "input": "pwd: hunter2\n",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-short-secret",
+          "start": 5,
+          "end": 12
+        }
+      ],
+      "output": "pwd: <generic-short-secret>\n"
+    },
+    {
+      "name": "default-generic-bypass-not-a-name",
+      "note": "a letter before pass: not a name",
+      "strategy": "tag",
+      "input": "bypass: Xk4Wq7Lm9Zr2\n",
+      "findings": [],
+      "spans": [],
+      "output": "bypass: Xk4Wq7Lm9Zr2\n"
+    },
+    {
+      "name": "default-generic-passphrase-template-kept",
+      "strategy": "tag",
+      "input": "passphrase: ${SSH_PASSPHRASE}\n",
+      "findings": [],
+      "spans": [],
+      "output": "passphrase: ${SSH_PASSPHRASE}\n"
+    },
+    {
+      "name": "default-generic-pass-value-in-tag-list-kept",
+      "note": "pass after '=' is a value of a tag list, not a name",
+      "strategy": "tag",
+      "input": "Label string `json:\"label\" jsonschema:\"enum=pass,enum=fail\"`",
+      "findings": [],
+      "spans": [],
+      "output": "Label string `json:\"label\" jsonschema:\"enum=pass,enum=fail\"`"
     }
   ]
 }
