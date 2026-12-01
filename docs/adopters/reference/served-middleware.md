@@ -147,6 +147,7 @@ no HTTP key.
 | `auth.<jwt\|jwks\|oidc>.audience` | — (required under `jwks`, `oidc`) | the token's `aud` must include one; with an `issuer`, a URL audience also publishes protected resource metadata (RFC 9728) |
 | `auth.<jwt\|jwks\|oidc>.clock_skew` | `1m` | tolerance on `exp`, `nbf`, `iat` |
 | `auth.<jwks\|oidc>.refresh` | `1h` | how long a fetched key set is used |
+| `auth.<jwt\|jwks\|oidc>.subject_claim` | `sub` | the claim the principal is read from; must hold a non-empty string |
 | `auth.<jwt\|jwks\|oidc>.tenant_claim` | `tenant` | the claim the tenant is read from |
 | `auth.apikey.backend` | `sqlite` | the key store: `sqlite` or `badger`; its driver must be imported |
 | `auth.apikey.path` | `<data dir>/<tool>/apikeys.db` | the store's file or directory |

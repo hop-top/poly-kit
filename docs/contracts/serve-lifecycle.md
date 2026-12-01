@@ -2364,6 +2364,7 @@ its name under `services.<svc>.auth` or `services.all.auth`:
 | `<block>.audience`         | all              | — (required under `jwks`, `oidc`) | the token's `aud` must include one of these |
 | `<block>.clock_skew`       | all              | `1m`                          | tolerance on `exp`, `nbf`, `iat`; `0` tolerates none |
 | `<block>.refresh`          | `jwks`, `oidc`   | `1h`                          | how long a fetched key set is used before it is fetched again |
+| `<block>.subject_claim`    | all              | `sub`                         | the claim the principal is read from; it must hold a non-empty string, and `sub` is then not required |
 | `<block>.tenant_claim`     | all              | `tenant`                      | the claim the tenant is read from |
 
 - `jwt` trusts the tool's own identity keypair (`cli.WithIdentity`) and

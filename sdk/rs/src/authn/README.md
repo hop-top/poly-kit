@@ -42,9 +42,9 @@ fn authenticate(pem: &[u8], authorization: Option<&str>) {
 
 - Go is canonical: signed tokens per algorithm, PEM key ids and API key hashes are pinned by [`contracts/authn-v1`](../../../../contracts/authn-v1/README.md), run by both ports.
 - Accepted algorithms: `EdDSA`, `ES256/384/512`, and with `authn-rsa` `RS256/384/512`, `PS256/384/512`. `none`, HMAC and anything unlisted are refused before any key is consulted, as is a `crit` header.
-- Checks, in order: signature, `exp` present, issuer, `nbf`, `exp`, `iat` (each within `Options::clock_skew`, default one minute), audience (a trailing slash is ignored), `sub` present, then `Options::check`.
+- Checks, in order: signature, `exp` present, issuer, `nbf`, `exp`, `iat` (each within `Options::clock_skew`, default one minute), audience (a trailing slash is ignored), principal present (`sub`, or the string claim `Options::subject_claim` names), then `Options::check`.
 - The `kid` selects the key; a `kid` no key has, or none, tries every key and the signature decides. A JWK `alg` pins its key to that algorithm.
-- Claims: `sub`, the tenant from `tenant` (or `Options::tenant_claim`), scopes from `scopes`, else `scope` (space-delimited), else `scp`.
+- Claims: the principal from `sub` (or `Options::subject_claim`), the tenant from `tenant` (or `Options::tenant_claim`), scopes from `scopes`, else `scope` (space-delimited), else `scp`.
 - Refusals are `AuthnError`: `NoToken`, `InvalidToken`, `KeySetUnavailable` (no verdict; retry may succeed), `ApiKeyNotFound`, `Config`. Texts match Go's.
 - `Key::from_identity` and an Ed25519 PEM yield the kid kit identity keypairs embed (first 16 hex digits of the SHA-256 of the raw key), so a kit tool's own tokens verify; other PEM keys use the RFC 7638 thumbprint.
 - API keys are `kit_<id>_<secret>`; the store record is the JSON Go writes, so one store serves both ports. `with_prefix` and `with_hash_domain` keep a branded deployment's existing keys. `X-API-Key` wins over `Authorization: Bearer`.

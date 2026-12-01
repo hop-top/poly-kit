@@ -250,7 +250,9 @@ refusal is counted by code in the HTTP refusal metrics and recorded
 in the audit trail.
 
 With a token, the call runs and is attributed to the token's `sub`
-and its `tenant` claim (`tenant_claim` renames it):
+and its `tenant` claim (`subject_claim` and `tenant_claim` rename
+them; a provider that mints a different `sub` for each application,
+such as Entra ID, names a stable claim like `oid` in `subject_claim`):
 
 ```bash
 curl -s http://10.0.0.5:8080/v1/commands/widget/list \

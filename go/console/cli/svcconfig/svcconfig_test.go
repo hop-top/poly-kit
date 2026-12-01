@@ -139,6 +139,7 @@ func TestValidateAcceptsKnownKeys(t *testing.T) {
 		"services.all.auth.jwks.refresh":         "1h",
 		"services.rpc.auth.oidc.issuer":          "https://idp.example",
 		"services.mcp.auth.oidc.tenant_claim":    "tid",
+		"services.mcp.auth.oidc.subject_claim":   "oid",
 	} {
 		v.Set(k, val)
 	}

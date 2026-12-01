@@ -456,6 +456,77 @@ fn scopes_and_tenant_claims() {
     }
 }
 
+// --- Go: TestSubjectClaim -------------------------------------------------
+
+#[test]
+fn subject_claim() {
+    let (sk, key) = keypair(12);
+    let oid = Some("oid");
+    // (name, claims, subject_claim, Ok(subject) or Err(refusal))
+    type Case<'a> = (&'a str, Value, Option<&'a str>, Result<&'a str, &'a str>);
+    let cases: Vec<Case> = vec![
+        ("default is sub", valid(), None, Ok("alice")),
+        ("sub named", valid(), Some("sub"), Ok("alice")),
+        (
+            "named claim",
+            with(valid(), &[("oid", json!("u-42"))]),
+            oid,
+            Ok("u-42"),
+        ),
+        (
+            "named claim, no sub",
+            with(valid(), &[("sub", Value::Null), ("oid", json!("u-42"))]),
+            oid,
+            Ok("u-42"),
+        ),
+        (
+            "named claim absent",
+            valid(),
+            oid,
+            Err("no oid: the token names no principal"),
+        ),
+        (
+            "named claim empty",
+            with(valid(), &[("oid", json!(""))]),
+            oid,
+            Err("no oid: the token names no principal"),
+        ),
+        (
+            "named claim a number",
+            with(valid(), &[("oid", json!(42))]),
+            oid,
+            Err("oid is not a string"),
+        ),
+        (
+            "no sub by default",
+            with(valid(), &[("sub", Value::Null)]),
+            None,
+            Err("no sub: the token names no principal"),
+        ),
+    ];
+    for (name, c, subject_claim, want) in cases {
+        let v = verifier(
+            key.clone(),
+            Options {
+                subject_claim: subject_claim.map(String::from),
+                ..opts()
+            },
+        );
+        let token = sign(&sk, &key.id, &c);
+        match want {
+            Ok(sub) => {
+                let tok = v.verify(&token).unwrap();
+                assert_eq!(tok.subject, sub, "{name}");
+                assert_eq!(tok.claims().subject, sub, "{name}");
+            }
+            Err(refusal) => {
+                let msg = refused(&v, &token);
+                assert!(msg.contains(refusal), "{name}: {msg}");
+            }
+        }
+    }
+}
+
 // --- Go: TestOAuthScopeReachesScopesOf / AuthFunc ------------------------
 
 #[test]

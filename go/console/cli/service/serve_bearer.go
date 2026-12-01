@@ -200,7 +200,7 @@ func (t tlsResolver) jwtVerifier(r *cli.Root) (*authn.Verifier, error) {
 // issuer, audience (required when needAudience: a third-party issuer
 // mints tokens for every application it serves, and without an
 // audience a token minted for any of them would be accepted here),
-// clock_skew and tenant_claim.
+// clock_skew, subject_claim and tenant_claim.
 func (t tlsResolver) bearerOptions(block string, needAudience bool) (authn.Options, error) {
 	var opts authn.Options
 	opts.Issuer, _ = t.str(block, "issuer")
@@ -209,6 +209,7 @@ func (t tlsResolver) bearerOptions(block string, needAudience bool) (authn.Optio
 		return opts, fmt.Errorf("%s: required; name the audience (the API identifier or client id) "+
 			"this service's tokens are issued for", svcconfig.Key(t.svc, block, "audience"))
 	}
+	opts.SubjectClaim, _ = t.str(block, "subject_claim")
 	opts.TenantClaim, _ = t.str(block, "tenant_claim")
 	skew, set, err := t.duration(block, "clock_skew")
 	if err != nil {
