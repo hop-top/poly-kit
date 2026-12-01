@@ -27,6 +27,11 @@ type RuleSpec struct {
 	// Entropy, when non-zero, drops a secret whose Shannon entropy is
 	// at or below it.
 	Entropy float64 `json:"entropy,omitempty"`
+	// ApplyEntropy lowers the entropy floor for matches whose prefix an
+	// entry's regex finds, in redaction only (Apply, ApplyBytes, Spans);
+	// Scan ignores it. Needs Entropy > 0, SecretGroup > 0 and a rule
+	// that is not distinctive; see EntropyOverride.
+	ApplyEntropy []EntropyOverride `json:"apply_entropy,omitempty"`
 	// Keywords gate the rule: it runs only when the lower-cased input
 	// contains one of them. None means it always runs.
 	Keywords []string `json:"keywords,omitempty"`
@@ -42,6 +47,20 @@ type RuleSpec struct {
 	// isDistinctive); a value set here is overwritten. Apply skips the
 	// keyword gate and the entropy floor for distinctive rules.
 	Distinctive bool `json:"distinctive"`
+}
+
+// EntropyOverride replaces a rule's entropy floor for the matches it
+// applies to, in redaction only. It is tried when the secret's entropy
+// is at or below the rule's floor: if Regex finds a match in the text
+// of the rule's match before the secret group (the prefix, so the
+// value cannot trigger it), the secret is dropped only when its
+// entropy is at or below Entropy; 0 means no floor. The first entry
+// that matches decides. Entropy must lie in [0, rule floor), so an
+// override can only widen redaction.
+type EntropyOverride struct {
+	Regex string `json:"regex"`
+	// Entropy is always written, 0 included.
+	Entropy float64 `json:"entropy"`
 }
 
 // AllowlistSpec is a gitleaks allowlist. With Condition "OR" (the
@@ -73,6 +92,7 @@ type Rule struct {
 	spec       RuleSpec
 	re         *regexp.Regexp
 	allowlists []allowlist
+	overrides  []entropyOverride
 }
 
 // ID returns the rule identifier.
@@ -113,6 +133,7 @@ func (s RuleSpec) clone() RuleSpec {
 	s.Keywords = slices.Clone(s.Keywords)
 	s.Tags = slices.Clone(s.Tags)
 	s.AllowlistExact = slices.Clone(s.AllowlistExact)
+	s.ApplyEntropy = slices.Clone(s.ApplyEntropy)
 	if s.Allowlists != nil {
 		al := make([]AllowlistSpec, len(s.Allowlists))
 		for i, a := range s.Allowlists {
@@ -167,7 +188,56 @@ func CompileRule(spec RuleSpec) (Rule, error) {
 	if err != nil {
 		return Rule{}, fmt.Errorf("redact: rule %s: %w", spec.ID, err)
 	}
-	return Rule{spec: spec, re: re, allowlists: als}, nil
+	ovs, err := compileOverrides(spec)
+	if err != nil {
+		return Rule{}, fmt.Errorf("redact: rule %s: %w", spec.ID, err)
+	}
+	return Rule{spec: spec, re: re, allowlists: als, overrides: ovs}, nil
+}
+
+// entropyOverride is a compiled EntropyOverride.
+type entropyOverride struct {
+	re    *regexp.Regexp
+	floor float64
+}
+
+func compileOverrides(spec RuleSpec) ([]entropyOverride, error) {
+	if len(spec.ApplyEntropy) == 0 {
+		return nil, nil
+	}
+	switch {
+	case spec.Entropy <= 0:
+		return nil, errors.New("apply_entropy needs a rule entropy floor")
+	case spec.SecretGroup <= 0:
+		return nil, errors.New("apply_entropy needs a secret group")
+	case spec.Distinctive:
+		return nil, errors.New("apply_entropy on a distinctive rule: Apply skips its floor")
+	}
+	out := make([]entropyOverride, 0, len(spec.ApplyEntropy))
+	for _, o := range spec.ApplyEntropy {
+		if math.IsNaN(o.Entropy) || o.Entropy < 0 || o.Entropy >= spec.Entropy {
+			return nil, fmt.Errorf("apply_entropy %v outside [0, %v)", o.Entropy, spec.Entropy)
+		}
+		re, err := regexp.Compile(o.Regex)
+		if err != nil {
+			return nil, fmt.Errorf("apply_entropy regex %q: %w", o.Regex, err)
+		}
+		out = append(out, entropyOverride{re: re, floor: o.Entropy})
+	}
+	return out, nil
+}
+
+// dropped reports whether a secret of entropy h, at or below the
+// rule's floor, stays dropped in redaction when prefix is the text of
+// the match before it: the first override whose regex finds prefix
+// sets the floor instead (0 is none); without one the rule's holds.
+func (r *Rule) dropped(prefix string, h float64) bool {
+	for _, o := range r.overrides {
+		if o.re.MatchString(prefix) {
+			return o.floor != 0 && h <= o.floor
+		}
+	}
+	return true
 }
 
 // allowlist is a compiled AllowlistSpec.

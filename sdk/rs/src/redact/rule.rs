@@ -43,6 +43,11 @@ pub struct RuleSpec {
     /// When non-zero, a secret at or below this Shannon entropy is dropped.
     #[serde(default, skip_serializing_if = "is_zero_f")]
     pub entropy: f64,
+    /// Lowers the entropy floor in `apply` and `spans` for matches whose
+    /// prefix an entry's regex finds; `scan` ignores it. Needs `entropy`
+    /// above 0, a `secret_group` and a rule that is not distinctive.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub apply_entropy: Vec<EntropyOverride>,
     /// The rule runs only when the lower-cased input holds one of these.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keywords: Vec<String>,
@@ -61,6 +66,22 @@ pub struct RuleSpec {
     /// distinctive rules.
     #[serde(default)]
     pub distinctive: bool,
+}
+
+/// Replaces a rule's entropy floor for the matches it applies to, in
+/// redaction only. Tried when the secret's entropy is at or below the
+/// rule's floor: if `regex` finds a match in the text of the rule's
+/// match before the secret group (the prefix, so the value cannot
+/// trigger it), the secret is dropped only when its entropy is at or
+/// below `entropy`; 0 means no floor. The first entry that matches
+/// decides. `entropy` must lie in `[0, rule floor)`, so an override can
+/// only widen redaction.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EntropyOverride {
+    pub regex: String,
+    /// Always written, 0 included.
+    pub entropy: f64,
 }
 
 /// A gitleaks allowlist. `Redactor::scan` applies gitleaks detection
@@ -115,6 +136,8 @@ pub struct Rule {
     pub(crate) spec: RuleSpec,
     pub(crate) re: Regex,
     pub(crate) allowlists: Vec<Allowlist>,
+    /// Each `apply_entropy` entry: its regex and floor.
+    overrides: Vec<(Regex, f64)>,
     pub(crate) min_len: usize,
 }
 
@@ -164,13 +187,26 @@ impl Rule {
             .map(Allowlist::compile)
             .collect::<Result<Vec<_>, _>>()
             .map_err(bad)?;
+        let overrides = compile_overrides(&spec).map_err(bad)?;
         let min_len = min_len(&spec.regex);
         Ok(Rule {
             spec,
             re,
             allowlists,
+            overrides,
             min_len,
         })
+    }
+
+    /// Whether a secret of entropy `h`, at or below the rule's floor,
+    /// stays dropped in redaction when `prefix` is the text of the match
+    /// before it: the first override whose regex finds `prefix` sets the
+    /// floor instead (0 is none); without one the rule's holds.
+    pub(crate) fn dropped(&self, prefix: &str, h: f64) -> bool {
+        match self.overrides.iter().find(|(re, _)| re.is_match(prefix)) {
+            Some((_, floor)) => *floor != 0.0 && h <= *floor,
+            None => true,
+        }
     }
 
     pub fn id(&self) -> &str {
@@ -204,6 +240,35 @@ impl Rule {
     pub fn spec(&self) -> &RuleSpec {
         &self.spec
     }
+}
+
+fn compile_overrides(spec: &RuleSpec) -> Result<Vec<(Regex, f64)>, String> {
+    if spec.apply_entropy.is_empty() {
+        return Ok(Vec::new());
+    }
+    if spec.entropy <= 0.0 {
+        return Err("apply_entropy needs a rule entropy floor".into());
+    }
+    if spec.secret_group == 0 {
+        return Err("apply_entropy needs a secret group".into());
+    }
+    if spec.distinctive {
+        return Err("apply_entropy on a distinctive rule: apply skips its floor".into());
+    }
+    spec.apply_entropy
+        .iter()
+        .map(|o| {
+            if o.entropy.is_nan() || o.entropy < 0.0 || o.entropy >= spec.entropy {
+                return Err(format!(
+                    "apply_entropy {} outside [0, {})",
+                    o.entropy, spec.entropy
+                ));
+            }
+            let re = compile_go(&o.regex)
+                .map_err(|e| format!("apply_entropy regex {:?}: {e}", o.regex))?;
+            Ok((re, o.entropy))
+        })
+        .collect()
 }
 
 /// The fewest bytes a match can span (0 when unknown).

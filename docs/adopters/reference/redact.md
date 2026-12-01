@@ -105,12 +105,34 @@ else under the same name:
 
 The same value under `password` is redacted
 (`password: db-credentials-2024`), and so is a random value under
-`secretName`. Known limits: the inclusive 3.5 entropy floor drops
-values of 11 characters or fewer and some word passphrases
-(`correct-horse-battery-41` scores 3.49); a value must end at a quote,
-whitespace, `;`, `)`, an escaped newline or the end of input, so one
-followed by `,`, `]` or `}` is missed; and the name after `secret:` in a Secrets Manager
-ARN is redacted, since the rule's match holds nothing of the ARN.
+`secretName`.
+
+The entropy floor is 3.5 in `Scan`. In `Apply`, `ApplyBytes` and
+`Spans` it is 2.0 when the name right before the separator is
+`password`, `passwd`, `secret` or `secret_key` (`client_secret`,
+`db.password`; not `password_hash`, `secretName`, `token`, `api_key`),
+so `password: correct-horse-battery-41` and `PASSWORD=w8Kq2Zr5Lm` are
+redacted although `Scan` reports nothing. A placeholder with digits
+under those names (`min-8-chars`, `test-password-1`) is redacted too:
+the redactor fails closed.
+
+Known limits: a value must end at a quote, whitespace, `;`, `)`, an
+escaped newline or the end of input, so one followed by `,`, `]` or
+`}` is missed, as are one closed by `!`, values under 10 characters,
+all-letter passphrases and the names `passphrase`, `pwd` and `pass`
+are missed; and the name after `secret:` in a Secrets Manager ARN is
+redacted, since the rule's match holds nothing of the ARN.
+
+### Lowering the floor in your own rule
+
+`RuleSpec.ApplyEntropy` (`apply_entropy` in a policy) is a list of
+`{regex, entropy}`. It applies in redaction only. When a secret's
+entropy is at or below the rule's floor, the first entry whose regex
+finds the text of the match before the secret group sets the floor for
+that match instead (0 means none). The rule needs `Entropy > 0` and a
+`SecretGroup`, must not be distinctive, and every entry needs
+`0 <= entropy < rule entropy`; otherwise `CompileRule` and
+`NewFromPolicy` fail. An entry can only widen redaction.
 
 ## Replacement strategies
 

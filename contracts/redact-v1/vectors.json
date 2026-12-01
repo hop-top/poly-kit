@@ -3253,6 +3253,205 @@
         }
       ],
       "output": "dl-<US_DRIVER_LICENSE>"
+    },
+    {
+      "name": "default-generic-apply-floor-passphrase-under-password",
+      "note": "strong name lowers the floor in redaction only: findings is empty (Scan keeps 3.5), the span is present",
+      "strategy": "tag",
+      "input": "  password: correct-\u0068orse-battery-41\n",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 12,
+          "end": 36
+        }
+      ],
+      "output": "  password: <generic-api-key>\n"
+    },
+    {
+      "name": "default-generic-apply-floor-short-under-password",
+      "note": "a 10-character value scores at most 3.32",
+      "strategy": "tag",
+      "input": "PASSWORD=w8Kq2Zr5Lm\n",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 9,
+          "end": 19
+        }
+      ],
+      "output": "PASSWORD=<generic-api-key>\n"
+    },
+    {
+      "name": "default-generic-apply-floor-quoted-client-secret",
+      "note": "11 distinct characters, entropy 3.459",
+      "strategy": "tag",
+      "input": "client_secret: \"k3Wq9Zr2Lm7\"\n",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 16,
+          "end": 27
+        }
+      ],
+      "output": "client_secret: \"<generic-api-key>\"\n"
+    },
+    {
+      "name": "default-generic-apply-floor-other-name-keeps-floor",
+      "note": "api_key is not a strong name: the rule floor holds",
+      "strategy": "tag",
+      "input": "api_key: correct-\u0068orse-battery-41\n",
+      "findings": [],
+      "spans": [],
+      "output": "api_key: correct-\u0068orse-battery-41\n"
+    },
+    {
+      "name": "default-generic-apply-floor-low-entropy-kept",
+      "note": "entropy 1.52 is at or below the lowered floor of 2.0",
+      "strategy": "tag",
+      "input": "password: aaaabbbbcc\n",
+      "findings": [],
+      "spans": [],
+      "output": "password: aaaabbbbcc\n"
+    },
+    {
+      "name": "default-generic-apply-floor-reference-name-not-strong",
+      "note": "the name continues past password: not a strong name",
+      "strategy": "tag",
+      "input": "  userPasswordKey: user-password-v2\n",
+      "findings": [],
+      "spans": [],
+      "output": "  userPasswordKey: user-password-v2\n"
+    },
+    {
+      "name": "apply-entropy-lowers-floor-in-apply-only",
+      "note": "entropy 2.5: at or below the rule floor 3, above the matching entry's 2; Scan ignores the entry",
+      "rules": [
+        {
+          "id": "e",
+          "regex": "[a-z]+=([a-h]{8})",
+          "secret_group": 1,
+          "entropy": 3,
+          "apply_entropy": [
+            {
+              "regex": "^lo=",
+              "entropy": 2
+            }
+          ]
+        }
+      ],
+      "strategy": "tag",
+      "input": "lo=aabbcdef",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "e",
+          "start": 3,
+          "end": 11
+        }
+      ],
+      "output": "lo=<e>"
+    },
+    {
+      "name": "apply-entropy-at-override-floor-dropped",
+      "note": "entropy 0.54 is at or below the entry's floor",
+      "rules": [
+        {
+          "id": "e",
+          "regex": "[a-z]+=([a-h]{8})",
+          "secret_group": 1,
+          "entropy": 3,
+          "apply_entropy": [
+            {
+              "regex": "^lo=",
+              "entropy": 2
+            }
+          ]
+        }
+      ],
+      "strategy": "tag",
+      "input": "lo=aaaaaaab",
+      "findings": [],
+      "spans": [],
+      "output": "lo=aaaaaaab"
+    },
+    {
+      "name": "apply-entropy-no-entry-match-keeps-rule-floor",
+      "note": "no entry matches the prefix hi=",
+      "rules": [
+        {
+          "id": "e",
+          "regex": "[a-z]+=([a-h]{8})",
+          "secret_group": 1,
+          "entropy": 3,
+          "apply_entropy": [
+            {
+              "regex": "^lo=",
+              "entropy": 2
+            }
+          ]
+        }
+      ],
+      "strategy": "tag",
+      "input": "hi=aabbcdef",
+      "findings": [],
+      "spans": [],
+      "output": "hi=aabbcdef"
+    },
+    {
+      "name": "apply-entropy-zero-means-no-floor",
+      "note": "an entry with entropy 0 drops nothing",
+      "rules": [
+        {
+          "id": "e",
+          "regex": "[a-z]+=([a-h]{8})",
+          "secret_group": 1,
+          "entropy": 3,
+          "apply_entropy": [
+            {
+              "regex": "^lo=",
+              "entropy": 0
+            }
+          ]
+        }
+      ],
+      "strategy": "tag",
+      "input": "lo=aaaaaaab",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "e",
+          "start": 3,
+          "end": 11
+        }
+      ],
+      "output": "lo=<e>"
+    },
+    {
+      "name": "apply-entropy-prefix-only",
+      "note": "the entry regex is tried on the text before the secret: the value holds ab, the prefix hi= does not",
+      "rules": [
+        {
+          "id": "e",
+          "regex": "[a-z]+=([a-h]{8})",
+          "secret_group": 1,
+          "entropy": 3,
+          "apply_entropy": [
+            {
+              "regex": "ab",
+              "entropy": 2
+            }
+          ]
+        }
+      ],
+      "strategy": "tag",
+      "input": "hi=aabbcdef",
+      "findings": [],
+      "spans": [],
+      "output": "hi=aabbcdef"
     }
   ]
 }
