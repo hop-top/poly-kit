@@ -239,7 +239,7 @@ const (
 	newFileHelperEnv    = "SQLDB_NEW_FILE_HELPER"
 	newFileBarrierEnv   = "SQLDB_NEW_FILE_BARRIER"
 	newFileIdentityEnv  = "SQLDB_NEW_FILE_ID"
-	newFileProcs        = 40
+	newFileProcs        = 16
 	newFileRounds       = 3
 	newFileBusyTimeout  = 1
 	newFileBarrierLimit = 60 * time.Second

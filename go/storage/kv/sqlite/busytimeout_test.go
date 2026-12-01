@@ -133,7 +133,7 @@ const (
 	openHelperEnv    = "KV_SQLITE_OPEN_HELPER"
 	openBarrierEnv   = "KV_SQLITE_OPEN_BARRIER"
 	openIdentityEnv  = "KV_SQLITE_OPEN_ID"
-	openProcs        = 40
+	openProcs        = 16
 	openRounds       = 3
 	openBarrierLimit = 60 * time.Second
 )
