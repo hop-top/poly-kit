@@ -76,7 +76,8 @@ pub mod triton;
 pub use buscontent::{redact_request, redact_response};
 pub use client::{Client, Topics};
 pub use config::{
-    process_env, ConfigFile, ProviderBlock, ProviderConfig, ResolvedConfig, SecretStore, Sources,
+    max_retries_of, process_env, ConfigFile, ProviderBlock, ProviderConfig, ResolvedConfig,
+    SecretStore, Sources, MAX_RETRIES_PARAM,
 };
 pub use endpoint::{
     check_endpoint_url, check_key_endpoint, credentials_trusted, is_loopback_url, parse_endpoint,
