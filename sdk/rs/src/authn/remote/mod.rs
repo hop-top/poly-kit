@@ -10,7 +10,8 @@
 //! The set is fetched on first use, again once older than
 //! [`Remote::refresh`], and when a token names a `kid` the set lacks
 //! (the issuer rotated), at most once per [`Remote::min_refresh`]. A
-//! failed refetch keeps the last good set; a set with no signing key is
+//! failed refetch keeps the last good set, for at most
+//! [`Remote::max_stale`] past its refresh; a set with no signing key is
 //! a failure. URLs are `https`, or `http` to a loopback host.
 
 mod http;
@@ -32,6 +33,9 @@ pub const DEFAULT_REFRESH: Duration = Duration::from_secs(3600);
 /// The least time between two fetches: a token naming an unknown kid,
 /// or a fetch that failed, does not trigger another fetch sooner.
 pub const DEFAULT_MIN_REFRESH: Duration = Duration::from_secs(60);
+/// How long past its refresh the last good key set still verifies
+/// while refetches fail.
+pub const DEFAULT_MAX_STALE: Duration = Duration::from_secs(24 * 3600);
 /// Bounds one fetch by the default HTTP fetcher.
 pub const DEFAULT_FETCH_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -59,6 +63,12 @@ pub struct Remote {
     /// The least time between fetches; zero means
     /// [`DEFAULT_MIN_REFRESH`].
     pub min_refresh: Duration,
+    /// Bounds a provider outage: how long past its refresh the last
+    /// good set still verifies while refetches fail. Beyond it a
+    /// verification is [`AuthnError::KeySetUnavailable`], rather than
+    /// trust keys the issuer may have rotated out. Zero means
+    /// [`DEFAULT_MAX_STALE`].
+    pub max_stale: Duration,
 }
 
 impl std::fmt::Debug for Remote {
@@ -68,6 +78,7 @@ impl std::fmt::Debug for Remote {
             .field("net_policy", &self.net_policy)
             .field("refresh", &self.refresh)
             .field("min_refresh", &self.min_refresh)
+            .field("max_stale", &self.max_stale)
             .finish()
     }
 }
@@ -159,6 +170,7 @@ struct RemoteKeys {
     fetch: Arc<dyn Fetch>,
     refresh: Duration,
     min_refresh: Duration,
+    max_stale: Duration,
     opts_now: Options,
     resolve: Resolve,
     state: Mutex<State>,
@@ -175,6 +187,7 @@ impl RemoteKeys {
             fetch,
             refresh: or(remote.refresh, DEFAULT_REFRESH),
             min_refresh: or(remote.min_refresh, DEFAULT_MIN_REFRESH),
+            max_stale: or(remote.max_stale, DEFAULT_MAX_STALE),
             opts_now: Options {
                 now: opts.now.clone(),
                 ..Options::default()
@@ -297,6 +310,15 @@ impl KeySource for RemoteKeys {
         let Some(keys) = &st.keys else {
             return Err(AuthnError::KeySetUnavailable(st.last_err.clone()));
         };
+        let age = st.fetched.map_or(Duration::ZERO, |t| since(now, t));
+        if age >= self.refresh + self.max_stale {
+            return Err(AuthnError::KeySetUnavailable(format!(
+                "key set fetched {}s ago, past max stale {}s: {}",
+                age.as_secs(),
+                self.max_stale.as_secs(),
+                st.last_err
+            )));
+        }
         let found = select(keys, kid);
         if found.is_empty() && !kid.is_empty() && self.may_fetch(&st, now) {
             // An unknown kid: the issuer may have rotated since the

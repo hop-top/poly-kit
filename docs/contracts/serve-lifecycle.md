@@ -2364,6 +2364,7 @@ its name under `services.<svc>.auth` or `services.all.auth`:
 | `<block>.audience`         | all              | — (required under `jwks`, `oidc`) | the token's `aud` must include one of these |
 | `<block>.clock_skew`       | all              | `1m`                          | tolerance on `exp`, `nbf`, `iat`; `0` tolerates none |
 | `<block>.refresh`          | `jwks`, `oidc`   | `1h`                          | how long a fetched key set is used before it is fetched again |
+| `<block>.max_stale`        | `jwks`, `oidc`   | `24h`                         | how long past `refresh` the last good key set still verifies while refetches fail |
 | `<block>.subject_claim`    | all              | `sub`                         | the claim the principal is read from; it must hold a non-empty string, and `sub` is then not required |
 | `<block>.tenant_claim`     | all              | `tenant`                      | the claim the tenant is read from |
 
@@ -2406,8 +2407,10 @@ its name under `services.<svc>.auth` or `services.all.auth`:
 - `jwks` and `oidc` fetch nothing at start. The key set is fetched on
   the first request that needs it, again once older than `refresh`,
   and again — at most once a minute — when a token names a `kid` the
-  cached set lacks. A refetch that fails keeps the last good set; a
-  set never fetched answers `unauthenticated`. The discovery document
+  cached set lacks. A refetch that fails keeps the last good set until
+  it is `max_stale` past `refresh`; beyond that, as for a set never
+  fetched, the request answers `unauthenticated`, until a refetch
+  succeeds. The discovery document
   must name the configured issuer exactly.
 - `audience` is required for `jwks` and `oidc`: a third-party issuer
   mints tokens for every application it serves, and without it a
@@ -2445,8 +2448,8 @@ its name under `services.<svc>.auth` or `services.all.auth`:
   `jwt` with no key, a key file that does not load, `jwks` without a
   URL, `oidc` without an issuer, a URL that is neither `https` nor
   loopback `http`, `jwks` or `oidc` without an audience, a skew or
-  refresh that does not parse, a negative skew, and a refresh that is
-  not positive.
+  refresh or max_stale that does not parse, a negative skew, and a
+  refresh or max_stale that is not positive.
 - A bearer token sent over plain HTTP beyond loopback can be replayed
   by anyone who sees it; serve such a listener with `tls`.
 - **Protected resource metadata (RFC 9728).** Under `jwt`, `jwks` or

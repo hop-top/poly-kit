@@ -137,6 +137,7 @@ func TestValidateAcceptsKnownKeys(t *testing.T) {
 		"services.mcp.trusted_proxies":           []string{"10.0.0.7"},
 		"services.api.auth.jwt.public_key_files": []string{"a.pem"},
 		"services.all.auth.jwks.refresh":         "1h",
+		"services.all.auth.jwks.max_stale":       "12h",
 		"services.rpc.auth.oidc.issuer":          "https://idp.example",
 		"services.mcp.auth.oidc.tenant_claim":    "tid",
 		"services.mcp.auth.oidc.subject_claim":   "oid",
