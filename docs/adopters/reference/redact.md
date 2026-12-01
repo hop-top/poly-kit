@@ -78,10 +78,35 @@ then to the rule added first. Rules follow gitleaks v8.30.1:
   literal of at least 3 characters (`ghp_`, `xoxb-`, `AKIA`, `sk-ant-`);
   of the 232 default rules 111 are, 121 are generic and keep both
   checks. Path and commit checks never hold on text.
-- Kit patches two upstream allowlist entries at load time (an unanchored
+- Kit patches the vendored corpus at load time, so a refresh keeps the
+  patches: two upstream allowlist entries (an unanchored
   `true|false|null`, and the `author`/`primary` key names in
-  `generic-api-key`). Rules scoped to a `path` run on all text; the
-  scope is kept as data.
+  `generic-api-key`), and two `generic-api-key` allowlists for values
+  that name a secret rather than hold one. Rules scoped to a `path`
+  run on all text; the scope is kept as data.
+
+### The generic key rule
+
+`generic-api-key` finds a secret-looking name assigned a value
+(`password: …`, `api_key = "…"`, `db:password=…`). `Apply` keeps a
+value that is a reference by its name and shape, and redacts anything
+else under the same name:
+
+| Kept | Example |
+|------|---------|
+| Kubernetes Secret name (lower-case, two parts or more) under `existingSecret*`, `*SecretName`, `secret_name`, `*SecretRef`, `secretKeyRef` | `existingSecret: postgresql-credentials-2024` |
+| environment variable name under `*_env`, `*EnvVar`, `*_variable`, `*_var_name` | `password_env: DB_PASSWORD_V2` |
+| Terraform reference | `password = var.db_password_v2` |
+| lower-case file name with a key, certificate or config extension | `api_key_path: key-2024.pem` |
+
+The same value under `password` is redacted
+(`password: db-credentials-2024`), and so is a random value under
+`secretName`. Known limits: the inclusive 3.5 entropy floor drops
+values of 11 characters or fewer and some word passphrases
+(`correct-horse-battery-41` scores 3.49); a value must end at a quote,
+whitespace, `;`, an escaped newline or the end of input, so one closed
+by `)` is missed; and the name after `secret:` in a Secrets Manager
+ARN is redacted, since the rule's match holds nothing of the ARN.
 
 ## Replacement strategies
 
