@@ -38,8 +38,11 @@ Where Python's :mod:`sqlite3` differs from Go's ``database/sql``:
 Concurrent first opens of one rollback-journal file race to switch it to
 WAL, and SQLite answers the loser with ``SQLITE_BUSY`` at once, whatever
 the busy timeout. :func:`open` retries a BUSY or LOCKED failure, detected
-by SQLite result code, with backoff (10 ms doubling to 200 ms) for up to the
-busy timeout, as Go does; any other error is raised at once.
+by SQLite result code, with backoff (10 ms doubling to 200 ms), as Go does;
+any other error is raised at once. That setup runs under the busy timeout
+but never less than :data:`DEFAULT_BUSY_TIMEOUT_MS`, so a short timeout does
+not fail the losers of the race; the connection returned carries the
+caller's busy timeout.
 
 Example::
 
@@ -56,7 +59,7 @@ import re
 import sqlite3
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 __all__ = [
     "DEFAULT_BUSY_TIMEOUT_MS",
@@ -73,7 +76,8 @@ MEMORY = ":memory:"
 """In-memory database path, the SQLite sentinel."""
 
 DEFAULT_BUSY_TIMEOUT_MS = 5000
-"""Busy timeout used when ``Options.busy_timeout`` is zero or negative."""
+"""Busy timeout used when ``Options.busy_timeout`` is zero or negative, and
+the least :func:`open`'s setup waits."""
 
 _DIR_MODE = 0o750
 
@@ -100,9 +104,10 @@ class Options:
             (``"file:x.db?mode=ro"``, ``":memory:?cache=shared"``) opens as a
             SQLite URI.
         wal: WAL journal mode. Default ``True``.
-        busy_timeout: Milliseconds a connection waits on a locked database;
-            also the window :func:`open` keeps retrying a busy first open.
+        busy_timeout: Milliseconds a connection waits on a locked database.
             Zero or negative means :data:`DEFAULT_BUSY_TIMEOUT_MS`.
+            :func:`open`'s own setup waits at least that default, whatever
+            this is.
         synchronous: ``""`` leaves ``PRAGMA synchronous`` at SQLite's
             default. The only other value is ``"OFF"``, for throwaway test
             databases: it trades crash durability for speed.
@@ -189,18 +194,26 @@ def _connect(opts: Options) -> sqlite3.Connection:
     )
 
 
-def _open_once(opts: Options) -> sqlite3.Connection:
+def _open_once(setup: Options, busy_timeout_ms: int) -> sqlite3.Connection:
+    # Pragmas (the WAL switch among them) run under *setup*'s busy timeout;
+    # the connection is handed back with *busy_timeout_ms*.
     try:
-        conn = _connect(opts)
+        conn = _connect(setup)
     except sqlite3.Error as err:
         raise SqlDbError(f"sqldb: open: {err}") from err
     try:
-        apply_pragmas(conn, opts)
+        apply_pragmas(conn, setup)
         # Smoke-check so a misconfigured path fails here, not at first query.
         try:
             conn.execute("SELECT 1").fetchone()
         except sqlite3.Error as err:
             raise SqlDbError(f"sqldb: ping: {err}") from err
+        if busy_timeout_ms != setup.busy_timeout_ms():
+            pragma = f"busy_timeout={busy_timeout_ms}"
+            try:
+                conn.execute(f"PRAGMA {pragma}").fetchall()
+            except sqlite3.Error as err:
+                raise SqlDbError(f"sqldb: pragma {pragma}: {err}") from err
     except BaseException:
         conn.close()
         raise
@@ -244,12 +257,17 @@ def _mkdir_all(path: str) -> None:
 def open(opts: Options) -> sqlite3.Connection:
     """Create or open a SQLite database with the standard pragmas applied.
 
-    The connection is in autocommit mode (``isolation_level=None``).
+    The connection is in autocommit mode (``isolation_level=None``) and
+    carries ``Options.busy_timeout``. The setup before that (the pragmas,
+    the WAL switch among them, and the retries of a busy first open) waits
+    at least :data:`DEFAULT_BUSY_TIMEOUT_MS`, however short
+    ``busy_timeout`` is: every process opening a new file at once races to
+    switch it to WAL, and a short timeout would fail the losers.
 
     Raises:
         SqlDbError: The path is empty, the parent directory cannot be
             created, the database cannot be opened, or a pragma fails. A busy
-            first open is retried for up to the busy timeout first.
+            first open is retried for up to that setup wait first.
     """
     if not opts.path:
         raise SqlDbError("sqldb: path required")
@@ -264,8 +282,10 @@ def open(opts: Options) -> sqlite3.Connection:
             except OSError as err:
                 raise SqlDbError(f"sqldb: mkdir: {err}") from err
 
-    window = opts.busy_timeout_ms() / 1000
-    return _retry_open(window, lambda: _open_once(opts))
+    busy_timeout_ms = opts.busy_timeout_ms()
+    setup = replace(opts, busy_timeout=max(busy_timeout_ms, DEFAULT_BUSY_TIMEOUT_MS))
+    window = setup.busy_timeout_ms() / 1000
+    return _retry_open(window, lambda: _open_once(setup, busy_timeout_ms))
 
 
 def must_open(opts: Options) -> sqlite3.Connection:

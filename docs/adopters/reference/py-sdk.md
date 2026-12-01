@@ -1273,6 +1273,10 @@ synchronous, with no native dependency.
 `sqldb.open(sqldb.Options(path=...))` returns a `sqlite3.Connection` with
 Go's defaults: WAL, `busy_timeout` 5000 ms, `foreign_keys=on`, parent
 directories created `0750`. Several processes can share the file.
+`Options.busy_timeout` bounds how long the returned connection waits on
+another process's lock; opening waits at least 5000 ms whatever you pass,
+since every process opening a new file at once races to switch it to WAL
+and a short timeout would fail the losers. Go's `Open` does the same.
 Differences from Go, all from `sqlite3`:
 
 - The connection is in autocommit mode (`isolation_level=None`), as Go's

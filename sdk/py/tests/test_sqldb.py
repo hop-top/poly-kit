@@ -305,19 +305,104 @@ def test_concurrent_open_across_processes(tmp_path: Path) -> None:
     assert [rc for rc, _ in outs] == [0] * 8, outs
 
 
-def test_open_gives_up_at_busy_timeout(tmp_path: Path) -> None:
+def test_open_outwaits_a_short_busy_timeout(tmp_path: Path) -> None:
+    # Another connection holds the write lock on a new file for 300 ms: the
+    # WAL switch waits for it, however short the caller's busy timeout.
+    path = tmp_path / "db.sqlite"
+    holder = hold_write_lock(path, 0.3)
+    try:
+        conn = sqldb.open(Options(path=str(path), busy_timeout=1))
+    finally:
+        holder.join()
+    try:
+        assert pragma(conn, "journal_mode") == "wal"
+        assert pragma(conn, "busy_timeout") == 1
+    finally:
+        conn.close()
+
+
+def test_busy_timeout_bounds_statements_after_open(tmp_path: Path) -> None:
+    path = tmp_path / "db.sqlite"
+    conn = sqldb.open(Options(path=str(path), busy_timeout=50))
+    holder = sqlite3.connect(path, isolation_level=None)
+    try:
+        holder.execute("BEGIN IMMEDIATE")
+        start = time.monotonic()
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            conn.execute("CREATE TABLE t (x INTEGER)")
+        assert time.monotonic() - start < 2
+    finally:
+        holder.close()
+        conn.close()
+
+
+def test_open_gives_up_after_the_setup_wait(tmp_path: Path) -> None:
+    # A lock outlasting the setup wait (the default busy timeout, which a
+    # shorter caller timeout does not cut) fails the open near that deadline.
     path = tmp_path / "db.sqlite"
     prepare_rollback_journal_db(path)
-    holder = hold_write_lock(path, 3.0)
+    holder = hold_write_lock(path, 6.5)
     try:
         start = time.monotonic()
         with pytest.raises(SqlDbError, match="locked"):
             sqldb.open(Options(path=str(path), busy_timeout=300))
         elapsed = time.monotonic() - start
-        assert elapsed >= 0.3
-        assert elapsed <= 1.5
+        assert elapsed >= sqldb.DEFAULT_BUSY_TIMEOUT_MS / 1000
+        assert elapsed <= sqldb.DEFAULT_BUSY_TIMEOUT_MS / 1000 + 1.2
     finally:
         holder.join()
+
+
+NEW_FILE_OPEN_CHILD = """
+import os, sys, time
+from hop_top_kit import sqldb
+path, barrier, ident = sys.argv[1:4]
+open(os.path.join(barrier, "ready-" + ident), "w").close()
+deadline = time.monotonic() + 60
+while not os.path.exists(os.path.join(barrier, "go")):
+    if time.monotonic() > deadline:
+        sys.exit("barrier: timed out")
+    time.sleep(0.0005)
+try:
+    sqldb.open(sqldb.Options(path=path, busy_timeout=1)).close()
+except sqldb.SqlDbError as err:
+    print(f"failed: {err}", flush=True)
+else:
+    print("opened", flush=True)
+"""
+
+
+def test_processes_opening_a_new_file_at_once_all_succeed(tmp_path: Path) -> None:
+    # Every opener switches the new file to WAL; with a 1 ms busy timeout the
+    # losers of that race used to fail. They wait at a file barrier so they
+    # all start together.
+    procs, rounds = 40, 3
+    for round_ in range(rounds):
+        barrier = tmp_path / f"barrier{round_}"
+        barrier.mkdir()
+        path = str(tmp_path / f"db{round_}.sqlite")
+        children = [
+            subprocess.Popen(
+                [sys.executable, "-c", NEW_FILE_OPEN_CHILD, path, str(barrier), str(i)],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            for i in range(procs)
+        ]
+        deadline = time.monotonic() + 60
+        while len(list(barrier.glob("ready-*"))) < procs:
+            assert time.monotonic() < deadline, "openers never reached the barrier"
+            assert all(c.poll() is None for c in children), "an opener exited early"
+            time.sleep(0.005)
+        (barrier / "go").touch()
+        outs = []
+        for child in children:
+            out, err = child.communicate(timeout=120)
+            assert child.returncode == 0, err
+            outs.append(out.strip())
+        failed = [o for o in outs if o != "opened"]
+        assert not failed, f"round {round_}: {len(failed)} of {procs} failed: {failed[0]}"
 
 
 # ---------------------------------------------------------------------------
