@@ -6,6 +6,7 @@ import (
 	"database/sql/driver"
 	"errors"
 	"fmt"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -20,12 +21,31 @@ type Store struct {
 	writes atomic.Int64
 }
 
+// Option configures how New and NewContext open the database.
+type Option func(*options)
+
+type options struct {
+	busyTimeout int
+}
+
+// WithBusyTimeout sets how long, in milliseconds, each call waits on
+// another connection's lock before failing (SQLite's busy_timeout). Zero
+// or less keeps sqldb.DefaultBusyTimeout. Opening still waits at least
+// that default, however short ms is: every process opening a new file at
+// once races to switch it to WAL and create the table, and a short
+// timeout would fail the losers.
+func WithBusyTimeout(ms int) Option {
+	return func(o *options) {
+		o.busyTimeout = ms
+	}
+}
+
 // New opens (or creates) a SQLite database at path and ensures the kv table exists.
 //
 // It is NewContext with a background context, kept for callers that have
 // none to offer.
-func New(path string) (*Store, error) {
-	return NewContext(context.Background(), path)
+func New(path string, opts ...Option) (*Store, error) {
+	return NewContext(context.Background(), path, opts...)
 }
 
 // NewContext opens (or creates) a SQLite database at path and ensures the
@@ -36,26 +56,54 @@ func New(path string) (*Store, error) {
 // refuse and an offline context does not restrict it. ctx bounds the
 // migration statements, and the context-aware shape is what lets kv.Open
 // route every shipped driver through one registration path.
-func NewContext(ctx context.Context, path string) (*Store, error) {
-	db, err := sqldb.Open(sqldb.Options{Path: path})
+//
+// The schema statements run under at least sqldb.DefaultBusyTimeout. With
+// a shorter WithBusyTimeout the store then reopens the file, so every
+// pooled connection carries the shorter timeout.
+func NewContext(ctx context.Context, path string, opts ...Option) (*Store, error) {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
+	call := o.busyTimeout
+	if call <= 0 {
+		call = sqldb.DefaultBusyTimeout
+	}
+	setup := max(call, sqldb.DefaultBusyTimeout)
+	db, err := sqldb.Open(sqldb.Options{Path: path, BusyTimeout: setup})
 	if err != nil {
 		return nil, fmt.Errorf("sqlite kv: open: %w", err)
 	}
+	if err := ensureSchema(ctx, db); err != nil {
+		db.Close()
+		return nil, err
+	}
+	// An in-memory database is private to its connection: reopening would
+	// lose the schema, and no other process can hold its lock anyway.
+	if call < setup && !strings.HasPrefix(path, ":memory:") {
+		db.Close()
+		if db, err = sqldb.Open(sqldb.Options{Path: path, BusyTimeout: call}); err != nil {
+			return nil, fmt.Errorf("sqlite kv: open: %w", err)
+		}
+	}
+	return &Store{db: db}, nil
+}
+
+// ensureSchema creates the kv table and its expiry index if missing.
+func ensureSchema(ctx context.Context, db *sql.DB) error {
 	if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS kv (
 		key   TEXT PRIMARY KEY,
 		value BLOB NOT NULL,
 		expires_at INTEGER
 	)`); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("sqlite kv: migrate: %w", err)
+		return fmt.Errorf("sqlite kv: migrate: %w", err)
 	}
 	if _, err := db.ExecContext(ctx,
 		`CREATE INDEX IF NOT EXISTS idx_kv_expires ON kv(expires_at) WHERE expires_at IS NOT NULL`,
 	); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("sqlite kv: index: %w", err)
+		return fmt.Errorf("sqlite kv: index: %w", err)
 	}
-	return &Store{db: db}, nil
+	return nil
 }
 
 func (s *Store) Put(ctx context.Context, key string, value []byte) error {

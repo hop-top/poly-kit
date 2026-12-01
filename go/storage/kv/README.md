@@ -20,7 +20,7 @@ streamed objects (`go/storage/blob`) or credentials (`go/storage/secret`).
 | [`badger`](badger/README.md) | `hop.top/kit/go/storage/kv/badger` | `Path` (dir) | yes | high write throughput, Go-only readers |
 | [`memory`](memory/README.md) | `hop.top/kit/go/storage/kv/memory` | none (`memory.WithMaxBytes` in code) | yes | in-process cache; bounded, emptied on restart |
 | [`etcd`](etcd/README.md) | `hop.top/kit/go/storage/kv/etcd` | `Endpoints`, `Prefix`; `Username`, `Password`, `TLS` for auth | no | coordination data on an existing cluster |
-| [`sqlite`](sqlite/README.md) | `hop.top/kit/go/storage/kv/sqlite` | `Path` (file) | yes | default; one file, cross-language readable |
+| [`sqlite`](sqlite/README.md) | `hop.top/kit/go/storage/kv/sqlite` | `Path` (file), `BusyTimeout` (ms) | yes | default; one file, cross-language readable |
 | [`tidb`](tidb/README.md) | `hop.top/kit/go/storage/kv/tidb` | `DSN`, `Table` (default `kv`) | no | MySQL-compatible server already provisioned |
 
 ## Quick start

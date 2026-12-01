@@ -12,6 +12,6 @@ func init() {
 		if cfg.Path == "" {
 			return nil, fmt.Errorf("kv: sqlite backend requires Path")
 		}
-		return NewContext(ctx, cfg.Path)
+		return NewContext(ctx, cfg.Path, WithBusyTimeout(cfg.BusyTimeout))
 	})
 }
