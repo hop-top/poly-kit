@@ -1291,6 +1291,8 @@ Differences from Go, all from `sqlite3`:
 `sqldb.migrate(conn, table, {1: "...", 2: "..."})` applies every version
 once, ascending. Each version claims its row under `BEGIN IMMEDIATE`
 before running, so processes migrating one file at once apply it once.
+Like opening, migrating waits at least 5000 ms on another process's lock
+whatever `busy_timeout` the connection has, and restores it afterwards.
 
 ### kv
 

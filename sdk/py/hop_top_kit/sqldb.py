@@ -309,6 +309,12 @@ def migrate(conn: sqlite3.Connection, table: str, migrations: Mapping[int, str])
     :func:`open` returns it). A migration may hold several statements, but
     not its own ``BEGIN`` or ``COMMIT``.
 
+    Migrations are setup, like :func:`open`'s: they run with the
+    connection's busy timeout raised to at least
+    :data:`DEFAULT_BUSY_TIMEOUT_MS`, so processes migrating one new file at
+    once wait for each other however short ``Options.busy_timeout`` is. The
+    connection's own timeout is restored before this returns.
+
     Raises:
         SqlDbError: *table* is not a plain identifier, or a migration fails;
             the failed version is rolled back and earlier ones stay applied.
@@ -318,6 +324,20 @@ def migrate(conn: sqlite3.Connection, table: str, migrations: Mapping[int, str])
     if conn.in_transaction:
         raise SqlDbError("sqldb: migrate: connection has an open transaction")
 
+    try:
+        prev = conn.execute("PRAGMA busy_timeout").fetchone()[0]
+        if prev < DEFAULT_BUSY_TIMEOUT_MS:
+            conn.execute(f"PRAGMA busy_timeout={DEFAULT_BUSY_TIMEOUT_MS}").fetchall()
+    except sqlite3.Error as err:
+        raise SqlDbError(f"sqldb: migrate: busy_timeout: {err}") from err
+    try:
+        _migrate(conn, table, migrations)
+    finally:
+        if prev < DEFAULT_BUSY_TIMEOUT_MS:
+            conn.execute(f"PRAGMA busy_timeout={prev}").fetchall()
+
+
+def _migrate(conn: sqlite3.Connection, table: str, migrations: Mapping[int, str]) -> None:
     try:
         conn.execute(
             f"CREATE TABLE IF NOT EXISTS {table} "
