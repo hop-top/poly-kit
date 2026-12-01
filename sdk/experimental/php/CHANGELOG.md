@@ -2,10 +2,14 @@
 
 ## [0.5.0-alpha.8](https://github.com/hop-top/poly-kit/compare/kit-php/v0.5.0-alpha.7...kit-php/v0.5.0-alpha.8) (2026-12-01)
 
+The hop-top team is happy to announce Kit's PHP SDK 0.5.0-alpha.8. This release includes new features.
+
 
 ### Features
 
 * **sdk/py:** kv port on sqldb, cross-language kv gate ([795bf03](https://github.com/hop-top/poly-kit/commit/795bf03a0edb3db2d82140cd8f337a750a4faa5c))
+
+Full diff: [kit-php/v0.5.0-alpha.7...kit-php/v0.5.0-alpha.8](https://github.com/hop-top/poly-kit/compare/kit-php/v0.5.0-alpha.7...kit-php/v0.5.0-alpha.8)
 
 ## [0.5.0-alpha.7](https://github.com/hop-top/poly-kit/compare/kit-php/v0.5.0-alpha.6...kit-php/v0.5.0-alpha.7) (2026-11-28)
 
