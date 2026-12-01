@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.5.0-alpha.12](https://github.com/hop-top/poly-kit/compare/kit-py/v0.5.0-alpha.11...kit-py/v0.5.0-alpha.12) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **sdk/py:** hosted key (LLM_API_KEY, <SCHEME>_API_KEY) no longer lent to custom endpoints
+* **sdk/py:** parse_uri decodes %XX in model and params; repeated base_url/credential params rejected; apply_api_key no longer refuses keys holding & ? #.
+
+### Features
+
+* **kv:** busy timeout on Config, Go and Python ([e878c89](https://github.com/hop-top/poly-kit/commit/e878c89caea7fd32b35ba779dee12f87b3367b59))
+* **sdk/py:** decode provider URIs, add typed Spec ([f8b993b](https://github.com/hop-top/poly-kit/commit/f8b993b4668a0fd43973b28e5c5f577cd77f88f8))
+* **sdk/py:** kv compare-and-swap and bounded int64 increment ([b86d2db](https://github.com/hop-top/poly-kit/commit/b86d2db11a41895b954b93ea8855381d000fd986))
+* **sdk/py:** kv port on sqldb, cross-language kv gate ([795bf03](https://github.com/hop-top/poly-kit/commit/795bf03a0edb3db2d82140cd8f337a750a4faa5c))
+* **sdk/py:** sqldb port on stdlib sqlite3 ([16352f3](https://github.com/hop-top/poly-kit/commit/16352f3582b87744cc0c30c6023bd55b74992b16))
+
+
+### Bug Fixes
+
+* **sdk/py:** bind openai-family hosted key to default endpoint ([d73d12d](https://github.com/hop-top/poly-kit/commit/d73d12dbc3bf0d36b783bf7e4a363541fdee8b4e))
+* **sdk/py:** kv open outwaits a short busy timeout ([704f12b](https://github.com/hop-top/poly-kit/commit/704f12b4045d6815e306a31fd83a22f5552bdb65))
+* **sdk/py:** kv positive ttl always expires, non-finite ttl refused ([989719d](https://github.com/hop-top/poly-kit/commit/989719dd1ea0143a7635c6c13f0d487b965dfa4d))
+* **sdk/py:** sqldb migrate outwaits a short busy timeout ([03c4b8b](https://github.com/hop-top/poly-kit/commit/03c4b8be713d6d76ed3e0198e6eb34caac6e10a9))
+* **sdk/py:** sqldb open outwaits a short busy timeout ([ccc4df3](https://github.com/hop-top/poly-kit/commit/ccc4df33f863c36b0fbcdba360c62095d7d65ae6))
+
+
+### Performance
+
+* **sdk/py:** lazy package init ([a5bb859](https://github.com/hop-top/poly-kit/commit/a5bb859393b065100a8c07e1f90bf6b3d7006698))
+
 ## [0.5.0-alpha.11](https://github.com/hop-top/poly-kit/compare/kit-py/v0.5.0-alpha.10...kit-py/v0.5.0-alpha.11) (2026-11-28)
 
 The hop-top team is happy to announce Kit's Python SDK 0.5.0-alpha.11. This release includes new features and bug fixes.
