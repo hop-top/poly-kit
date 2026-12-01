@@ -1,6 +1,7 @@
 package util
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -195,4 +196,34 @@ func TestParseSince_Convenience(t *testing.T) {
 	got, err := ParseSince("1 day ago")
 	require.NoError(t, err)
 	assert.False(t, got.IsZero())
+}
+
+// TestParseSince_HugeSubDayCounts: a count whose Duration overflows int64
+// must error, not wrap into the future.
+func TestParseSince_HugeSubDayCounts(t *testing.T) {
+	now := time.Date(2026, 4, 19, 12, 0, 0, 0, time.UTC)
+
+	for _, in := range []string{
+		"3000000h", "3000000 hours ago",
+		"160000000m", "160000000 minutes ago",
+		"10000000000s", "10000000000 seconds ago",
+	} {
+		t.Run(in, func(t *testing.T) {
+			got, err := ParseSinceAt(in, now)
+			require.Error(t, err, "input %q gave %s", in, got)
+			if strings.Contains(in, " ") {
+				// the compact forms fall through to later parsers, which
+				// report their own error
+				assert.Contains(t, err.Error(), "out of range")
+			}
+		})
+	}
+
+	for _, in := range []string{"2562047h", "153722867m", "9223372036s"} {
+		t.Run(in, func(t *testing.T) {
+			got, err := ParseSinceAt(in, now)
+			require.NoError(t, err)
+			assert.True(t, got.Before(now), "input %q gave %s", in, got)
+		})
+	}
 }

@@ -3,6 +3,7 @@ package util
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -52,6 +53,16 @@ func ParseSinceAt(s string, now time.Time) (time.Time, error) {
 	return parseNatural(s, now)
 }
 
+// addDuration returns now moved by sign*n*unit. It errors when n*unit
+// overflows time.Duration (int64 nanoseconds) instead of wrapping into the
+// wrong direction.
+func addDuration(now time.Time, sign, n int, unit time.Duration) (time.Time, error) {
+	if int64(n) > math.MaxInt64/int64(unit) {
+		return time.Time{}, fmt.Errorf("timeutil: count %d out of range", n)
+	}
+	return now.Add(time.Duration(sign) * time.Duration(n) * unit), nil
+}
+
 func parseRelative(s string, now time.Time) (time.Time, error) {
 	s = strings.TrimSuffix(s, " ago")
 	parts := strings.SplitN(s, " ", 2)
@@ -65,11 +76,11 @@ func parseRelative(s string, now time.Time) (time.Time, error) {
 	unit := strings.TrimSuffix(parts[1], "s") // normalize plural
 	switch unit {
 	case "second":
-		return now.Add(-time.Duration(n) * time.Second), nil
+		return addDuration(now, -1, n, time.Second)
 	case "minute":
-		return now.Add(-time.Duration(n) * time.Minute), nil
+		return addDuration(now, -1, n, time.Minute)
 	case "hour":
-		return now.Add(-time.Duration(n) * time.Hour), nil
+		return addDuration(now, -1, n, time.Hour)
 	case "day":
 		return now.AddDate(0, 0, -n), nil
 	case "week":
@@ -106,11 +117,11 @@ func parseShort(s string, now time.Time) (time.Time, error) {
 	}
 	switch suffix {
 	case 's':
-		return now.Add(-time.Duration(n) * time.Second), nil
+		return addDuration(now, -1, n, time.Second)
 	case 'm':
-		return now.Add(-time.Duration(n) * time.Minute), nil
+		return addDuration(now, -1, n, time.Minute)
 	case 'h':
-		return now.Add(-time.Duration(n) * time.Hour), nil
+		return addDuration(now, -1, n, time.Hour)
 	case 'd':
 		return now.AddDate(0, 0, -n), nil
 	case 'w':

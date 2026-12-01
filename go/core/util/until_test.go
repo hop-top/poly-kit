@@ -1,6 +1,7 @@
 package util
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -384,6 +385,37 @@ func TestParseUntil_ErrorKinds(t *testing.T) {
 			_, err := ParseUntilAt(tt.input, now)
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tt.want, "input: %q", tt.input)
+		})
+	}
+}
+
+// TestParseUntil_HugeSubDayCounts: a count whose Duration overflows int64
+// must error, not wrap into the past.
+func TestParseUntil_HugeSubDayCounts(t *testing.T) {
+	now := time.Date(2026, 4, 19, 12, 0, 0, 0, time.UTC)
+
+	for _, in := range []string{
+		"in 3000000h", "in 3000000 hours", "+3000000h", "in 3000000 h",
+		"in 160000000m", "in 160000000 minutes", "+160000000m",
+		"in 10000000000s", "in 10000000000 seconds", "+10000000000s",
+	} {
+		t.Run(in, func(t *testing.T) {
+			got, err := ParseUntilAt(in, now)
+			require.Error(t, err, "input %q gave %s", in, got)
+			if strings.Contains(in, " ") {
+				// the compact forms fall through to later parsers, which
+				// report their own error
+				assert.Contains(t, err.Error(), "out of range")
+			}
+		})
+	}
+
+	// the largest representable counts still work, and land in the future
+	for _, in := range []string{"in 2562047h", "in 153722867m", "in 9223372036s"} {
+		t.Run(in, func(t *testing.T) {
+			got, err := ParseUntilAt(in, now)
+			require.NoError(t, err)
+			assert.True(t, got.After(now), "input %q gave %s", in, got)
 		})
 	}
 }
