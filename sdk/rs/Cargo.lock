@@ -1282,7 +1282,7 @@ dependencies = [
 
 [[package]]
 name = "hop-top-kit"
-version = "0.5.0-alpha.10"
+version = "0.5.0-alpha.11"
 dependencies = [
  "axum",
  "base64 0.23.1",
