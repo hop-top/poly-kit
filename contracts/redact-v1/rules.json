@@ -2400,6 +2400,21 @@
             "\\.bbclass$",
             "\\.inc$"
           ]
+        },
+        {
+          "description": "kit: values that name a secret: Terraform references, file names",
+          "regexes": [
+            "^(?:(?:var|local|module|data)\\.[a-z_][\\w.-]*|[a-z][a-z0-9]*_[a-z0-9_]+\\.[\\w-]+\\.[a-z_]\\w*(?:\\.[a-z_]\\w*)*)$",
+            "^[a-z0-9][a-z0-9_.-]*\\.(?:pem|key|crt|cer|csr|der|p12|pfx|jks|keystore|json|ya?ml|toml|ini|conf|cfg|txt|env|asc|gpg|pub|secret)$"
+          ]
+        },
+        {
+          "description": "kit: names that hold a reference, with a reference value",
+          "regex_target": "match",
+          "regexes": [
+            "^(?i)[\\w.-]*(?:existing[_.-]?secret(?:[\\w.-]*key)?|secret[_.-]?(?:name|ref|key[_.-]?ref))[\\s'\"]{0,3}(?::{1,3}=?|=>?|\\?=)[\\x60'\"\\s=]{0,5}(?-i:[a-z0-9]+(?:[-.][a-z0-9]+)+)(?:[\\x60'\"\\s;]|\\\\[nr])?$",
+            "^(?i)[\\w.-]*?(?:env(?:[_.-]?var(?:iable)?)?|var(?:iable)?)(?:[_.-]?name)?[\\s'\"]{0,3}(?::{1,3}=?|=>?|\\?=)[\\x60'\"\\s=]{0,5}(?-i:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)(?:[\\x60'\"\\s;]|\\\\[nr])?$"
+          ]
         }
       ],
       "distinctive": false

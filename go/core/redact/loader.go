@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 
@@ -66,29 +68,80 @@ type gitleaksRule struct {
 
 // corpusPatch is a kit-side fix to the vendored corpus, applied at
 // load time so the vendored file stays verbatim. rule "" targets the
-// global allowlists.
+// global allowlists. A patch either rewrites old to new in an
+// allowlist regex, or, with add set, appends add to the rule's
+// allowlists.
 type corpusPatch struct {
 	rule, old, new string
+	add            *AllowlistSpec
 }
 
+// Pieces of a generic-api-key match, for the reference allowlist: the
+// operator and the characters around the value, as the rule matches
+// them.
+const (
+	refOp   = `[\s'"]{0,3}(?::{1,3}=?|=>?|\?=)[\x60'"\s=]{0,5}`
+	refTerm = `(?:[\x60'"\s;]|\\[nr])?`
+)
+
 // gitleaksPatches close upstream allowlist entries that exempt live
-// secrets. A patch whose text is absent (a custom corpus, a refreshed
-// upstream) is skipped; TestGitleaksPatchesApply pins the vendored one.
+// secrets, and let generic-api-key keep values that name a secret
+// rather than hold one. A rewrite whose text is absent (a custom
+// corpus, a refreshed upstream) or an addition whose rule is absent is
+// skipped; TestGitleaksPatchesApply pins the vendored corpus.
 var gitleaksPatches = []corpusPatch{
 	// The alternation escaped its anchors: any secret containing
 	// "false" anywhere was exempt.
-	{"", `(?i)^true|false|null$`, `(?i)^(?:true|false|null)$`},
+	{rule: "", old: `(?i)^true|false|null$`, new: `(?i)^(?:true|false|null)$`},
 	// "author" also matches "Authorization"; "primary key" names real
 	// credentials (Azure storage PrimaryKey).
-	{"generic-api-key", `|author|X-MS-Exchange-Organization-Auth|`, `|X-MS-Exchange-Organization-Auth|`},
-	{"generic-api-key", `|natural|primary|pub(?:lic)?|`, `|natural|pub(?:lic)?|`},
+	{rule: "generic-api-key", old: `|author|X-MS-Exchange-Organization-Auth|`, new: `|X-MS-Exchange-Organization-Auth|`},
+	{rule: "generic-api-key", old: `|natural|primary|pub(?:lic)?|`, new: `|natural|pub(?:lic)?|`},
+	// Values that are references by their shape alone: a Terraform
+	// reference (var.x, data.x.y.z, a resource attribute) and a
+	// lower-case file name with a key, certificate or config extension.
+	// A mixed-case random stem stays a secret.
+	{rule: "generic-api-key", add: &AllowlistSpec{
+		Description: "kit: values that name a secret: Terraform references, file names",
+		Regexes: []string{
+			`^(?:(?:var|local|module|data)\.[a-z_][\w.-]*|[a-z][a-z0-9]*_[a-z0-9_]+\.[\w-]+\.[a-z_]\w*(?:\.[a-z_]\w*)*)$`,
+			`^[a-z0-9][a-z0-9_.-]*\.(?:pem|key|crt|cer|csr|der|p12|pfx|jks|keystore|json|ya?ml|toml|ini|conf|cfg|txt|env|asc|gpg|pub|secret)$`,
+		},
+	}},
+	// Names that by convention hold a reference, with a value of the
+	// referenced kind: a Kubernetes Secret name (lower-case RFC 1123,
+	// two parts or more) under existingSecret, secretName, secretRef or
+	// secretKeyRef; an environment variable name under *_env, *EnvVar,
+	// *_var_name. Any other value under these names is still a secret.
+	{rule: "generic-api-key", add: &AllowlistSpec{
+		Description: "kit: names that hold a reference, with a reference value",
+		RegexTarget: "match",
+		Regexes: []string{
+			`^(?i)[\w.-]*(?:existing[_.-]?secret(?:[\w.-]*key)?|secret[_.-]?(?:name|ref|key[_.-]?ref))` +
+				refOp + `(?-i:[a-z0-9]+(?:[-.][a-z0-9]+)+)` + refTerm + `$`,
+			`^(?i)[\w.-]*?(?:env(?:[_.-]?var(?:iable)?)?|var(?:iable)?)(?:[_.-]?name)?` +
+				refOp + `(?-i:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)` + refTerm + `$`,
+		},
+	}},
 }
 
-// applyPatches rewrites allowlist regexes in place and returns how
-// many patches found their text.
+// applyPatches rewrites allowlist regexes in place, appends added
+// allowlists a rule does not hold yet, and returns how many patches
+// changed something.
 func applyPatches(global []AllowlistSpec, rules []RuleSpec, patches []corpusPatch) int {
 	applied := 0
 	for _, p := range patches {
+		if p.add != nil {
+			for i := range rules {
+				if rules[i].ID == p.rule && !slices.ContainsFunc(rules[i].Allowlists, func(a AllowlistSpec) bool {
+					return reflect.DeepEqual(a, *p.add)
+				}) {
+					rules[i].Allowlists = append(rules[i].Allowlists, p.add.clone())
+					applied++
+				}
+			}
+			continue
+		}
 		lists := global
 		if p.rule != "" {
 			lists = nil
