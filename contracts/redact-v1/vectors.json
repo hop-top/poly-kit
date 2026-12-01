@@ -2482,6 +2482,99 @@
       "output": "api_key = ${API_KEY}"
     },
     {
+      "name": "default-generic-colon-prefixed-redacted",
+      "note": "an assignment glued to a colon is still an assignment",
+      "strategy": "tag",
+      "input": "db:password=\u005ax81kQ0vT2mN7pLw",
+      "findings": [
+        {
+          "rule": "generic-api-key",
+          "start": 12,
+          "end": 28
+        }
+      ],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 12,
+          "end": 28
+        }
+      ],
+      "output": "db:password=<generic-api-key>"
+    },
+    {
+      "name": "default-generic-name-shaped-value-under-password-redacted",
+      "note": "the shape of a Kubernetes object name, under password: a value",
+      "strategy": "tag",
+      "input": "  password: db-credentials-2024\n",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 12,
+          "end": 31
+        }
+      ],
+      "output": "  password: <generic-api-key>\n"
+    },
+    {
+      "name": "default-generic-random-under-secret-name-redacted",
+      "note": "Scan exempts secretName (upstream allowlist); Apply redacts a random value under it",
+      "strategy": "tag",
+      "input": "  secretName: \u0048q7Lz2Vx9Kp4Wm1Rt6Bn3Cs8Dj5Fy0Gu2Ea7Io4\n",
+      "findings": [],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 14,
+          "end": 53
+        }
+      ],
+      "output": "  secretName: <generic-api-key>\n"
+    },
+    {
+      "name": "default-generic-random-stem-with-extension-redacted",
+      "note": "a mixed-case random stem is a secret, extension or not",
+      "strategy": "tag",
+      "input": "client_secret: \"\u0042x7Kq2Wz9Lm4.pem\"\n",
+      "findings": [
+        {
+          "rule": "generic-api-key",
+          "start": 16,
+          "end": 32
+        }
+      ],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 16,
+          "end": 32
+        }
+      ],
+      "output": "client_secret: \"<generic-api-key>\"\n"
+    },
+    {
+      "name": "default-generic-env-shaped-value-under-key-redacted",
+      "note": "upper-case underscored value under a name that is no variable reference",
+      "strategy": "tag",
+      "input": "SECRET_KEY=\u00517_ZK2M_W9XR_4TPL\n",
+      "findings": [
+        {
+          "rule": "generic-api-key",
+          "start": 11,
+          "end": 28
+        }
+      ],
+      "spans": [
+        {
+          "rule": "generic-api-key",
+          "start": 11,
+          "end": 28
+        }
+      ],
+      "output": "SECRET_KEY=<generic-api-key>\n"
+    },
+    {
       "name": "default-distinctive-airtable-pat-without-keyword",
       "strategy": "tag",
       "input": "a p\u0061tZq9Lm2Wx7Rt4Vb.0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef b",
