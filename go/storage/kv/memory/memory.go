@@ -88,15 +88,24 @@ func (s *Store) Put(ctx context.Context, key string, value []byte) error {
 }
 
 // PutWithTTL stores value under key until ttl has passed. A ttl of
-// zero or less stores it with no expiry, as Put does.
+// zero or less stores it already expired, as the sqlite backend does:
+// it replaces any entry under key and reads as absent.
 func (s *Store) PutWithTTL(ctx context.Context, key string, value []byte, ttl time.Duration) error {
-	return s.put(ctx, key, value, ttl)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return ErrClosed
+	}
+	return s.putExpiringLocked(key, value, ttl)
 }
 
 // PutIfAbsentWithTTL stores value under key until ttl has passed, unless
 // a live entry already holds the key, and reports whether it stored. The
 // check and the write happen under one lock. A ttl of zero or less
-// stores with no expiry.
+// stores it already expired, as [Store.PutWithTTL] does.
 func (s *Store) PutIfAbsentWithTTL(ctx context.Context, key string, value []byte, ttl time.Duration) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
@@ -112,7 +121,7 @@ func (s *Store) PutIfAbsentWithTTL(ctx context.Context, key string, value []byte
 		}
 		s.remove(el)
 	}
-	return true, s.putLocked(key, value, ttl)
+	return true, s.putExpiringLocked(key, value, ttl)
 }
 
 func (s *Store) put(ctx context.Context, key string, value []byte, ttl time.Duration) error {
@@ -199,7 +208,25 @@ func (s *Store) liveLocked(key string) *entry {
 	return e
 }
 
-// putLocked stores the entry; s.mu is held and the store is open.
+// putExpiringLocked is the write of the two TTL puts: putLocked for a
+// positive ttl; for zero or less, an entry expired on arrival, which
+// replaces any entry under key and, being dropped at once, holds no
+// space and evicts nothing. s.mu is held and the store is open.
+func (s *Store) putExpiringLocked(key string, value []byte, ttl time.Duration) error {
+	if ttl > 0 {
+		return s.putLocked(key, value, ttl)
+	}
+	if e := (&entry{key: key, value: value}); e.cost() > s.maxBytes {
+		return ErrValueTooLarge
+	}
+	if el, ok := s.items[key]; ok {
+		s.remove(el)
+	}
+	return nil
+}
+
+// putLocked stores the entry (zero or less: no expiry); s.mu is held
+// and the store is open.
 func (s *Store) putLocked(key string, value []byte, ttl time.Duration) error {
 	e := &entry{key: key, value: append([]byte(nil), value...)}
 	if ttl > 0 {

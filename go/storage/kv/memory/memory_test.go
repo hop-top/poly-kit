@@ -3,6 +3,7 @@ package memory_test
 import (
 	"context"
 	"errors"
+	"math"
 	"reflect"
 	"sync"
 	"testing"
@@ -67,6 +68,36 @@ func TestTTLExpiry(t *testing.T) {
 	}
 	if keys, _ := s.List(ctx, ""); len(keys) != 0 {
 		t.Fatalf("List shows expired keys: %v", keys)
+	}
+}
+
+// A ttl of zero or less stores the entry already expired, as sqlite
+// does (contracts/kv-v1/ttl.json): it replaces what the key held and,
+// in a full store, evicts no live entry to make room for itself.
+func TestNonPositiveTTLStoresExpired(t *testing.T) {
+	ctx := context.Background()
+	for _, ttl := range []time.Duration{0, -time.Nanosecond, time.Duration(math.MinInt64)} {
+		// Two 5-byte entries fill the budget.
+		s := memory.New(memory.WithMaxBytes(10))
+		_ = s.Put(ctx, "a", []byte("vvvv"))
+		_ = s.Put(ctx, "b", []byte("vvvv"))
+		if err := s.PutWithTTL(ctx, "a", []byte("xxxx"), ttl); err != nil {
+			t.Fatalf("ttl %v: %v", ttl, err)
+		}
+		if err := s.PutWithTTL(ctx, "c", []byte("xxxx"), ttl); err != nil {
+			t.Fatalf("ttl %v: %v", ttl, err)
+		}
+		ok, err := s.PutIfAbsentWithTTL(ctx, "d", []byte("xxxx"), ttl)
+		if err != nil || !ok {
+			t.Fatalf("ttl %v: PutIfAbsentWithTTL = %v, %v; want true", ttl, ok, err)
+		}
+		keys, _ := s.List(ctx, "")
+		if want := []string{"b"}; !reflect.DeepEqual(keys, want) {
+			t.Fatalf("ttl %v: keys = %v, want %v", ttl, keys, want)
+		}
+		if err := s.PutWithTTL(ctx, "e", []byte("0123456789"), ttl); !errors.Is(err, memory.ErrValueTooLarge) {
+			t.Fatalf("ttl %v: oversized err = %v, want ErrValueTooLarge", ttl, err)
+		}
 	}
 }
 
