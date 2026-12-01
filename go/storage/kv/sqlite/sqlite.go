@@ -19,6 +19,26 @@ import (
 type Store struct {
 	db     *sql.DB
 	writes atomic.Int64
+	// gate admits one of this process's writers to SQLite at a time.
+	// SQLite's busy handler polls with a growing sleep (up to 100 ms per
+	// try) rather than queueing, so under steady in-process contention a
+	// writer that has backed off can miss every free moment until its
+	// busy timeout ends, while writers that just arrived retry within a
+	// millisecond. Waiting here instead, writers take turns (blocked
+	// senders on a channel are served in order) and honor ctx; the busy
+	// timeout still governs waits on other processes.
+	gate chan struct{}
+}
+
+// lockWrites waits for this process's turn to write and returns the
+// function that ends it.
+func (s *Store) lockWrites(ctx context.Context) (func(), error) {
+	select {
+	case s.gate <- struct{}{}:
+		return func() { <-s.gate }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // Option configures how New and NewContext open the database.
@@ -86,7 +106,7 @@ func NewContext(ctx context.Context, path string, opts ...Option) (*Store, error
 			return nil, fmt.Errorf("sqlite kv: open: %w", err)
 		}
 	}
-	return &Store{db: db}, nil
+	return &Store{db: db, gate: make(chan struct{}, 1)}, nil
 }
 
 // ensureSchema creates the kv table and its expiry index if missing.
@@ -107,7 +127,12 @@ func ensureSchema(ctx context.Context, db *sql.DB) error {
 }
 
 func (s *Store) Put(ctx context.Context, key string, value []byte) error {
-	_, err := s.db.ExecContext(ctx,
+	release, err := s.lockWrites(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	_, err = s.db.ExecContext(ctx,
 		`INSERT OR REPLACE INTO kv (key, value, expires_at) VALUES (?, ?, NULL)`,
 		key, value)
 	if err == nil {
@@ -117,8 +142,13 @@ func (s *Store) Put(ctx context.Context, key string, value []byte) error {
 }
 
 func (s *Store) PutWithTTL(ctx context.Context, key string, value []byte, ttl time.Duration) error {
+	release, err := s.lockWrites(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
 	exp := time.Now().Add(ttl).UnixMilli()
-	_, err := s.db.ExecContext(ctx,
+	_, err = s.db.ExecContext(ctx,
 		`INSERT OR REPLACE INTO kv (key, value, expires_at) VALUES (?, ?, ?)`,
 		key, value, exp)
 	if err == nil {
@@ -132,6 +162,11 @@ func (s *Store) PutWithTTL(ctx context.Context, key string, value []byte, ttl ti
 // statement does the check and the write: an expired row is taken over, a
 // live one (including one with no expiry) is left alone.
 func (s *Store) PutIfAbsentWithTTL(ctx context.Context, key string, value []byte, ttl time.Duration) (bool, error) {
+	release, err := s.lockWrites(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer release()
 	now := time.Now().UnixMilli()
 	res, err := s.db.ExecContext(ctx,
 		`INSERT INTO kv (key, value, expires_at) VALUES (?, ?, ?)
@@ -158,11 +193,15 @@ func (s *Store) PutIfAbsentWithTTL(ctx context.Context, key string, value []byte
 // the file: a value expectation is an UPDATE matching the live row's
 // bytes, an absent expectation the insert PutIfAbsentWithTTL uses.
 func (s *Store) CompareAndSwap(ctx context.Context, key string, old []byte, exists bool, value []byte, ttl time.Duration) (bool, error) {
+	release, err := s.lockWrites(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer release()
 	now := time.Now().UnixMilli()
 	exp := expiresAt(now, ttl)
 	value = nonNil(value)
 	var res sql.Result
-	var err error
 	if exists {
 		res, err = s.db.ExecContext(ctx,
 			`UPDATE kv SET value = ?, expires_at = ?
@@ -195,6 +234,11 @@ func (s *Store) CompareAndSwap(ctx context.Context, key string, old []byte, exis
 // One statement could apply the sum, but not report why it did not (a
 // refusal, a non-integer, an overflow) nor the value a refusal leaves.
 func (s *Store) Increment(ctx context.Context, key string, delta, ceiling int64, ttl time.Duration) (int64, bool, error) {
+	release, err := s.lockWrites(ctx)
+	if err != nil {
+		return 0, false, err
+	}
+	defer release()
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return 0, false, err
@@ -286,7 +330,12 @@ func (s *Store) Get(ctx context.Context, key string) ([]byte, bool, error) {
 }
 
 func (s *Store) Delete(ctx context.Context, key string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM kv WHERE key = ?`, key)
+	release, err := s.lockWrites(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	_, err = s.db.ExecContext(ctx, `DELETE FROM kv WHERE key = ?`, key)
 	return err
 }
 

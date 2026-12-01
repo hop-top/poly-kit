@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -215,5 +216,53 @@ func TestProcessesOpeningNewFileWithShortBusyTimeout(t *testing.T) {
 		if len(failed) > 0 {
 			t.Fatalf("round %d: %d of %d openers failed; first: %s", round, len(failed), openProcs, failed[0])
 		}
+	}
+}
+
+// TestInProcessWritersTakeTurns: writers in one process queue for the
+// store's write turn instead of polling SQLite's busy handler, so even a
+// 1ms busy timeout never fails one of them. Without the queue, the busy
+// handler's backoff lets some writers lose every race until the timeout.
+func TestInProcessWritersTakeTurns(t *testing.T) {
+	s := openConfig(t, filepath.Join(t.TempDir(), "kv.db"), 1)
+	ctx := context.Background()
+	const workers, each = 8, 50
+	var wg sync.WaitGroup
+	errs := make(chan error, workers*each*3)
+	for w := range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			key := fmt.Sprintf("w%d", w)
+			for range each {
+				if _, _, err := s.Increment(ctx, "n", 1, kv.NoCeiling, 0); err != nil {
+					errs <- fmt.Errorf("increment: %w", err)
+				}
+				if err := s.Put(ctx, key, []byte("v")); err != nil {
+					errs <- fmt.Errorf("put: %w", err)
+				}
+				if _, err := s.CompareAndSwap(ctx, key, []byte("v"), true, []byte("w"), 0); err != nil {
+					errs <- fmt.Errorf("compare-and-swap: %w", err)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	failed := 0
+	for err := range errs {
+		if failed++; failed <= 3 {
+			t.Error(err)
+		}
+	}
+	if failed > 0 {
+		t.Fatalf("%d of %d writes failed under a 1ms busy timeout", failed, workers*each*3)
+	}
+	v, _, err := s.Get(ctx, "n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprint(workers * each); string(v) != want {
+		t.Errorf("counter = %s, want %s", v, want)
 	}
 }

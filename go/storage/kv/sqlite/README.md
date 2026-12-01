@@ -10,6 +10,7 @@ opened through `go/storage/sqldb`. Wrong package for write-heavy Go-only state (
 - `kv.Config{Backend: "sqlite", Path: "cache.db"}` after a blank import of this package; `Path` is required. `BusyTimeout` (or `WithBusyTimeout` on `New`) bounds each call's wait on another process's lock in milliseconds (zero: 5000); opening still waits at least 5000 ms, so many processes can open one new file at once
 - `PutWithTTL`: `*Store` is a `kv.TTLStore`; expired rows are swept lazily on writes. The only cross-language `kv` backend.
 - counters or values several processes update: `*Store` is a `kv.CompareAndSwapper` (one `UPDATE`/upsert statement) and `kv.Incrementer` (one `BEGIN IMMEDIATE` transaction), atomic across processes sharing the file under WAL
+- many goroutines writing through one `*Store`: they take turns inside the process (in arrival order, honoring ctx) instead of polling SQLite's busy handler, so none waits out the busy timeout behind its neighbours; the timeout governs waits on other processes only
 
 ## Quick start
 
