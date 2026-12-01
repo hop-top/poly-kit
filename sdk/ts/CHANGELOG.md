@@ -6,6 +6,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.5.0-alpha.14](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.13...kit-ts/v0.5.0-alpha.14) (2026-12-01)
 
+The hop-top team is happy to announce Kit's TS SDK 0.5.0-alpha.14. This release includes new features and bug fixes.
+
 
 ### ⚠ BREAKING CHANGES
 
@@ -21,6 +23,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Bug Fixes
 
 * **sdk/ts:** bind openai-family hosted key to default endpoint ([71b15a3](https://github.com/hop-top/poly-kit/commit/71b15a3305824d37e9b3b7583c8d23f2f1f5fdb7))
+
+Full diff: [kit-ts/v0.5.0-alpha.13...kit-ts/v0.5.0-alpha.14](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.13...kit-ts/v0.5.0-alpha.14)
 
 ## [0.5.0-alpha.13](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.12...kit-ts/v0.5.0-alpha.13) (2026-11-28)
 
