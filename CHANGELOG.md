@@ -2,6 +2,8 @@
 
 ## [0.5.0-beta.18](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.17...kit/v0.5.0-beta.18) (2026-12-01)
 
+The hop-top team is happy to announce Kit 0.5.0-beta.18. This release includes new features and bug fixes.
+
 
 ### ⚠ BREAKING CHANGES
 
@@ -52,6 +54,8 @@
 * **sdk/ts:** bind openai-family hosted key to default endpoint ([71b15a3](https://github.com/hop-top/poly-kit/commit/71b15a3305824d37e9b3b7583c8d23f2f1f5fdb7))
 * **storage:** sqldb.Migrate outwaits a short busy timeout ([12132ae](https://github.com/hop-top/poly-kit/commit/12132aec48180cfbcb41dc962d3591a99b2c41ad))
 * **storage:** sqldb.Open outwaits a short busy timeout ([4be8e61](https://github.com/hop-top/poly-kit/commit/4be8e61efeacda355c6da570408f5777400d2634))
+
+Full diff: [kit/v0.5.0-beta.17...kit/v0.5.0-beta.18](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.17...kit/v0.5.0-beta.18)
 
 ## [0.5.0-beta.17](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.16...kit/v0.5.0-beta.17) (2026-11-28)
 
