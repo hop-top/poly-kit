@@ -63,6 +63,7 @@ Non-directory modules: `hop_top_kit.cli` (CLI factory), `hop_top_kit.serve` (ser
 
 ## Contract
 
+- The package init is lazy (PEP 562): `import hop_top_kit.sqlstore` loads that module alone, not Typer, Rich or the LLM stack; `from hop_top_kit import create_app` imports `hop_top_kit.cli` on first use.
 - Five built-in formatters (`json`, `yaml`, `table`, `csv`, `text`), the same set every kit SDK ships.
 - Column order comes from the `columns=` `ColumnSpec` list; `--cols` reorders as well as selects; `header` must equal `key` or `ColumnSpec` raises `ValueError`.
 - Zero rows emits nothing, not even a bare header row.
