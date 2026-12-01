@@ -16,7 +16,7 @@ How a key/value pair written by one SDK's `kv` SQLite backend must bind so that 
 make test-parity-kv
 ```
 
-Runs `TestCrossLang*` in `go/storage/kv/sqlite` with `KV_CROSSLANG=1`; the Go test drives the Rust half (`sdk/rs/tests/kv_crosslang.rs`, feature `kv`) as a `cargo test` subprocess, so both toolchains are required.
+Runs `TestCrossLang*` in `go/storage/kv/sqlite` with `KV_CROSSLANG=1`; the Go test drives the Rust half (`sdk/rs/tests/kv_crosslang.rs`, feature `kv`) as a `cargo test` subprocess and the Python half (`sdk/py/tests/test_kv_crosslang.py`) as a `uv run pytest` subprocess, so Go, Rust and Python toolchains are required. Each pair runs both ways: Go and Rust, Go and Python, Rust and Python.
 
 ## Contract
 
@@ -26,7 +26,7 @@ Runs `TestCrossLang*` in `go/storage/kv/sqlite` with `KV_CROSSLANG=1`; the Go te
 - `list_order`: the expected `ORDER BY key` sequence for the corpus
 - `prefix_scans`: 6 prefix queries with the keys they must return
 
-`ttl.json` pins put-if-absent-with-TTL (`TTLInserter` in Go, `TtlInserter` in Rust) as ordered scenarios replayed against a fresh store: absent is stored, present is refused (value untouched), expired is stored, a live no-expiry entry is refused, keys are independent, an empty value is a live entry. Go memory, sqlite and badger and the Rust `SqliteStore` all replay it (`go test ./go/storage/kv/...`, `cargo test --features kv --test kv_ttl_corpus`); no cross-process step, since the claim is an in-store operation. Expiry uses real time (1 ms TTL, 50 ms sleep) because badger expires at second granularity and no backend takes a clock.
+`ttl.json` pins put-if-absent-with-TTL (`TTLInserter` in Go and Python, `TtlInserter` in Rust) as ordered scenarios replayed against a fresh store: absent is stored, present is refused (value untouched), expired is stored, a live no-expiry entry is refused, keys are independent, an empty value is a live entry. Go memory, sqlite and badger, the Rust `SqliteStore` and the Python `SqliteStore` all replay it (`go test ./go/storage/kv/...`, `cargo test --features kv --test kv_ttl_corpus`, `pytest tests/test_kv_crosslang.py` in `sdk/py`); no cross-process step, since the claim is an in-store operation. Expiry uses real time (1 ms TTL, 50 ms sleep) because badger expires at second granularity and no backend takes a clock.
 
 `atomic.json` pins compare-and-swap (`CompareAndSwapper` in Go) and bounded int64 increment (`Incrementer`) as ordered scenarios in the same form: absent and value expectations, expired = absent, refusals change nothing, the swapped value's ttl, key independence; increment from missing or expired = 0, negative deltas, the ceiling (positive deltas only; a refusal reports the current value and creates nothing), overflow and non-integer errors that change nothing, a ttl that applies only on creation, and increment and compare-and-swap reading each other's bytes. Go memory and sqlite replay it (`internal/atomiccorpus`); `go/storage/kv/sqlite/atomic_test.go` adds the cross-process races (N processes × M increments land exactly N×M; a bounded race accepts exactly the ceiling; one compare-and-swap winner).
 
@@ -45,6 +45,7 @@ The fixtures are edited by hand (int64 fields in `atomic.json` are decimal strin
 
 - `go/storage/kv/sqlite/crosslang_test.go`: Go loader and the cross-process driver
 - `sdk/rs/tests/kv_crosslang.rs`: Rust loader
+- `sdk/py/tests/test_kv_crosslang.py`: Python loader and `ttl.json` replayer
 - `go/storage/kv/internal/ttlcorpus`, `sdk/rs/tests/kv_ttl_corpus.rs`: `ttl.json` replayers
 - `go/storage/kv/internal/atomiccorpus`: `atomic.json` replayer
 - `../httpcache-v1/`: on-store envelope layered on top of `kv`
@@ -53,3 +54,4 @@ The fixtures are edited by hand (int64 fields in `atomic.json` are decimal strin
 
 - [`go/storage/kv/README.md`](../../go/storage/kv/README.md)
 - [`sdk/rs/README.md`](../../sdk/rs/README.md)
+- [Python SDK reference, Storage](../../docs/adopters/reference/py-sdk.md#storage)

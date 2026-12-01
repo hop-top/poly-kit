@@ -61,8 +61,8 @@ Needs `_ "hop.top/kit/go/storage/kv/sqlite"` in the imports; see
   loopback, unix sockets and file backends stay reachable. `Open` supplies
   a background context and connects unpoliced.
 - Keys bind as TEXT in SQLite, never BLOB; a BLOB-bound key silently misses
-  a TEXT-bound one. Corpus:
-  [`contracts/kv-v1/keys.json`](../../../contracts/kv-v1/keys.json). The
+  a TEXT-bound one. Corpus: [`contracts/kv-v1/keys.json`](../../../contracts/kv-v1/keys.json).
+  The Go/Python, Rust/Python and
   Go/Rust cross-process gate is `make test-parity-kv` (`KV_CROSSLANG=1`).
 - `List` returns a set; no `ORDER BY`. Atomic ops treat expired as absent; counters are canonical ASCII decimal (`kv.EncodeInt`/`kv.DecodeInt`); corpora [`ttl.json`, `atomic.json`](../../../contracts/kv-v1/README.md); see [Atomic updates](../../../docs/adopters/concepts/storage-abstractions.md#atomic-updates).
 - Tests: `sqlite` and `badger` run embedded; `etcd` and `tidb` start

@@ -13,11 +13,12 @@ A parity contract, shared corpus or cross-language test pins the SDK's behavior 
 - Guardrails and trust: Path scope, TypeID
 - AI and agents: 12-factor compliance check
 
-## partial (8)
+## partial (9)
 
 The SDK ships a subset: a documented gap, one leg of the capability, or a stub.
 
 - TUI components (CLI and console): parity.json blocks (status, spinner, anim, help, verbosity, streams); ts:tui/ py:tui/ rs:tui/ (progress, bar, spinner, status, confirm, app shell; no list or dialog); php Tui.php is an empty placeholder
+- Key-value store (Config, storage and secrets): make test-parity-kv (Go<->Rs, Go<->Py, Rs<->Py, contracts/kv-v1); rs:kv.rs py:kv.py (SQLite only; etcd/TiDB absent by design)
 - Command surface bridge (Serving and transports): MCP leg only: ts:mcp/bridge.ts py:mcp/bridge.py rs:mcp/bridge.rs php:Mcp/Bridge.php
 - Redaction (Guardrails and trust): make test-parity-redact (Go/Rs); ts:telemetry/redact.ts py:telemetry/redact.py php:Telemetry/Redactor.php cover telemetry only
 - Consent grants (Guardrails and trust): make test-parity-consent (Go/Rs, contracts/consent-v1); ts:telemetry/consent.ts py:telemetry/consent.py php:Telemetry/Consent.php are telemetry consent only
@@ -26,23 +27,23 @@ The SDK ships a subset: a documented gap, one leg of the capability, or a stub.
 - LLM client (AI and agents): make test-parity-llm (Go/Rs/Py/TS, contracts/llm-v1); ts:llm.ts py:llm.py rs:llm/
 - LLM providers (AI and agents): ts:llm-anthropic.ts llm-openai.ts (a Triton client exists in `src/triton/` but is not exported); py:llm_anthropic.py llm_openai.py rs:llm/ (anthropic, openai, google, ollama, triton); ts and py have no Google or Ollama adapter
 
-## unverified (18)
+## unverified (19)
 
 A module exists but nothing in the repo pins it to Go; depth not checked.
 
 - CLI and console: Logging, Shell completion, Flag helpers, Autocorrect, URI scheme handlers, Wizard, Progress events
-- Config, storage and secrets: Layered config, XDG paths, SQLite JSON store
+- Config, storage and secrets: Layered config, XDG paths, SQLite connections, SQLite JSON store
 - Serving and transports: Served middleware
 - Events, jobs and runtime: Event bus, Telemetry
 - Guardrails and trust: Network policy, Delegation safety, Provenance
 - AI and agents: LLM routing, Toolspec
 
-## none (38)
+## none (36)
 
 No module for the capability in the SDK tree.
 
 - CLI and console: Markdown rendering, Config path commands, Fuzzy matching, Process status
-- Config, storage and secrets: Project registry, Key-value store, Blob store, SQLite connections, HTTP cache, Secrets
+- Config, storage and secrets: Project registry, Blob store, HTTP cache, Secrets
 - Serving and transports: Service command group, Transport service seam, REST API toolkit, ConnectRPC, Unix socket, Served authentication, Served observability, Bridge payloads
 - Events, jobs and runtime: Job queue, Notifications, Domain building blocks, Entity sync, Peer mesh
 - Guardrails and trust: Breaker, Event policy engine, Operating mode, Audit log, Identity, Utilities, Avatars

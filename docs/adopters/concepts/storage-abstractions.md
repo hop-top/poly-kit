@@ -95,8 +95,9 @@ binding mismatch, because both sides agree with themselves. The gate that
 crosses the boundary is driven from the shared corpus in
 [`contracts/kv-v1/keys.json`](../../../contracts/kv-v1/keys.json):
 `go/storage/kv/sqlite/crosslang_test.go` writes the corpus and has the Rust
-implementation read it back, and vice versa. It needs both toolchains, so
-it runs in the parity job (`make test-parity-kv`, which sets
+and Python implementations read it back, has each of them write it for Go
+and for the other to read, and checks every pair both ways. It needs all
+three toolchains, so it runs in the parity job (`make test-parity-kv`, which sets
 `KV_CROSSLANG=1`) rather than in `go test ./...`. The remaining cases in
 that file, including the one pinning the key column's storage class,
 always run.

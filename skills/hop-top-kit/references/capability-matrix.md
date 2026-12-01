@@ -41,9 +41,9 @@ Source of truth: [capability parity](https://github.com/hop-top/poly-kit/blob/ne
 | Layered config | done | unverified | unverified | partial | none | make test-parity-config (Go/Rs, contracts/config-v1); rs:config/ lacks PKL wizard and config command; ts:config.ts py:config.py |
 | XDG paths | done | unverified | unverified | partial | none | ts:xdg.ts py:xdg.py rs:xdg/ (home and config home only, rs-sdk.md) |
 | Project registry | done | none | none | none | none | no module in any SDK |
-| Key-value store | done | none | none | partial | none | make test-parity-kv (Go<->Rs, contracts/kv-v1); rs:kv.rs (SQLite only; etcd/TiDB absent by design) |
+| Key-value store | done | none | partial | partial | none | make test-parity-kv (Go<->Rs, Go<->Py, Rs<->Py, contracts/kv-v1); rs:kv.rs py:kv.py (SQLite only; etcd/TiDB absent by design) |
 | Blob store | done | none | none | partial | none | rs:blob/ (local and S3 backends, blobtest port; no cross-language corpus) |
-| SQLite connections | done | none | none | unverified | none | rs:sqldb.rs |
+| SQLite connections | done | none | unverified | unverified | none | rs:sqldb.rs py:sqldb.py |
 | SQLite JSON store | done | unverified | unverified | partial | none | ts:sqlstore.ts py:sqlstore.py rs:sqlstore/ (identity-v1 key derivation covered by rs tests/sqlstore.rs) |
 | HTTP cache | done | none | none | done | none | contracts/httpcache-v1 via rs tests/httpcache_contract.rs; rs:httpcache/ |
 | Secrets | done | none | none | none | none | no secret module in any SDK |

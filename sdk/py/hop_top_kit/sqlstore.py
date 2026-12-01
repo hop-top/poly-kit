@@ -16,6 +16,11 @@ A single ``kv`` table is created on :func:`open`:
 Values are JSON-serialised with :mod:`json` on :meth:`Store.put` and
 deserialised on :meth:`Store.get`.
 
+Not the file format of :mod:`hop_top_kit.kv`, whose table has the same name
+but holds raw bytes (``value BLOB``), the layout every kit port's ``kv``
+SQLite backend shares. The two never share a file: :func:`open` raises
+:class:`sqlite3.DatabaseError` on a ``kv`` table whose ``value`` is not TEXT.
+
 TTL semantics
 -------------
 Pass ``Options(ttl=timedelta(seconds=30))`` to :func:`open`.  On every
@@ -208,9 +213,25 @@ class Store:
 
     def _migrate(self) -> None:
         self._conn.execute(_CREATE_KV)
+        self._check_shape()
         if self._opts.migrate_sql:
             self._conn.executescript(self._opts.migrate_sql)
         self._conn.commit()
+
+    def _check_shape(self) -> None:
+        # hop_top_kit.kv (and the Go and Rust kv ports) use a table of the
+        # same name holding raw bytes (value BLOB). Writing JSON text into it
+        # would hand their readers a str where they expect bytes, so refuse.
+        decl = {
+            r[1]: str(r[2]).upper()
+            for r in self._conn.execute("SELECT * FROM pragma_table_info('kv')").fetchall()
+        }
+        if decl.get("value") != "TEXT":
+            raise sqlite3.DatabaseError(
+                f"sqlstore: table kv has value {decl.get('value') or 'missing'}, want TEXT; "
+                "the file belongs to another store (hop_top_kit.kv keeps raw bytes in a "
+                "table of the same name) and cannot be shared"
+            )
 
     def _expires_at_ms(self) -> int | None:
         if self._opts.ttl is None:
@@ -244,4 +265,8 @@ def open(path: str, opts: Options | None = None) -> Store:
     if opts is None:
         opts = Options()
     conn = sqlite3.connect(path, check_same_thread=False)
-    return Store(conn, opts)
+    try:
+        return Store(conn, opts)
+    except BaseException:
+        conn.close()
+        raise
