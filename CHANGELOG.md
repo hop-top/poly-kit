@@ -1,5 +1,58 @@
 # Changelog
 
+## [0.5.0-beta.18](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.17...kit/v0.5.0-beta.18) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **sdk/ts:** OPENAI_API_KEY and other openai-family hosted keys are no longer sent to a custom endpoint.
+* **sdk/ts:** parseURI percent-decodes model and params and rejects repeated base_url/credential params; applyAPIKey escapes the key and accepts keys holding & ? #.
+* **sdk/rs:** hosted key (LLM_API_KEY, <SCHEME>_API_KEY) no longer lent to custom endpoints
+* **sdk/rs:** parse_uri decodes percent-escapes and errors on malformed escapes and repeated base_url/credential params
+* **sdk/py:** hosted key (LLM_API_KEY, <SCHEME>_API_KEY) no longer lent to custom endpoints
+* **sdk/py:** parse_uri decodes %XX in model and params; repeated base_url/credential params rejected; apply_api_key no longer refuses keys holding & ? #.
+* **ai/llm:** ParseURI decodes %XX in model and params; repeated base_url/credential params rejected.
+* **ai/llm:** hosted env key no longer sent to custom endpoint; set api_key or api_key_env for it. llm.Endpoint("openai://m") returns
+
+### Features
+
+* **ai/llm:** decode provider URIs, add typed Spec resolve ([56804fb](https://github.com/hop-top/poly-kit/commit/56804fbb55c4bd389942866b415a88b5f91c3038))
+* **ai/llm:** max_retries param for SDK retries ([18b342c](https://github.com/hop-top/poly-kit/commit/18b342c5281cde87d33ed8dc0da0d490f204b0f0))
+* **kv:** atomic compare-and-swap and bounded int64 increment ([2118aea](https://github.com/hop-top/poly-kit/commit/2118aead9aee0c3601fd6e0b8b56348a13d217a6))
+* **kv:** busy timeout on Config, Go and Python ([e878c89](https://github.com/hop-top/poly-kit/commit/e878c89caea7fd32b35ba779dee12f87b3367b59))
+* **redact:** apply-only entropy floor for strong secret names ([da56087](https://github.com/hop-top/poly-kit/commit/da5608724006000746d405a2ccb42a6ff641503e))
+* **sdk/py:** decode provider URIs, add typed Spec ([f8b993b](https://github.com/hop-top/poly-kit/commit/f8b993b4668a0fd43973b28e5c5f577cd77f88f8))
+* **sdk/py:** kv compare-and-swap and bounded int64 increment ([b86d2db](https://github.com/hop-top/poly-kit/commit/b86d2db11a41895b954b93ea8855381d000fd986))
+* **sdk/py:** kv port on sqldb, cross-language kv gate ([795bf03](https://github.com/hop-top/poly-kit/commit/795bf03a0edb3db2d82140cd8f337a750a4faa5c))
+* **sdk/rs:** decode provider URIs, add typed Spec ([8bf4c14](https://github.com/hop-top/poly-kit/commit/8bf4c147dd4bae9a38f5c321e422f788414948a3))
+* **sdk/rs:** max_retries from llm.yaml ([2e5cfee](https://github.com/hop-top/poly-kit/commit/2e5cfee35acd66e3fd513300366bd089efde2db1))
+* **sdk/ts:** decode provider URIs, add typed Spec ([e9d7092](https://github.com/hop-top/poly-kit/commit/e9d709259be9ac3c592f93aa96b1bb83e99dbaa2))
+
+
+### Bug Fixes
+
+* **ai/llm:** bind hosted key to default endpoint ([299dd65](https://github.com/hop-top/poly-kit/commit/299dd6517ab39a5c6443cd61a4c518c51fc074ba))
+* **ai/llm:** ollama finish reason + error body ([e8ab1fc](https://github.com/hop-top/poly-kit/commit/e8ab1fcef77f2a5b192c063e2052a78a2b192cba))
+* **deps:** cross-spawn 7.1.0 for GHSA-ghv9-86vm-4v8m ([945dac1](https://github.com/hop-top/poly-kit/commit/945dac12988785f381ec53fef262cd6ff404224e))
+* **kv:** badger most negative ttl no longer lives forever ([fd0f543](https://github.com/hop-top/poly-kit/commit/fd0f543b4d696672b4836335f183265095db63ea))
+* **kv:** memory ttl of zero or less stores entry already expired ([4cd323a](https://github.com/hop-top/poly-kit/commit/4cd323aed409c8ebfe71cbdd32474b74de7cf3e6))
+* **kv:** sqlite store queues in-process writers ([689a998](https://github.com/hop-top/poly-kit/commit/689a99817c7cfcace75c90574b50ccc66320c5f1))
+* **redact:** generic key keeps values that name a secret ([0ca7cd1](https://github.com/hop-top/poly-kit/commit/0ca7cd1e3f90e026e1b839bfc36893470938daf5))
+* **redact:** generic key value ends at a closing parenthesis ([7b5286b](https://github.com/hop-top/poly-kit/commit/7b5286b8a540b71d88f36d5ab8d9b0e921310761))
+* **redact:** generic key value may hold and end with '!' ([092b7b2](https://github.com/hop-top/poly-kit/commit/092b7b22b77f00487a8b9146bb3ce46b729e4644))
+* **redact:** passphrase, pwd and pass are secret names ([384dea1](https://github.com/hop-top/poly-kit/commit/384dea1f8b6239f15c63f577405a1d50267e0024))
+* **redact:** redact 7-9 character values under strong secret names ([9e9f87d](https://github.com/hop-top/poly-kit/commit/9e9f87d4fbfd4ab8de602536a443aeef23375cc6))
+* **redact:** three-word passphrases under strong names are redacted ([8594375](https://github.com/hop-top/poly-kit/commit/8594375c5360ecad6f7053759d699441b65f7242))
+* **sdk/py:** bind openai-family hosted key to default endpoint ([d73d12d](https://github.com/hop-top/poly-kit/commit/d73d12dbc3bf0d36b783bf7e4a363541fdee8b4e))
+* **sdk/py:** kv open outwaits a short busy timeout ([704f12b](https://github.com/hop-top/poly-kit/commit/704f12b4045d6815e306a31fd83a22f5552bdb65))
+* **sdk/py:** kv positive ttl always expires, non-finite ttl refused ([989719d](https://github.com/hop-top/poly-kit/commit/989719dd1ea0143a7635c6c13f0d487b965dfa4d))
+* **sdk/py:** sqldb migrate outwaits a short busy timeout ([03c4b8b](https://github.com/hop-top/poly-kit/commit/03c4b8be713d6d76ed3e0198e6eb34caac6e10a9))
+* **sdk/py:** sqldb open outwaits a short busy timeout ([ccc4df3](https://github.com/hop-top/poly-kit/commit/ccc4df33f863c36b0fbcdba360c62095d7d65ae6))
+* **sdk/rs:** bind openai-family hosted key to default endpoint ([08298a5](https://github.com/hop-top/poly-kit/commit/08298a52d747b8547d47234be4a587abd9a08b37))
+* **sdk/ts:** bind openai-family hosted key to default endpoint ([71b15a3](https://github.com/hop-top/poly-kit/commit/71b15a3305824d37e9b3b7583c8d23f2f1f5fdb7))
+* **storage:** sqldb.Migrate outwaits a short busy timeout ([12132ae](https://github.com/hop-top/poly-kit/commit/12132aec48180cfbcb41dc962d3591a99b2c41ad))
+* **storage:** sqldb.Open outwaits a short busy timeout ([4be8e61](https://github.com/hop-top/poly-kit/commit/4be8e61efeacda355c6da570408f5777400d2634))
+
 ## [0.5.0-beta.17](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.16...kit/v0.5.0-beta.17) (2026-11-28)
 
 The hop-top team is happy to announce Kit 0.5.0-beta.17. This release includes new features and bug fixes.
