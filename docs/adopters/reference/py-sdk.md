@@ -1325,6 +1325,11 @@ with kv.SqliteStore("cache.db") as store:      # or kv.open(kv.Config(backend="s
   `put_if_absent_with_ttl` entry already expired, as Go's sqlite backend
   does. An infinite or NaN ttl is refused with `KvError` by every
   operation, before anything is written; a huge finite one saturates.
+- `SqliteStore(path, busy_timeout=ms)` sets how long each call waits on
+  another process's lock (default 5000 ms). Opening waits at least
+  5000 ms whatever you pass: every process opening a new file at once
+  races to switch it to WAL and create the table, and a short timeout
+  would fail the losers.
 - `increment(key, delta, ceiling=NO_CEILING, ttl=None)` returns
   `(value, applied)`. A missing or expired key counts as 0; deltas may be
   negative; a positive delta that would pass `ceiling` is refused, creates
