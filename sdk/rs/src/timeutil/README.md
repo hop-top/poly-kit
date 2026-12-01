@@ -42,8 +42,9 @@ assert_eq!(parse_until_at("in 0 days", now), Err(TimeError::InvalidCount("0".int
   fall through to `interim` in the US dialect.
 - Range: instants are `jiff::Timestamp`, so years -9999 to 9999 (the last day of 9999 excluded);
   anything past it is `TimeError::OutOfRange` or `Unrecognized`, never a panic.
-- Parity: forward `in` compact units (`in 3d`, `in 3 d`) match Go; no shared corpus. Go `go/core/util` (`until.go`, `since.go`) is the reference, and
-  `tests/timeutil.rs` ports its tables case for case.
+- Parity: none recorded; Go `go/core/util` (`until.go`, `since.go`) is the reference, and
+  `tests/timeutil.rs` ports its tables case for case. The compact `in` forms (`in 3d`, `in 3 d`)
+  are covered by mirrored tests in `go/core/util/until_test.go` and `tests/timeutil.rs`.
 
 ## Neighbours
 

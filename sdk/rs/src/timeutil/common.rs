@@ -77,14 +77,17 @@ pub(crate) fn parse_in_tail(body: &str, original: &str) -> Result<(u32, Unit), T
     let (count, unit_word) = match body.split_once(' ') {
         Some(pair) => pair,
         None => {
-            let mut chars = body.chars();
-            match chars.next_back() {
-                Some(_) if body.chars().count() >= 2 => {
-                    let tail = chars.as_str().len();
-                    body.split_at(tail)
-                }
-                _ => return Err(TimeError::InvalidRelative(original.to_string())),
+            // "3d": optional sign, ASCII digits, then exactly one character.
+            let sign = usize::from(matches!(body.as_bytes().first(), Some(b'+' | b'-')));
+            let digits = body.as_bytes()[sign..]
+                .iter()
+                .take_while(|b| b.is_ascii_digit())
+                .count();
+            let split = sign + digits;
+            if digits == 0 || body[split..].chars().count() != 1 {
+                return Err(TimeError::InvalidRelative(original.to_string()));
             }
+            body.split_at(split)
         }
     };
 

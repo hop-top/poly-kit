@@ -3,7 +3,7 @@
 //! Mirrors the surface shipped in kit-go `go/core/util/{until,since}.go`:
 //!
 //! - [`parse_until`] / [`parse_until_at`] — forward-looking (`"tomorrow"`,
-//!   `"in 3 days"`, `"+3d"`, `"friday"`, `"next monday"`).
+//!   `"in 3 days"`, `"in 3d"`, `"+3d"`, `"friday"`, `"next monday"`).
 //! - [`parse_since`] / [`parse_since_at`] — backward-looking (`"yesterday"`,
 //!   `"3 days ago"`, `"3d"`, `"last week"`).
 //!
@@ -49,7 +49,7 @@
 //! | Form | Owner | Why |
 //! |---|---|---|
 //! | `"tomorrow"` / `"yesterday"` | native | trivial, and must preserve time-of-day |
-//! | `"in N <unit>"` | native | `interim` rejects the `in` prefix outright |
+//! | `"in N <unit>"` / `"in N<unit>"` | native | `interim` rejects the `in` prefix outright |
 //! | `"N <unit> ago"` | native | exact integer arithmetic, positive-count guard |
 //! | `"+N<unit>"` / `"N<unit>"` short | native | `interim` rejects `+3d`; `m`/`M` case split is ours |
 //! | Weekday names (`"friday"`) | native | `interim` agrees on the date but normalises to midnight; Go preserves time-of-day |

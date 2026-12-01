@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/tj/go-naturaldate"
 )
@@ -94,9 +95,9 @@ func parseForward(s string, now time.Time) (time.Time, error) {
 	if i := strings.IndexByte(s, ' '); i >= 0 {
 		// "in 3 days", "in 3 d"
 		countStr, unitStr = s[:i], s[i+1:]
-	} else if len(s) >= 2 {
+	} else if k := compactSplit(s); k > 0 {
 		// "in 3d": compact count+suffix, same letters as "+3d"
-		countStr, unitStr = s[:len(s)-1], s[len(s)-1:]
+		countStr, unitStr = s[:k], s[k:]
 	} else {
 		return time.Time{},
 			fmt.Errorf("timeutil: invalid forward format %q", "in "+s)
@@ -134,6 +135,24 @@ func parseForward(s string, now time.Time) (time.Time, error) {
 		return time.Time{},
 			fmt.Errorf("timeutil: unknown unit %q", unitStr)
 	}
+}
+
+// compactSplit returns the index splitting "3d" into count "3" and unit "d":
+// an optional sign, one or more ASCII digits, then exactly one character.
+// It returns 0 when s has any other shape.
+func compactSplit(s string) int {
+	i := 0
+	if i < len(s) && (s[i] == '+' || s[i] == '-') {
+		i++
+	}
+	start := i
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
+	}
+	if i == start || utf8.RuneCountInString(s[i:]) != 1 {
+		return 0
+	}
+	return i
 }
 
 // addShortUnit adds n of the compact unit suffix (s m h d w M y) to now.

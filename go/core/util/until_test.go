@@ -57,6 +57,10 @@ func TestParseUntil(t *testing.T) {
 		{"in 10s", "in 10s", now.Add(10 * time.Second)},
 		{"in 1y", "in 1y", time.Date(2027, 4, 19, 12, 0, 0, 0, time.UTC)},
 		{"in 1 y", "in 1 y", time.Date(2027, 4, 19, 12, 0, 0, 0, time.UTC)},
+		// after a space a one-letter unit is a suffix, not a word
+		{"in 10 s", "in 10 s", now.Add(10 * time.Second)},
+		// pinned current behaviour: a leading sign on the count is accepted
+		{"in +3d", "in +3d", now.AddDate(0, 0, 3)},
 
 		// short relative: +Nd, +Nh, etc.
 		{"+3d", "+3d", now.AddDate(0, 0, 3)},
@@ -153,9 +157,9 @@ func TestParseUntil_MonthClamping(t *testing.T) {
 			"in 1 M",
 			time.Date(2026, 2, 28, 12, 0, 0, 0, time.UTC)},
 		{"feb 29 plus 1 year, in compact",
-			time.Date(2028, 2, 29, 12, 0, 0, 0, time.UTC),
+			time.Date(2024, 2, 29, 12, 0, 0, 0, time.UTC),
 			"in 1y",
-			time.Date(2029, 2, 28, 12, 0, 0, 0, time.UTC)},
+			time.Date(2025, 2, 28, 12, 0, 0, 0, time.UTC)},
 
 		// no clamp needed: ordinary month arithmetic is unaffected
 		{"jan 15 plus 1 month, no clamp",
@@ -234,13 +238,14 @@ func TestParseUntil_Errors(t *testing.T) {
 		{"invalid short", "+0d"},
 		{"negative short", "+-3d"},
 
-		// pinned: forms rejected before compact units after "in"
+		// pinned: forms rejected before compact units after "in".
+		// These pin current behaviour, not a requirement.
 		{"in word glued, no space", "in 3days"},
 		{"in unknown word unit m", "in 3 ms"},
 		{"in unknown letter", "in 3x"},
 		{"in unknown letter spaced", "in 3 x"},
 		{"in no count", "in d"},
-		{"in no count spaced", "in  d"},
+		{"in no count spaced", "in  d"}, // current behaviour, not a requirement
 		{"in trailing unit only", "in days"},
 		{"in extra token", "in 3 days later"},
 		{"in uppercase word", "in 3 Days"},
@@ -251,8 +256,12 @@ func TestParseUntil_Errors(t *testing.T) {
 		{"in compact non-numeric", "in ad"},
 		{"in compact uppercase D", "in 3D"},
 		{"in compact uppercase W", "in 2W"},
-		{"in compact lowercase y typo Y", "in 1Y"},
+		{"in compact uppercase Y", "in 1Y"},
 		{"in compact fractional", "in 1.5d"},
+		{"in compact then ago", "in 3d ago"},
+		{"in compact two units", "in 3d 4h"},
+		{"in double space", "in  3d"},
+		{"in tab before unit", "in 3\td"},
 	}
 
 	for _, tt := range tests {
@@ -345,4 +354,36 @@ func TestParseUntilAt_CalendarDaysAcrossDST(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, since.Equal(time.Date(2026, 10, 31, 12, 0, 0, 0, ny)))
 	assert.True(t, until.Equal(time.Date(2026, 11, 2, 12, 0, 0, 0, ny)))
+}
+
+// TestParseUntil_ErrorKinds pins which error each malformed "in ..." form
+// reports, so a bad count is not blamed on the unit and vice versa.
+func TestParseUntil_ErrorKinds(t *testing.T) {
+	now := time.Date(2026, 4, 19, 12, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		input string
+		want  string
+	}{
+		{"in 30", "invalid forward format"},
+		{"in 3days", "invalid forward format"},
+		{"in days", "invalid forward format"},
+		{"in 3", "invalid forward format"},
+		{"in d", "invalid forward format"},
+		{"in 1.5d", "invalid forward format"},
+		{"in 3\td", "invalid forward format"},
+		{"in 0d", "invalid count"},
+		{"in -3d", "invalid count"},
+		{"in 0 days", "invalid count"},
+		{"in 3x", "unknown unit"},
+		{"in 3D", "unknown unit"},
+		{"in 3 fortnights", "unknown unit"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			_, err := ParseUntilAt(tt.input, now)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tt.want, "input: %q", tt.input)
+		})
+	}
 }

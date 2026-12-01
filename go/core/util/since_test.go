@@ -178,6 +178,8 @@ func TestParseSince_Errors(t *testing.T) {
 		{"zero", "0 days ago"},
 		{"missing unit", "3 ago"},
 		{"unknown unit", "3 fortnights ago"},
+		// compact units are not accepted in the spaced "ago" form
+		{"compact unit before ago", "3 d ago"},
 	}
 
 	for _, tt := range tests {

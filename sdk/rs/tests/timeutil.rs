@@ -113,6 +113,10 @@ fn parse_until_table() {
         ("in 10s", "in 10s", now() + seconds(10)),
         ("in 1y", "in 1y", plus_months(12)),
         ("in 1 y", "in 1 y", plus_months(12)),
+        // after a space a one-letter unit is a suffix, not a word
+        ("in 10 s", "in 10 s", now() + seconds(10)),
+        // pinned current behaviour: a leading sign on the count is accepted
+        ("in +3d", "in +3d", plus_days(3)),
         // short relative: +Nd, +Nh, ...
         ("+3d", "+3d", plus_days(3)),
         ("+24h", "+24h", now() + hours(24)),
@@ -202,13 +206,14 @@ fn parse_until_errors() {
         ("unknown unit", "in 3 fortnights"),
         ("invalid short", "+0d"),
         ("negative short", "+-3d"),
-        // forms rejected before compact units after "in"
+        // forms rejected before compact units after "in".
+        // These pin current behaviour, not a requirement.
         ("in word glued, no space", "in 3days"),
         ("in unknown word unit m", "in 3 ms"),
         ("in unknown letter", "in 3x"),
         ("in unknown letter spaced", "in 3 x"),
         ("in no count", "in d"),
-        ("in no count spaced", "in  d"),
+        ("in no count spaced", "in  d"), // current behaviour, not a requirement
         ("in trailing unit only", "in days"),
         ("in extra token", "in 3 days later"),
         ("in uppercase word", "in 3 Days"),
@@ -221,6 +226,10 @@ fn parse_until_errors() {
         ("in compact uppercase W", "in 2W"),
         ("in compact uppercase Y", "in 1Y"),
         ("in compact fractional", "in 1.5d"),
+        ("in compact then ago", "in 3d ago"),
+        ("in compact two units", "in 3d 4h"),
+        ("in double space", "in  3d"),
+        ("in tab before unit", "in 3\td"),
     ];
 
     for (name, input) in cases {
@@ -228,6 +237,36 @@ fn parse_until_errors() {
             parse_until_at(input, now()).is_err(),
             "{name}: input {input:?} should error"
         );
+    }
+}
+
+/// Which error each malformed `in ...` form reports, so a bad count is not
+/// blamed on the unit and vice versa.
+#[test]
+fn parse_until_error_kinds() {
+    use hop_top_kit::timeutil::TimeError;
+
+    let relative = |s: &str| Err(TimeError::InvalidRelative(s.to_string()));
+    let count = |c: &str| Err(TimeError::InvalidCount(c.to_string()));
+    let unit = |u: &str| Err(TimeError::UnknownUnit(u.to_string()));
+
+    let cases = [
+        ("in 30", relative("in 30")),
+        ("in 3days", relative("in 3days")),
+        ("in days", relative("in days")),
+        ("in 3", relative("in 3")),
+        ("in d", relative("in d")),
+        ("in 1.5d", relative("in 1.5d")),
+        ("in 3\td", relative("in 3\td")),
+        ("in 0d", count("0")),
+        ("in -3d", count("-3")),
+        ("in 0 days", count("0")),
+        ("in 3x", unit("x")),
+        ("in 3D", unit("D")),
+        ("in 3 fortnights", unit("fortnights")),
+    ];
+    for (input, want) in cases {
+        assert_eq!(parse_until_at(input, now()), want, "input {input:?}");
     }
 }
 
@@ -347,6 +386,8 @@ fn parse_since_errors() {
         ("zero", "0 days ago"),
         ("missing unit", "3 ago"),
         ("unknown unit", "3 fortnights ago"),
+        // compact units are not accepted in the spaced "ago" form
+        ("compact unit before ago", "3 d ago"),
     ];
 
     for (name, input) in cases {
