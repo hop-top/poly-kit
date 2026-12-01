@@ -30,9 +30,13 @@
 //
 // The claims an AuthFunc returns are an [api.Claims]: the principal
 // from [Options.SubjectClaim] ("sub" by default), the tenant from
-// [Options.TenantClaim] ("tenant" by default), and the scopes as [api.ScopesOf] reads them: "scopes" (a
-// list), else "scope" (space-delimited, RFC 8693 and RFC 9068), else
-// "scp".
+// [Options.TenantClaim] ("tenant" by default), the scopes as
+// [api.ScopesOf] reads them: "scopes" (a list), else "scope"
+// (space-delimited, RFC 8693 and RFC 9068), else "scp"; and how the
+// token was verified: the method ([MethodJWT], [MethodJWKS],
+// [MethodOIDC], [MethodAPIKey]), iss, jti, the verifying kid, azp and
+// act, which the transports record as the auth.* entries of
+// Meta.Extra ([api.AuthExtraOf]).
 //
 // A kit tool rarely constructs these by hand: services.<svc>.auth.mode
 // (jwt, jwks or oidc) selects and configures one for the api, rpc and

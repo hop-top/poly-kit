@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"runtime/debug"
@@ -20,6 +21,7 @@ import (
 
 	"hop.top/kit/go/core/redact"
 	"hop.top/kit/go/runtime/telemetry"
+	"hop.top/kit/go/transport/api"
 )
 
 // Secret fixtures. None of the name-neutral ones is shaped like a
@@ -734,6 +736,31 @@ func TestAuditRedaction_KeepsClientAndPeerAddresses(t *testing.T) {
 	}
 	if g := got.Meta.Extra["note"]; g == "198.51.100.7" {
 		t.Errorf("note=%q: the same value elsewhere is PII", g)
+	}
+}
+
+// How the caller was verified is provenance: the auth.* entries reach
+// the audit record as they are, though "auth" names a secret, and
+// their values are not scrubbed elsewhere. A secret entry still is.
+func TestAuditRedaction_KeepsHowTheCallerWasVerified(t *testing.T) {
+	verified := map[string]string{
+		api.ExtraAuthMethod: "oidc", api.ExtraAuthIssuer: "https://idp.test", api.ExtraAuthTokenID: "j-1",
+		api.ExtraAuthKeyID: "k-1", api.ExtraAuthAuthorizedParty: "web", api.ExtraAuthActor: `{"sub":"agent-7"}`,
+	}
+	extra := maps.Clone(verified)
+	extra["authorization"] = "Bearer s3cr3t"
+	inv := Invocation{Path: []string{"list"}, Args: []string{"https://idp.test"}, Meta: Meta{Extra: extra}}
+	got, _, _ := redactForAudit(context.Background(), inv, Result{}, nil, false)
+	for k, want := range verified {
+		if g := got.Meta.Extra[k]; g != want {
+			t.Errorf("%s=%q want %q", k, g, want)
+		}
+	}
+	if g := got.Meta.Extra["authorization"]; g != auditRedacted {
+		t.Errorf("authorization=%q want redacted", g)
+	}
+	if got.Args[0] != "https://idp.test" {
+		t.Errorf("arg=%q: the issuer is no secret to scrub elsewhere", got.Args[0])
 	}
 }
 

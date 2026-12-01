@@ -45,6 +45,7 @@ fn authenticate(pem: &[u8], authorization: Option<&str>) {
 - Checks, in order: signature, `exp` present, issuer, `nbf`, `exp`, `iat` (each within `Options::clock_skew`, default one minute), audience (a trailing slash is ignored), principal present (`sub`, or the string claim `Options::subject_claim` names), then `Options::check`.
 - The `kid` selects the key; a `kid` no key has, or none, tries every key and the signature decides. A JWK `alg` pins its key to that algorithm.
 - Claims: the principal from `sub` (or `Options::subject_claim`), the tenant from `tenant` (or `Options::tenant_claim`), scopes from `scopes`, else `scope` (space-delimited), else `scp`.
+- Not ported: Go's `api.Claims` verification details (method, `azp`, `act`) and their `auth.*` `Meta.Extra` entries; they serve Go's command surface, which this crate does not have.
 - Refusals are `AuthnError`: `NoToken`, `InvalidToken`, `KeySetUnavailable` (no verdict; retry may succeed), `ApiKeyNotFound`, `Config`. Texts match Go's.
 - `Key::from_identity` and an Ed25519 PEM yield the kid kit identity keypairs embed (first 16 hex digits of the SHA-256 of the raw key), so a kit tool's own tokens verify; other PEM keys use the RFC 7638 thumbprint.
 - API keys are `kit_<id>_<secret>`; the store record is the JSON Go writes, so one store serves both ports. `with_prefix` and `with_hash_domain` keep a branded deployment's existing keys. `X-API-Key` wins over `Authorization: Bearer`.

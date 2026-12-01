@@ -2424,10 +2424,14 @@ its name under `services.<svc>.auth` or `services.all.auth`:
   — `jwt`, `jwks`, `oidc`, and `apikey`, where the key is presented as
   a token (principal as `sub`, its id as `jti`) — on every service and
   in `token verify`; a code `Auth` is the adopter's and is not wrapped.
-- The claims are the call's identity: `sub` is `Caller`, the tenant
-  claim `Tenant`, and the scopes — `scopes` (a list), else `scope`
-  (space-delimited, RFC 8693), else `scp` — `Meta.Extra["scopes"]`.
-  `Established` is `verified`.
+- The claims are the call's identity: the principal (`sub`, or the
+  claim `subject_claim` names) is `Caller`, the tenant claim `Tenant`,
+  and the scopes — `scopes` (a list), else `scope` (space-delimited,
+  RFC 8693), else `scp` — `Meta.Extra["scopes"]`. How the token was
+  verified is in `Meta.Extra` too: `auth.method` (the mode),
+  `auth.iss`, `auth.jti`, `auth.kid`, `auth.azp` and `auth.act`
+  (compact JSON), each when present; a client-written `auth.*` key is
+  dropped. `Established` is `verified`.
 - The mode selects the verifier. Under any mode the listener's code
   `Auth` (`APIConfig.Auth`, `rpcserve.Config.Auth`,
   `mcpserve.Config.Auth`) is not consulted; with `auth.mode` unset it
@@ -2508,7 +2512,8 @@ kit HTTP listeners, sent as `X-API-Key: <key>` or
   the store's keys yet. Revocation is immediate: the service
   reads the store on every request. A revoked key stays listed.
 - The key's principal, tenant and scopes are the call's `Caller`,
-  `Tenant` and `Meta.Extra["scopes"]`; `Established` is `verified`.
+  `Tenant` and `Meta.Extra["scopes"]`, with `Meta.Extra["auth.method"]`
+  `apikey`; `Established` is `verified`.
   An unknown, malformed, revoked or expired key, or one the
   `service.WithTokenCheck` check refuses, is `unauthenticated` at slot 12,
   audited. A store that cannot be read refuses the

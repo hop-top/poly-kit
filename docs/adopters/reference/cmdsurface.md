@@ -1496,6 +1496,24 @@ authority and is not asked; an unestablished caller holds no scopes,
 whatever its request claimed. Matching is exact. A leaf with no
 `kit/permissions` is not checked.
 
+Beside the scopes, a verified caller's `Meta.Extra` records how it was
+verified, from the verifier's `api.Claims` (`api.AuthExtraOf`), each
+entry only when non-empty:
+
+| Key | Value |
+|---|---|
+| `auth.method` | the serve auth mode that accepted the credential: `jwt`, `jwks`, `oidc`, `apikey`, `mtls` |
+| `auth.iss` | the token's `iss` |
+| `auth.jti` | the token's `jti` |
+| `auth.kid` | the `kid` of the key that verified the signature |
+| `auth.azp` | the token's `azp`: the client it was issued to |
+| `auth.act` | the token's `act` (RFC 8693 §4.1), the delegation chain, as compact JSON |
+
+Every `auth.*` key (`api.IsAuthExtraKey`) is the verifier's alone: a
+transport drops any a client wrote, verified or not, as it drops a
+claimed `scopes`. They reach the audit record unmasked: they are
+provenance, not credentials.
+
 The refusal is an `*InsufficientScopeError` wrapping
 `ErrInsufficientScope`, which wraps `ErrPermissionDenied`;
 `RequiredScopes(err)` reads the annotation's scopes, which HTTP

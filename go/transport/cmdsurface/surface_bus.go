@@ -324,9 +324,7 @@ func newBusHandler(
 		// the authenticator verified, never what the payload names.
 		meta := req.Meta
 		meta.Established = EstablishedNone
-		if _, claimed := meta.Extra[scopesExtraKey]; claimed {
-			meta.Extra = copyExtraWithout(meta.Extra, scopesExtraKey)
-		}
+		meta.Extra = withoutClaimedAuth(meta.Extra)
 		meta.Surface = SurfaceBus
 		meta.RequestedAt = time.Now()
 		refuse := func(err error) error {
@@ -341,12 +339,7 @@ func newBusHandler(
 			if aerr != nil {
 				return refuse(fmt.Errorf("%w: %v", ErrAuthRefused, aerr))
 			}
-			meta.Caller, meta.Tenant = api.IdentityOf(claims)
-			if scopes := api.ScopesOf(claims); len(scopes) > 0 {
-				meta.Extra = copyExtraWithout(meta.Extra, "")
-				meta.Extra[scopesExtraKey] = strings.Join(scopes, ",")
-			}
-			meta.Established = EstablishedVerified
+			meta = establishVerified(meta, claims)
 		}
 		// Answered before the confirmation gate, so an
 		// unauthenticated sender learns nothing else; the bridge

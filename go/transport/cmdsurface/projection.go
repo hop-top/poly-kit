@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -709,6 +710,7 @@ func metaFromRequest(m api.RequestMeta) Meta {
 	if len(m.Scopes) > 0 {
 		extra["scopes"] = strings.Join(m.Scopes, ",")
 	}
+	maps.Copy(extra, m.Auth)
 	if len(extra) > 0 {
 		meta.Extra = extra
 	}

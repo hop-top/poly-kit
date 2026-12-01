@@ -67,6 +67,7 @@ func TestClientCertClaims_Principal(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, c.Subject)
+			assert.Equal(t, api.MethodMTLS, c.Method)
 			p, _ := api.IdentityOf(c)
 			assert.Equal(t, tc.want, p, "the claims attribute the call")
 		})

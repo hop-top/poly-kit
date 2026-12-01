@@ -54,7 +54,7 @@ func NewJWKS(jwksURL string, remote Remote, opts Options) (*Verifier, error) {
 		return nil, fmt.Errorf("authn: jwks url: %w", err)
 	}
 	rk := newRemoteKeys(remote, opts, func(context.Context) (string, error) { return jwksURL, nil })
-	return &Verifier{keys: rk, opts: opts}, nil
+	return &Verifier{keys: rk, opts: opts, method: MethodJWKS}, nil
 }
 
 // NewOIDC returns a verifier for tokens an OpenID Connect provider
@@ -72,7 +72,7 @@ func NewOIDC(issuer string, remote Remote, opts Options) (*Verifier, error) {
 	d := &discovery{issuer: issuer}
 	rk := newRemoteKeys(remote, opts, nil)
 	rk.resolve = func(ctx context.Context) (string, error) { return d.jwksURI(ctx, rk.client) }
-	return &Verifier{keys: rk, opts: opts}, nil
+	return &Verifier{keys: rk, opts: opts, method: MethodOIDC}, nil
 }
 
 // CheckURL accepts an https URL, or an http one to a loopback host

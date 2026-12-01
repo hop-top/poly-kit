@@ -1,6 +1,7 @@
 package cmdsurface
 
 import (
+	"maps"
 	"net/http"
 	"strings"
 
@@ -14,28 +15,60 @@ const scopesExtraKey = "scopes"
 // establishHTTP returns meta with its identity taken from the verdict
 // of the [api.Auth] middleware that ran in front of r, if any did.
 //
-// A verified request replaces whatever the client claimed: Caller and
-// Tenant become the verified principal and tenant, Extra["scopes"] the
-// credential's scopes, and Established is [EstablishedVerified]. An
-// unverified request keeps its claims as provenance, except a
-// client-written Extra["scopes"], which the permission gate would
-// otherwise read as a credential's, and leaves Established empty.
+// A verified request replaces whatever the client claimed (see
+// [establishVerified]). An unverified request keeps its claims as
+// provenance, except what only a verifier may set (see
+// [withoutClaimedAuth]), and leaves Established empty.
 func establishHTTP(meta Meta, r *http.Request) Meta {
 	meta.Established = EstablishedNone
-	if _, claimed := meta.Extra[scopesExtraKey]; claimed {
-		meta.Extra = copyExtraWithout(meta.Extra, scopesExtraKey)
-	}
+	meta.Extra = withoutClaimedAuth(meta.Extra)
 	if r == nil || !api.Authenticated(r.Context()) {
 		return meta
 	}
-	claims := api.ClaimsFromContext(r.Context())
+	return establishVerified(meta, api.ClaimsFromContext(r.Context()))
+}
+
+// establishVerified returns meta as the verified claims establish it:
+// Caller and Tenant the principal and tenant, Extra["scopes"] the
+// credential's scopes, the auth.* entries how it was verified (see
+// [api.AuthExtraOf]), and Established [EstablishedVerified].
+func establishVerified(meta Meta, claims any) Meta {
 	meta.Caller, meta.Tenant = api.IdentityOf(claims)
-	if scopes := api.ScopesOf(claims); len(scopes) > 0 {
+	scopes, auth := api.ScopesOf(claims), api.AuthExtraOf(claims)
+	if len(scopes) > 0 || len(auth) > 0 {
 		meta.Extra = copyExtraWithout(meta.Extra, "")
-		meta.Extra[scopesExtraKey] = strings.Join(scopes, ",")
+		if len(scopes) > 0 {
+			meta.Extra[scopesExtraKey] = strings.Join(scopes, ",")
+		}
+		maps.Copy(meta.Extra, auth)
 	}
 	meta.Established = EstablishedVerified
 	return meta
+}
+
+// withoutClaimedAuth returns extra without what only a verifier may
+// set: "scopes", which the permission gate would read as a
+// credential's, and every auth.* entry ([api.IsAuthExtraKey]). extra
+// itself is returned when it holds neither; the caller's map is never
+// written.
+func withoutClaimedAuth(extra map[string]string) map[string]string {
+	claimed := false
+	for k := range extra {
+		if k == scopesExtraKey || api.IsAuthExtraKey(k) {
+			claimed = true
+			break
+		}
+	}
+	if !claimed {
+		return extra
+	}
+	out := make(map[string]string, len(extra))
+	for k, v := range extra {
+		if k != scopesExtraKey && !api.IsAuthExtraKey(k) {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 // copyExtraWithout returns a copy of extra without key, never nil, so

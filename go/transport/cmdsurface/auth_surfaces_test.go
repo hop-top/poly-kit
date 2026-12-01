@@ -94,7 +94,8 @@ func azVerify(r *http.Request) (any, error) {
 	if r.Header.Get("Authorization") != "Bearer good" {
 		return nil, errors.New("bad credential")
 	}
-	return api.Claims{Subject: "alice", Tenant: "acme", Scopes: []string{"vault:open"}}, nil
+	return api.Claims{Subject: "alice", Tenant: "acme", Scopes: []string{"vault:open"},
+		Method: "test", Issuer: "https://idp.test", ID: "j-1", AuthorizedParty: "web"}, nil
 }
 
 // azServe serves r and returns its URL.
@@ -139,10 +140,32 @@ func assertVerifiedAlice(t *testing.T, run *azRunner) {
 	if m.Extra["scopes"] != "vault:open" {
 		t.Errorf("scopes=%q want the credential's", m.Extra["scopes"])
 	}
+	for k, want := range map[string]string{
+		api.ExtraAuthMethod: "test", api.ExtraAuthIssuer: "https://idp.test",
+		api.ExtraAuthTokenID: "j-1", api.ExtraAuthAuthorizedParty: "web",
+	} {
+		if m.Extra[k] != want {
+			t.Errorf("%s=%q want the verifier's %q", k, m.Extra[k], want)
+		}
+	}
+	if _, ok := m.Extra[api.ExtraAuthActor]; ok {
+		t.Errorf("a claimed %s reached the bridge: %v", api.ExtraAuthActor, m.Extra)
+	}
+}
+
+// assertNoAuthExtra checks no auth.* entry reached an unverified call.
+func assertNoAuthExtra(t *testing.T, m cmdsurface.Meta) {
+	t.Helper()
+	for k := range m.Extra {
+		if api.IsAuthExtraKey(k) {
+			t.Errorf("claimed %s reached the bridge: %v", k, m.Extra)
+		}
+	}
 }
 
 // claimingBody is an invocation body naming root with an admin scope.
-var claimingBody = []byte(`{"meta":{"caller":"root","tenant":"evil","extra":{"scopes":"admin"}}}`)
+var claimingBody = []byte(`{"meta":{"caller":"root","tenant":"evil","extra":{"scopes":"admin",` +
+	`"auth.method":"forged","auth.iss":"https://evil.test","auth.act":"{\"sub\":\"root\"}"}}}`)
 
 func TestAuthSurfaces_REST(t *testing.T) {
 	b, _ := azBridge(cmdsurface.SurfaceREST)
@@ -187,6 +210,20 @@ func TestAuthSurfaces_REST(t *testing.T) {
 	}
 	if _, ok := m.Extra["scopes"]; ok {
 		t.Errorf("claimed scopes reached the bridge: %v", m.Extra)
+	}
+	assertNoAuthExtra(t, m)
+
+	// A claim of how the caller was verified alone, with no scopes
+	// beside it, is dropped too; other provenance stays.
+	onlyAuth := []byte(`{"meta":{"caller":"root","extra":{"auth.method":"forged","auth.act":"x","note":"kept"}}}`)
+	if s, body := azDo(t, http.MethodPost, u+"/cmd/vault/peek", onlyAuth, nil); s != http.StatusOK {
+		t.Fatalf("plain leaf, auth claims only: status=%d body=%s", s, body)
+	}
+	got = run.calls()
+	m = got[len(got)-1].Meta
+	assertNoAuthExtra(t, m)
+	if m.Extra["note"] != "kept" {
+		t.Errorf("note=%q: unrelated provenance must survive", m.Extra["note"])
 	}
 }
 
@@ -260,7 +297,7 @@ func TestAuthSurfaces_WS(t *testing.T) {
 		t.Fatalf("verified: status=%d", s)
 	}
 	defer func() { _ = c.Close(websocket.StatusNormalClosure, "") }()
-	frame := `{"op":"invoke","id":"1","invocation":{"path":["vault","open"],"meta":{"caller":"root","extra":{"scopes":"admin"}}}}`
+	frame := `{"op":"invoke","id":"1","invocation":{"path":["vault","open"],"meta":{"caller":"root","extra":{"scopes":"admin","auth.method":"forged","auth.act":"x"}}}}`
 	if err := c.Write(ctx, websocket.MessageText, []byte(frame)); err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +352,7 @@ func TestAuthSurfaces_Bus(t *testing.T) {
 	binding := []cmdsurface.BusBinding{{Path: []string{"vault", "open"}, RequestTopic: "req", ResponseTopic: "resp"}}
 	msg := cmdsurface.BusMessage{
 		Topic:   "req",
-		Payload: []byte(`{"meta":{"caller":"root","extra":{"scopes":"admin"}}}`),
+		Payload: []byte(`{"meta":{"caller":"root","extra":{"scopes":"admin","auth.method":"forged","auth.act":"x"}}}`),
 		Headers: map[string]string{cmdsurface.BusHeaderAuthorization: "Bearer good"},
 	}
 	errCode := func(t *testing.T, bus *busFakeBus) string {

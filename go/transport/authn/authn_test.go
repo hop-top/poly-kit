@@ -95,8 +95,8 @@ func TestJWTVerifiesTheToolsOwnIdentityTokens(t *testing.T) {
 	require.NoError(t, err)
 	tok, err := v.Verify(t.Context(), raw)
 	require.NoError(t, err)
-	assert.Equal(t, api.Claims{Subject: "alice", Tenant: "acme", Scopes: []string{"items:read"}}, tok.Claims())
-	assert.Equal(t, kp.PublicKeyID(), tok.KeyID)
+	assert.Equal(t, api.Claims{Subject: "alice", Tenant: "acme", Scopes: []string{"items:read"},
+		Method: authn.MethodJWT, KeyID: kp.PublicKeyID()}, tok.Claims())
 }
 
 // TestTimeChecksTolerateClockSkew pins exp, nbf and iat with the skew:
@@ -280,7 +280,8 @@ func TestScopesAndTenantClaims(t *testing.T) {
 			require.NoError(t, err)
 			tok, err := v.Verify(t.Context(), sign(t, jose.EdDSA, priv, "k1", c.claims))
 			require.NoError(t, err)
-			assert.Equal(t, c.want, tok.Claims())
+			got := tok.Claims()
+			assert.Equal(t, c.want, api.Claims{Subject: got.Subject, Tenant: got.Tenant, Scopes: got.Scopes})
 		})
 	}
 }
@@ -325,6 +326,29 @@ func TestSubjectClaim(t *testing.T) {
 			assert.Equal(t, c.want, tok.Claims().Subject)
 		})
 	}
+}
+
+// TestClaimsCarryHowTheTokenWasVerified pins the claims beyond sub,
+// tenant and scopes a verified token hands the transports: the method,
+// iss, jti, the verifying kid, azp and act (compact JSON).
+func TestClaimsCarryHowTheTokenWasVerified(t *testing.T) {
+	_, priv, _ := ed25519.GenerateKey(rand.Reader)
+	v, err := authn.NewJWT([]authn.Key{{ID: "k1", Public: priv.Public()}}, authn.Options{})
+	require.NoError(t, err)
+	now := time.Now()
+
+	tok, err := v.Verify(t.Context(), sign(t, jose.EdDSA, priv, "k1", with(valid(now),
+		"jti", "j-1", "azp", "web", "act", map[string]any{"sub": "agent-7", "act": map[string]any{"sub": "svc"}})))
+	require.NoError(t, err)
+	assert.Equal(t, api.Claims{
+		Subject: "alice", Tenant: "acme", Scopes: []string{"items:read", "items:write"},
+		Method: authn.MethodJWT, Issuer: "https://issuer.test", ID: "j-1", KeyID: "k1",
+		AuthorizedParty: "web", Actor: `{"act":{"sub":"svc"},"sub":"agent-7"}`,
+	}, tok.Claims())
+
+	tok, err = v.Verify(t.Context(), sign(t, jose.EdDSA, priv, "k1", with(valid(now), "act", "not an object")))
+	require.NoError(t, err)
+	assert.Empty(t, tok.Claims().Actor, "an act that is not an object is no delegation")
 }
 
 // TestOAuthScopeReachesScopesOf pins that the standard space-delimited

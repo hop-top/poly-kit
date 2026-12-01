@@ -35,7 +35,7 @@ service.WithAPI(service.APIConfig{Addr: "0.0.0.0:8080", Auth: v.AuthFunc()})
 
 - Accepted: a compact JWS under EdDSA, RS*, PS* or ES* (never `none`, never HMAC), signed by a trusted key, with `exp` and a principal (`sub`, or the claim `SubjectClaim` names), inside `exp`/`nbf`/`iat` give or take `ClockSkew` (default `1m`), matching `Issuer` and `Audience` when set, and passing `Check`.
 - Refusals wrap `ErrInvalidToken`; a request without a bearer token wraps `ErrNoToken`; a remote key set never fetched wraps `ErrKeySetUnavailable`.
-- Claims: `api.Claims{Subject: <SubjectClaim, default "sub"; a non-empty string>, Tenant: <TenantClaim, default "tenant">, Scopes: api.ScopesOf(payload)}`.
+- Claims: `api.Claims{Subject: <SubjectClaim, default "sub"; a non-empty string>, Tenant: <TenantClaim, default "tenant">, Scopes: api.ScopesOf(payload), Method: jwt|jwks|oidc, Issuer, ID (jti), KeyID, AuthorizedParty (azp), Actor (act as compact JSON, objects only)}`; an API key's carries `Method: apikey`. The transports record the rest as `auth.*` entries of `Meta.Extra` (`api.AuthExtraOf`).
 - A fixed key set selects by `kid`, and tries every key when the `kid` matches none (an external signer's own naming): the signature decides.
 - API keys are `kit_<id>_<secret>` (64-bit id, 256-bit secret, hex), read from `X-API-Key` else `Authorization: Bearer`; the store keeps a SHA-256 of the domain-separated id and secret, compared in constant time, and the principal, tenant, scopes, expiry, revocation, name, labels and (with `WithLastUsed`) last use. A record another port wrote round-trips through a Go write-back with no field dropped.
 - Audiences compare exactly except for a trailing slash (RFC 8707 resource indicators and minted `aud` values disagree on it).

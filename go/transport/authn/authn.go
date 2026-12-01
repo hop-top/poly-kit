@@ -28,6 +28,15 @@ const DefaultSubjectClaim = "sub"
 // [Options.TenantClaim] names another.
 const DefaultTenantClaim = "tenant"
 
+// The methods a verifier reports in [api.Claims].Method: the serve
+// auth mode that accepted the credential.
+const (
+	MethodJWT    = "jwt"
+	MethodJWKS   = "jwks"
+	MethodOIDC   = "oidc"
+	MethodAPIKey = "apikey"
+)
+
 // Errors a verification wraps, for errors.Is.
 var (
 	// ErrNoToken is a request that carries no bearer token.
@@ -111,6 +120,14 @@ type Token struct {
 	ID string `json:"jti,omitempty"`
 	// KeyID is the kid of the key that verified the signature.
 	KeyID string `json:"kid,omitempty"`
+	// AuthorizedParty is azp: the client the token was issued to.
+	AuthorizedParty string `json:"azp,omitempty"`
+	// Actor is act (RFC 8693 §4.1) as compact JSON, empty unless the
+	// claim is an object.
+	Actor string `json:"act,omitempty"`
+	// Method is how the token was verified: [MethodJWT],
+	// [MethodJWKS] or [MethodOIDC].
+	Method string `json:"-"`
 	// IssuedAt, NotBefore and Expiry are iat, nbf and exp; zero when
 	// absent (exp never is).
 	IssuedAt  time.Time `json:"iat,omitzero"`
@@ -121,9 +138,14 @@ type Token struct {
 }
 
 // Claims returns the claims value an [api.AuthFunc] hands the
-// transports: principal, tenant and scopes.
+// transports: principal, tenant, scopes, and how the token was
+// verified (see [api.AuthExtraOf]).
 func (t *Token) Claims() api.Claims {
-	return api.Claims{Subject: t.Subject, Tenant: t.Tenant, Scopes: t.Scopes}
+	return api.Claims{
+		Subject: t.Subject, Tenant: t.Tenant, Scopes: t.Scopes,
+		Method: t.Method, Issuer: t.Issuer, ID: t.ID, KeyID: t.KeyID,
+		AuthorizedParty: t.AuthorizedParty, Actor: t.Actor,
+	}
 }
 
 // keySource yields the candidate keys for a token's kid; an empty kid
@@ -135,8 +157,9 @@ type keySource interface {
 
 // Verifier verifies bearer tokens against one key source.
 type Verifier struct {
-	keys keySource
-	opts Options
+	keys   keySource
+	opts   Options
+	method string
 }
 
 // Verify checks raw, a compact JWS, and returns the token it carries.
@@ -214,6 +237,10 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (*Token, error) {
 		Tenant:   stringClaim(payload, v.opts.tenantClaim()),
 		Scopes:   api.ScopesOf(payload),
 		Raw:      payload,
+		Method:   v.method,
+
+		AuthorizedParty: stringClaim(payload, "azp"),
+		Actor:           objectClaim(payload, "act"),
 	}
 	if t.KeyID == "" {
 		t.KeyID = hdr.KeyID
@@ -311,6 +338,20 @@ func (o Options) tenantClaim() string {
 
 func invalid(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalidToken, fmt.Sprintf(format, args...))
+}
+
+// objectClaim reads an object claim as compact JSON; anything else
+// reads empty.
+func objectClaim(payload map[string]any, name string) string {
+	obj, ok := payload[name].(map[string]any)
+	if !ok {
+		return ""
+	}
+	raw, err := json.Marshal(obj)
+	if err != nil {
+		return ""
+	}
+	return string(raw)
 }
 
 // stringClaim reads a string claim; a number is formatted, anything
