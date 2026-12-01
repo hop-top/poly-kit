@@ -179,8 +179,10 @@ Use when: file storage, backups, large payloads, media.
 `sqldb.Open()` — shared connection management (not an interface).
 
 - Opens with standard pragmas (WAL, busy_timeout, foreign_keys).
-- Retries BUSY/LOCKED (by SQLite result code) during open for up to
-  `BusyTimeout`, so concurrent first opens survive the WAL switch race.
+- Retries BUSY/LOCKED (by SQLite result code) during open, so concurrent
+  first opens survive the WAL switch race. That setup waits at least
+  5000 ms however short `BusyTimeout` is; every connection the pool then
+  hands out uses `BusyTimeout`. Python's `sqldb.open` does the same.
 - Migration helper included.
 - Used by `domain/sqlite`, `store` (kit serve), `core/upgrade`,
   `runtime/bus/sqlite`.
