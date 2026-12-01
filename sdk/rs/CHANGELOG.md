@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.5.0-alpha.11](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.10...kit-rs/v0.5.0-alpha.11) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **sdk/rs:** hosted key (LLM_API_KEY, <SCHEME>_API_KEY) no longer lent to custom endpoints
+* **sdk/rs:** parse_uri decodes percent-escapes and errors on malformed escapes and repeated base_url/credential params
+
+### Features
+
+* **redact:** apply-only entropy floor for strong secret names ([da56087](https://github.com/hop-top/poly-kit/commit/da5608724006000746d405a2ccb42a6ff641503e))
+* **sdk/py:** kv compare-and-swap and bounded int64 increment ([b86d2db](https://github.com/hop-top/poly-kit/commit/b86d2db11a41895b954b93ea8855381d000fd986))
+* **sdk/py:** kv port on sqldb, cross-language kv gate ([795bf03](https://github.com/hop-top/poly-kit/commit/795bf03a0edb3db2d82140cd8f337a750a4faa5c))
+* **sdk/rs:** decode provider URIs, add typed Spec ([8bf4c14](https://github.com/hop-top/poly-kit/commit/8bf4c147dd4bae9a38f5c321e422f788414948a3))
+* **sdk/rs:** max_retries from llm.yaml ([2e5cfee](https://github.com/hop-top/poly-kit/commit/2e5cfee35acd66e3fd513300366bd089efde2db1))
+
+
+### Bug Fixes
+
+* **deps:** curve25519-dalek 5.1.0 for RUSTSEC-2026-0620 ([e8ea815](https://github.com/hop-top/poly-kit/commit/e8ea815164cd958933db026a1757bb19befed060))
+* **redact:** generic key keeps values that name a secret ([0ca7cd1](https://github.com/hop-top/poly-kit/commit/0ca7cd1e3f90e026e1b839bfc36893470938daf5))
+* **redact:** generic key value ends at a closing parenthesis ([7b5286b](https://github.com/hop-top/poly-kit/commit/7b5286b8a540b71d88f36d5ab8d9b0e921310761))
+* **redact:** generic key value may hold and end with '!' ([092b7b2](https://github.com/hop-top/poly-kit/commit/092b7b22b77f00487a8b9146bb3ce46b729e4644))
+* **redact:** passphrase, pwd and pass are secret names ([384dea1](https://github.com/hop-top/poly-kit/commit/384dea1f8b6239f15c63f577405a1d50267e0024))
+* **redact:** redact 7-9 character values under strong secret names ([9e9f87d](https://github.com/hop-top/poly-kit/commit/9e9f87d4fbfd4ab8de602536a443aeef23375cc6))
+* **redact:** three-word passphrases under strong names are redacted ([8594375](https://github.com/hop-top/poly-kit/commit/8594375c5360ecad6f7053759d699441b65f7242))
+* **sdk/rs:** bind openai-family hosted key to default endpoint ([08298a5](https://github.com/hop-top/poly-kit/commit/08298a52d747b8547d47234be4a587abd9a08b37))
+
 ## [0.5.0-alpha.10](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.9...kit-rs/v0.5.0-alpha.10) (2026-11-28)
 
 The hop-top team is happy to announce Kit's Rust SDK 0.5.0-alpha.10. This release includes new features and bug fixes.
