@@ -809,7 +809,8 @@ audit-php: ## PHP: composer.lock free of medium+ security advisories (when it ch
 # workflow's JSON/SARIF/Markdown artifacts. Every scan queries osv.dev or
 # vuln.go.dev, and an advisory can land without a code change, so `vuln` is
 # kept out of `check` and `lint`; CI runs it on pushes and weekly (a pull
-# request runs osv-scanner, and only when a lockfile changed). `make -k` runs every scan before `vuln` fails, like the workflow's
+# request runs osv-scanner as a diff against its base, and only when a
+# lockfile changed). `make -k` runs every scan before `vuln` fails, like the workflow's
 # independent jobs and fail-fast: false matrix.
 vuln: ## Run every vulnerability scan CI runs (needs network)
 	@$(MAKE) --no-print-directory -k vuln-osv vuln-go vuln-go-binary
