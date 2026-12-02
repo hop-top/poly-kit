@@ -1,6 +1,8 @@
 package login_test
 
 import (
+	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -230,4 +232,24 @@ func mustQuery(t *testing.T, rawURL, key string) string {
 	u, err := url.Parse(rawURL)
 	require.NoError(t, err)
 	return u.Query().Get(key)
+}
+
+func TestCallback_UsesTheSharedVerifier(t *testing.T) {
+	var asked int
+	a := newApp(t, func(c *login.Config) {
+		v, err := authn.NewOIDC(c.Issuer, authn.Remote{}, authn.Options{
+			Audience: []string{c.ClientID},
+			Check: func(context.Context, *authn.Token) error {
+				asked++
+				return errors.New("revoked")
+			},
+		})
+		require.NoError(t, err)
+		c.Verifier = v
+	})
+	got, body := signIn(t, a, "")
+	assert.Equal(t, http.StatusUnauthorized, got, body)
+	assert.Contains(t, body, "invalid_id_token")
+	assert.Equal(t, 1, asked, "the supplied verifier, with its revocation check, judged the token")
+	assert.Empty(t, a.signedIn())
 }

@@ -2,19 +2,11 @@ package service
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
-	"os"
-	"path/filepath"
-	"slices"
-	"strings"
 	"sync"
 
 	"hop.top/kit/go/console/cli"
-	"hop.top/kit/go/console/cli/svcconfig"
-	"hop.top/kit/go/core/xdg"
 	"hop.top/kit/go/storage/kv"
 	"hop.top/kit/go/transport/api"
 	"hop.top/kit/go/transport/authn"
@@ -31,13 +23,6 @@ const authAPIKeyBlock = "auth.apikey"
 // auth.apikey.backend or APIKeysConfig names another. Its driver must
 // be imported: hop.top/kit/go/storage/kv/sqlite.
 const DefaultAPIKeyBackend = "sqlite"
-
-// apiKeyBackends are the kv backends an API key store may use from
-// configuration: file backends, whose Path is the only setting. sqlite
-// is shared by every process that opens the file; badger holds an
-// exclusive lock, so `token key` must run while the service is
-// stopped.
-var apiKeyBackends = []string{"sqlite", "badger"}
 
 // APIKeysConfig is the code default for the API key store, which
 // services.<svc>.auth.apikey overrides key by key.
@@ -66,70 +51,17 @@ func WithAPIKeys(cfg APIKeysConfig) func(*cli.Root) {
 // services.<svc>.auth.apikey, then services.all, then the code
 // default, then the kit default. It opens nothing.
 func (t tlsResolver) apiKeyStoreConfig(r *cli.Root) (kv.Config, error) {
-	cfg := kv.Config{Backend: DefaultAPIKeyBackend}
+	spec := fileStoreSpec{block: authAPIKeyBlock, file: "apikeys.db", what: "API keys"}
 	if st, ok := lookup(r); ok && st.apiKeysCfg != nil {
-		if st.apiKeysCfg.Backend != "" {
-			cfg.Backend = st.apiKeysCfg.Backend
-		}
-		cfg.Path = st.apiKeysCfg.Path
+		spec.codeBackend, spec.codePath = st.apiKeysCfg.Backend, st.apiKeysCfg.Path
 	}
-	backendKey := svcconfig.Key(t.svc, authAPIKeyBlock, "backend")
-	if b, k := t.str(authAPIKeyBlock, "backend"); b != "" {
-		cfg.Backend, backendKey = b, k
-	}
-	if p, _ := t.str(authAPIKeyBlock, "path"); p != "" {
-		cfg.Path = p
-	}
-	if !slices.Contains(apiKeyBackends, cfg.Backend) {
-		return cfg, fmt.Errorf("%s: %q cannot hold API keys; use %s", backendKey, cfg.Backend,
-			strings.Join(apiKeyBackends, " or "))
-	}
-	if !slices.Contains(kv.Backends(), cfg.Backend) {
-		return cfg, fmt.Errorf("%s: kv backend %q is not registered; import hop.top/kit/go/storage/kv/%s",
-			backendKey, cfg.Backend, cfg.Backend)
-	}
-	if cfg.Path == "" {
-		tool := "kit"
-		if r != nil && r.Config.Name != "" {
-			tool = r.Config.Name
-		}
-		dir, err := xdg.DataDir(tool)
-		if err != nil {
-			return cfg, fmt.Errorf("%s: %w", svcconfig.Key(t.svc, authAPIKeyBlock, "path"), err)
-		}
-		cfg.Path = filepath.Join(dir, "apikeys.db")
-	}
-	return cfg, nil
+	return t.fileStoreConfig(r, spec)
 }
 
-// openAPIKeyStore opens the store cfg names. What it creates is
-// owner-only, whatever the umask: the directory the store lives in
-// (0700), and the store itself — the sqlite file (0600, which its
-// journal and WAL files inherit) or the badger directory (0700). A
-// store that already exists keeps its permissions.
+// openAPIKeyStore opens the store cfg names, owner-only; see
+// [openFileStore].
 func openAPIKeyStore(ctx context.Context, cfg kv.Config) (kv.Store, error) {
-	if err := os.MkdirAll(filepath.Dir(cfg.Path), 0o700); err != nil {
-		return nil, err
-	}
-	switch cfg.Backend {
-	case "sqlite":
-		// An empty file is an empty database; creating it here fixes
-		// its mode before the driver would create it 0644.
-		f, err := os.OpenFile(cfg.Path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
-		switch {
-		case err == nil:
-			if err := f.Close(); err != nil {
-				return nil, err
-			}
-		case !errors.Is(err, fs.ErrExist):
-			return nil, err
-		}
-	case "badger":
-		if err := os.MkdirAll(cfg.Path, 0o700); err != nil {
-			return nil, err
-		}
-	}
-	return kv.OpenContext(ctx, cfg)
+	return openFileStore(ctx, cfg)
 }
 
 // apiKeyVerifier verifies API keys against a store it opens on the

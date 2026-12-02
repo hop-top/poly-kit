@@ -27,6 +27,8 @@ const (
 	AuthModeOIDC = "oidc"
 )
 
+// auth.mode: session is the browser mode, in serve_session.go.
+
 // The auth sub-blocks, one per mode.
 const (
 	authJWTBlock  = "auth.jwt"
@@ -41,6 +43,7 @@ var authModes = []struct{ mode, block string }{
 	{AuthModeJWKS, authJWKSBlock},
 	{AuthModeOIDC, authOIDCBlock},
 	{AuthModeAPIKey, authAPIKeyBlock},
+	{AuthModeSession, authSessionBlock},
 }
 
 // authModeNames is the auth.mode values, quoted, for messages.
@@ -264,7 +267,7 @@ func (t tlsResolver) duration(block, key string) (d time.Duration, set bool, err
 // lowercased, "" when unset, and the key that set it.
 func resolveAuthMode(cfg svcconfig.Resolver, svc string) (tlsResolver, string, string, error) {
 	res := tlsResolver{cfg: cfg, svc: svc}
-	for _, b := range []string{authBlock, authMTLSBlock, authJWTBlock, authJWKSBlock, authOIDCBlock, authAPIKeyBlock} {
+	for _, b := range []string{authBlock, authMTLSBlock, authJWTBlock, authJWKSBlock, authOIDCBlock, authAPIKeyBlock, authSessionBlock} {
 		if err := cfg.ValidateBlock(b, svc, svcconfig.Shared); err != nil {
 			return res, "", "", err
 		}

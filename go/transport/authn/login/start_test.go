@@ -192,3 +192,24 @@ func TestConfig_Refusals(t *testing.T) {
 	}
 	require.NoError(t, login.Mount(api.NewRouter(), good, cmdsurface.NewInMemoryPKCEStateStore()))
 }
+
+func TestConfig_RoutesAreWhatMountRegisters(t *testing.T) {
+	a := newApp(t, nil)
+	cfg := login.Config{Prefix: "/auth/", Name: "sso"}
+	assert.Equal(t, []login.Route{
+		{Method: http.MethodGet, Path: "/auth/sso/authorize"}, {Method: http.MethodGet, Path: "/auth/sso/callback"},
+	}, cfg.Routes())
+	cfg.Sessions = &login.Sessions{}
+	assert.Len(t, cfg.Routes(), 4)
+	assert.Contains(t, cfg.Routes(), login.Route{Method: http.MethodPost, Path: "/auth/sso/logout"})
+
+	// The default routes answer where Routes says.
+	for _, r := range (login.Config{}).Routes() {
+		req, err := http.NewRequest(r.Method, a.URL+r.Path, nil)
+		require.NoError(t, err)
+		resp, err := noFollow().Do(req)
+		require.NoError(t, err)
+		_ = resp.Body.Close()
+		assert.NotEqual(t, http.StatusNotFound, resp.StatusCode, r.Path)
+	}
+}

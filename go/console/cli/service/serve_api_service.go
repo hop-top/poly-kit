@@ -124,7 +124,7 @@ func (a *apiService) Validate() error {
 	if err := api.ValidateListenAddr(addr); err != nil {
 		return fmt.Errorf("addr: %w", err)
 	}
-	if err := validateSurfaces(a.cfg.Surfaces); err != nil {
+	if err := validateSurfaces(a.surfaces()); err != nil {
 		return fmt.Errorf("surfaces: %w", err)
 	}
 	t, err := ResolveServeTLS(a.root, APIServiceName)
@@ -176,9 +176,22 @@ func (a *apiService) Validate() error {
 	return validateRootFactory(a.root)
 }
 
+// surfaces are the adopter's surfaces plus, under auth.mode: session, the
+// sign-in routes. Validate resolves the setting before any of them is read.
+func (a *apiService) surfaces() []Surface {
+	ss := a.cfg.Surfaces
+	if l := a.tls.LoginSurface(); l != nil {
+		ss = append(append([]Surface(nil), ss...), l)
+	}
+	return ss
+}
+
 // validateExposure refuses a non-loopback address the service would
 // serve unauthenticated, unless the opt-in is set.
 func (a *apiService) validateExposure(addr string) error {
+	if err := a.tls.CheckSessionTransport(addr); err != nil {
+		return err
+	}
 	if isLoopbackAddr(addr) || a.authenticates() || a.insecureRemote() {
 		return nil
 	}
@@ -458,9 +471,9 @@ func (a *apiService) buildHandler(ctx context.Context) (_ http.Handler, err erro
 		// every refusal names it (RFC 9728).
 		refused := api.OnAuthRefused(cmdsurface.ProjectionAuthRefusal(bridge))
 		if pr := a.tls.ProtectedResource(); pr != nil {
-			guards = append(guards, exemptPublic(pr.Guard(a.authFunc(), refused), publicRoutes(a.cfg.Surfaces)))
+			guards = append(guards, exemptPublic(pr.Guard(a.authFunc(), refused), publicRoutes(a.surfaces())))
 		} else {
-			guards = append(guards, exemptPublic(api.Auth(a.authFunc(), refused), publicRoutes(a.cfg.Surfaces)))
+			guards = append(guards, exemptPublic(api.Auth(a.authFunc(), refused), publicRoutes(a.surfaces())))
 		}
 	}
 
@@ -584,14 +597,14 @@ func (a *apiService) mountProjection(
 func (a *apiService) mountSurfaces(
 	bridge *cmdsurface.Bridge, router *api.Router, opts []cmdsurface.ProjectionOption,
 ) error {
-	if len(a.cfg.Surfaces) == 0 {
+	if len(a.surfaces()) == 0 {
 		return nil
 	}
 	pcfg, err := cmdsurface.Projection(bridge, opts...)
 	if err != nil {
 		return err
 	}
-	return mountSurfaces(router, pcfg, a.cfg.Surfaces)
+	return mountSurfaces(router, pcfg, a.surfaces())
 }
 
 // applyAPICompat maps the leaf `service start` command's own flags onto the

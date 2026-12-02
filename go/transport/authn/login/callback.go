@@ -49,6 +49,9 @@ type callback struct {
 }
 
 func (c Config) callback() (*callback, error) {
+	if c.Verifier != nil {
+		return &callback{cfg: c, verifier: c.Verifier}, nil
+	}
 	opts := c.Verify
 	opts.Audience = []string{c.ClientID}
 	remote := c.Remote
