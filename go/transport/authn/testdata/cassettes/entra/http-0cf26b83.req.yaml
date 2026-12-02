@@ -1,0 +1,7 @@
+xrr: "1"
+adapter: http
+fingerprint: 0cf26b83
+recorded_at: "2026-12-02T02:44:09Z"
+payload:
+    method: GET
+    url: https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/discovery/v2.0/keys
