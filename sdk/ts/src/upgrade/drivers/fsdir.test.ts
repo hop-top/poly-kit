@@ -35,7 +35,7 @@ afterEach(() => tmp.cleanup());
 
 const names = async (archive: string): Promise<string[]> => {
   const out: string[] = [];
-  await tar.t({ file: archive, onReadEntry: (e) => void out.push(e.path.replace(/\/$/, '')) });
+  await tar.t({ file: archive, onEntry: (e) => void out.push(e.path.replace(/\/$/, '')) });
   return out.sort();
 };
 
