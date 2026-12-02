@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.5.0-beta.19](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.18...kit/v0.5.0-beta.19) (2026-12-02)
+
+
+### Features
+
+* **authn:** auth.mode session on api, mcp, rpc under the serve guard ([abcdc52](https://github.com/hop-top/poly-kit/commit/abcdc522c0a9001986aa122a020fda2ce19cdf69))
+* **authn:** bound a cached key set's staleness during an outage ([d6c410b](https://github.com/hop-top/poly-kit/commit/d6c410b86ba808d98133a312ada63b88c38c069e))
+* **authn:** configurable subject claim ([a422823](https://github.com/hop-top/poly-kit/commit/a42282375aa9b8d0e483f0aba5f40c4f6ae0b1cf))
+* **authn:** login callback verifies ID token with nonce, maps claims ([290631a](https://github.com/hop-top/poly-kit/commit/290631abd4ec4685aba9f8842828187aca762946))
+* **authn:** login start on the PKCE authorize route ([478259a](https://github.com/hop-top/poly-kit/commit/478259ad5806947ddccee390caa467c314cb43c6))
+* **authn:** one authenticator chain, session cookie then bearer ([83275c7](https://github.com/hop-top/poly-kit/commit/83275c76dae68e0f0c8a91d56a7f6d13e39bbe82))
+* **authn:** server-side sessions on scs, rotation, logout, CSRF ([96086f9](https://github.com/hop-top/poly-kit/commit/96086f9d5be516d31511108752f9ffd586b195cd))
+* **authn:** verified claims reach the command surface ([ca86733](https://github.com/hop-top/poly-kit/commit/ca86733f385efe4d5a9bc872ed2d42a7f6f8ba8e))
+
+
+### Bug Fixes
+
+* **deps:** bump minimatch override to 11.0.8 ([34ac239](https://github.com/hop-top/poly-kit/commit/34ac239b6b51e9007dcd5c219d045488eddc4db2))
+* **deps:** pin tar to 7.5.21 in ts sdk ([025a1d9](https://github.com/hop-top/poly-kit/commit/025a1d93c411bf381a80faa2aac21a9a8567a89c))
+* **deps:** tar 8.0.5 in ts sdk; port fsdir driver ([419e342](https://github.com/hop-top/poly-kit/commit/419e342136852e8ad323b7c56b72a523025ab4a0))
+* **util:** accept compact units after "in" in ParseUntil ([9755bbc](https://github.com/hop-top/poly-kit/commit/9755bbc87e1eac24818923e0f8e5856548712eb8))
+* **util:** reject sub-day counts overflowing Duration ([effb00a](https://github.com/hop-top/poly-kit/commit/effb00a4f3cd51b94949eff62a9196e970d2706b))
+* **util:** report invalid format for malformed compact "in" forms ([8b61d75](https://github.com/hop-top/poly-kit/commit/8b61d75f7dbd61505443ed0244c4b86b0518e683))
+
 ## [0.5.0-beta.18](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.17...kit/v0.5.0-beta.18) (2026-12-01)
 
 The hop-top team is happy to announce Kit 0.5.0-beta.18. This release includes new features and bug fixes.
