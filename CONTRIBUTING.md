@@ -266,16 +266,20 @@ pushes and the nightly run); it needs only bash and git.
 ## Vulnerability scans
 
 `.github/workflows/vulnerability-scan.yml` runs every scan on pushes to
-`main` and `next` and weekly. A pull request runs osv-scanner alone, and
-only when a lockfile (or `go.mod`/`go.sum`), `osv-scanner.toml` or the
-workflow changed; otherwise its jobs are skipped. The same scans, at the
+`main` and `next` and weekly; there any advisory fails, so `next` turns red
+when a new one lands. A pull request runs osv-scanner alone, and only when a
+lockfile (or `go.mod`/`go.sum`), `osv-scanner.toml` or the workflow changed;
+otherwise its jobs are skipped. It scans the base and the merged head and
+fails only on advisories the change introduces
+(`scripts/ci/diff-osv.sh`); findings already on the base are listed in the
+job summary, not failed. The same scans, at the
 same pinned versions, run locally (network needed; not part of
 `make check`):
 
 | Target | Covers |
 | --- | --- |
 | `make vuln` | All three scans below; runs each before failing. |
-| `make vuln-osv` | osv-scanner over every lockfile; outside `examples/` gates, `examples/` reports only. Ignores: `osv-scanner.toml`. |
+| `make vuln-osv` | osv-scanner over every lockfile (the full scan CI runs on `next`); outside `examples/` gates, `examples/` reports only. Ignores: `osv-scanner.toml`. |
 | `make vuln-go` | govulncheck source scan of every tracked Go module; fails on called vulnerable code. |
 | `make vuln-go-binary` | govulncheck binary scan of a bare `cli.Root` (`rootprobe`). |
 
