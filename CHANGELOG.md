@@ -2,6 +2,8 @@
 
 ## [0.5.0-beta.19](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.18...kit/v0.5.0-beta.19) (2026-12-02)
 
+The hop-top team is happy to announce Kit 0.5.0-beta.19. This release includes new features and bug fixes.
+
 
 ### Features
 
@@ -23,6 +25,8 @@
 * **util:** accept compact units after "in" in ParseUntil ([9755bbc](https://github.com/hop-top/poly-kit/commit/9755bbc87e1eac24818923e0f8e5856548712eb8))
 * **util:** reject sub-day counts overflowing Duration ([effb00a](https://github.com/hop-top/poly-kit/commit/effb00a4f3cd51b94949eff62a9196e970d2706b))
 * **util:** report invalid format for malformed compact "in" forms ([8b61d75](https://github.com/hop-top/poly-kit/commit/8b61d75f7dbd61505443ed0244c4b86b0518e683))
+
+Full diff: [kit/v0.5.0-beta.18...kit/v0.5.0-beta.19](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.18...kit/v0.5.0-beta.19)
 
 ## [0.5.0-beta.18](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.17...kit/v0.5.0-beta.18) (2026-12-01)
 
