@@ -52,6 +52,9 @@ type PKCEProvider struct {
 	// OnResult receives the exchange outcome after state, issuer and
 	// exchange checks pass. A returned error fails the callback.
 	OnResult func(ctx context.Context, res PKCEResult) error
+	// Login, when set, makes the provider an OpenID Connect sign-in; see
+	// [PKCELogin]. SecretRef and ClientSecretRef are then unused.
+	Login *PKCELogin
 	// SecureCookie forces the state-binding cookie to be Secure and
 	// __Host- prefixed even when the request did not arrive over TLS
 	// (a TLS-terminating proxy in front). Leave false to follow r.TLS.
@@ -124,7 +127,13 @@ func mountPKCE(r *api.Router, providers []PKCEProvider, store PKCEStateStore, h 
 			return fmt.Errorf("cmdsurface: pkce provider %s: duplicate Name", p.Name)
 		}
 		seen[p.Name] = true
+		if p.Login != nil {
+			if err := p.validateLogin(store); err != nil {
+				return err
+			}
+		}
 		switch {
+		case p.Login != nil:
 		case p.Config.ClientID == "" || p.Config.Endpoint.AuthURL == "" || p.Config.Endpoint.TokenURL == "":
 			return fmt.Errorf("cmdsurface: pkce provider %s: Config needs ClientID and Endpoint", p.Name)
 		case p.SecretRef == "":
@@ -182,7 +191,24 @@ func pkceAuthorize(p PKCEProvider, store PKCEStateStore, cfg oauthConfig, h pkce
 			return
 		}
 		nonce := base64.RawURLEncoding.EncodeToString(nb[:])
-		state, err := store.Issue(r.Context(), p.Name, verifier, pkceBindingHash(nonce), cfg.stateTTL)
+		ocfg := p.Config
+		opts := []oauth2.AuthCodeOption{oauth2.S256ChallengeOption(verifier)}
+		var state string
+		var err error
+		if p.Login != nil {
+			data, ok := loginAuthorizeParams(w, r, p)
+			if !ok {
+				return
+			}
+			if ocfg, err = p.resolved(r.Context()); err != nil {
+				oauthWriteError(w, p.errProvider(), http.StatusBadGateway, "discovery_failed", "provider endpoints unavailable")
+				return
+			}
+			opts = append(opts, oauth2.SetAuthURLParam("nonce", data.Nonce))
+			state, err = store.(PKCEDataStore).IssueData(r.Context(), p.Name, verifier, pkceBindingHash(nonce), data, cfg.stateTTL)
+		} else {
+			state, err = store.Issue(r.Context(), p.Name, verifier, pkceBindingHash(nonce), cfg.stateTTL)
+		}
 		if err != nil {
 			if errors.Is(err, ErrStateStoreFull) {
 				oauthWriteError(w, p.errProvider(), http.StatusServiceUnavailable, "unavailable", "too many pending authorizations")
@@ -200,8 +226,8 @@ func pkceAuthorize(p PKCEProvider, store PKCEStateStore, cfg oauthConfig, h pkce
 			Name: pkceCookieName(p.Name, secure), Value: nonce, Path: "/", MaxAge: maxAge,
 			HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode,
 		})
-		opts := append([]oauth2.AuthCodeOption{oauth2.S256ChallengeOption(verifier)}, p.AuthParams...)
-		http.Redirect(w, r, p.Config.AuthCodeURL(state, opts...), http.StatusFound)
+		opts = append(opts, p.AuthParams...)
+		http.Redirect(w, r, ocfg.AuthCodeURL(state, opts...), http.StatusFound)
 	}
 }
 
@@ -224,6 +250,7 @@ func pkceCallback(p PKCEProvider, store PKCEStateStore, cfg oauthConfig, h pkceH
 			return
 		}
 		var verifier string
+		var data PKCEStateData
 		var err error
 		if !h.noAuthorize {
 			secure := r.TLS != nil || p.SecureCookie
@@ -234,7 +261,7 @@ func pkceCallback(p PKCEProvider, store PKCEStateStore, cfg oauthConfig, h pkceH
 					ErrBindingMismatch, false)
 				return
 			}
-			verifier, err = store.Consume(r.Context(), p.Name, state, pkceBindingHash(c.Value))
+			verifier, data, err = pkceConsume(r.Context(), p, store, state, pkceBindingHash(c.Value))
 			if err == nil {
 				http.SetCookie(w, &http.Cookie{
 					Name: name, Value: "", Path: "/", MaxAge: -1,
@@ -242,7 +269,7 @@ func pkceCallback(p PKCEProvider, store PKCEStateStore, cfg oauthConfig, h pkceH
 				})
 			}
 		} else {
-			verifier, err = store.Consume(r.Context(), p.Name, state, "")
+			verifier, data, err = pkceConsume(r.Context(), p, store, state, "")
 		}
 		if err != nil {
 			msg := "unknown or expired state"
@@ -276,6 +303,10 @@ func pkceCallback(p PKCEProvider, store PKCEStateStore, cfg oauthConfig, h pkceH
 				errors.New("cmdsurface: oauth callback missing code"), true)
 			return
 		}
+		if p.Login != nil {
+			pkceLoginCallback(w, r, p, ep, code, verifier, data, fail)
+			return
+		}
 		res, err := pkceExchange(r.Context(), p, code, verifier)
 		if err != nil {
 			status := http.StatusBadGateway
@@ -304,17 +335,9 @@ func pkceCallback(p PKCEProvider, store PKCEStateStore, cfg oauthConfig, h pkceH
 func pkceExchange(ctx context.Context, p PKCEProvider, code, verifier string) (PKCEResult, error) {
 	cfg := p.Config
 	cfg.Endpoint.AuthStyle = oauth2.AuthStyleInParams
-	// Never follow redirects: Go replays POST bodies on 307/308, which would
-	// leak the code, verifier and client secret to the redirect target.
-	hc := http.Client{}
-	if p.HTTPClient != nil {
-		hc = *p.HTTPClient
-	}
-	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	ctx = context.WithValue(ctx, oauth2.HTTPClient, &hc)
-	tok, err := cfg.Exchange(ctx, code, oauth2.VerifierOption(verifier))
+	tok, err := pkceExchangeToken(ctx, p, cfg, code, verifier)
 	if err != nil {
-		return PKCEResult{}, pkceClassify(err)
+		return PKCEResult{}, err
 	}
 	if tok.RefreshToken == "" {
 		return PKCEResult{}, fmt.Errorf("cmdsurface: no refresh token issued (request offline access): %w", oauth.ErrNeedsReconsent)
@@ -335,6 +358,23 @@ func pkceExchange(ctx context.Context, p PKCEProvider, code, verifier string) (P
 		Provider: p.Name, Grant: grant, RefreshSecret: env,
 		Token: oauth.Token{AccessToken: tok.AccessToken, ExpiresAt: exp},
 	}, nil
+}
+
+// pkceExchangeToken swaps code for a token set against cfg's token endpoint.
+func pkceExchangeToken(ctx context.Context, p PKCEProvider, cfg oauth2.Config, code, verifier string) (*oauth2.Token, error) {
+	// Never follow redirects: Go replays POST bodies on 307/308, which would
+	// leak the code, verifier and client secret to the redirect target.
+	hc := http.Client{}
+	if p.HTTPClient != nil {
+		hc = *p.HTTPClient
+	}
+	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	ctx = context.WithValue(ctx, oauth2.HTTPClient, &hc)
+	tok, err := cfg.Exchange(ctx, code, oauth2.VerifierOption(verifier))
+	if err != nil {
+		return nil, pkceClassify(err)
+	}
+	return tok, nil
 }
 
 // pkceClassify aligns with the shared token-endpoint mapping: 5xx, 429, 408

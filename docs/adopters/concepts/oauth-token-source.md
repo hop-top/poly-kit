@@ -292,6 +292,11 @@ pending. Token endpoint 5xx, 429, 408 and
 network failures return `ErrTransient` (502 to the browser); TLS verification
 failures do not.
 
+A provider with `PKCEProvider.Login` set is a sign-in, not a consent: it asks
+for an OpenID Connect nonce, keeps it and a checked return URL with the state
+(`PKCEDataStore`), and hands the ID token to `Login.Complete` instead of
+minting a refresh grant. `go/transport/authn/login` builds on it.
+
 The runnable version fakes the browser step. `cli.NewOAuthIntrospector(src,
 identity, scopes)` reports a `Source` through `auth status`.
 
