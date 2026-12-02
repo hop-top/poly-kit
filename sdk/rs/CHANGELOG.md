@@ -2,6 +2,8 @@
 
 ## [0.5.0-alpha.12](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.11...kit-rs/v0.5.0-alpha.12) (2026-12-02)
 
+The hop-top team is happy to announce Kit's Rust SDK 0.5.0-alpha.12. This release includes new features and bug fixes.
+
 
 ### Features
 
@@ -14,6 +16,8 @@
 
 * **timeutil:** accept compact units after "in" in parse_until ([2f7e489](https://github.com/hop-top/poly-kit/commit/2f7e48943fe3378bd77ead02bd0edc4786a3de0c))
 * **util:** report invalid format for malformed compact "in" forms ([8b61d75](https://github.com/hop-top/poly-kit/commit/8b61d75f7dbd61505443ed0244c4b86b0518e683))
+
+Full diff: [kit-rs/v0.5.0-alpha.11...kit-rs/v0.5.0-alpha.12](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.11...kit-rs/v0.5.0-alpha.12)
 
 ## [0.5.0-alpha.11](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.10...kit-rs/v0.5.0-alpha.11) (2026-12-01)
 
