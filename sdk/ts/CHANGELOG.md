@@ -6,11 +6,15 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.5.0-alpha.15](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.14...kit-ts/v0.5.0-alpha.15) (2026-12-02)
 
+The hop-top team is happy to announce Kit's TS SDK 0.5.0-alpha.15. This release includes maintenance release with bug fixes.
+
 
 ### Bug Fixes
 
 * **deps:** pin tar to 7.5.21 in ts sdk ([025a1d9](https://github.com/hop-top/poly-kit/commit/025a1d93c411bf381a80faa2aac21a9a8567a89c))
 * **deps:** tar 8.0.5 in ts sdk; port fsdir driver ([419e342](https://github.com/hop-top/poly-kit/commit/419e342136852e8ad323b7c56b72a523025ab4a0))
+
+Full diff: [kit-ts/v0.5.0-alpha.14...kit-ts/v0.5.0-alpha.15](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.14...kit-ts/v0.5.0-alpha.15)
 
 ## [0.5.0-alpha.14](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.13...kit-ts/v0.5.0-alpha.14) (2026-12-01)
 
