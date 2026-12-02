@@ -22,7 +22,7 @@ import (
 type app struct {
 	*httptest.Server
 	idp    *logintest.IdP
-	states *cmdsurface.InMemoryPKCEStateStore
+	states cmdsurface.PKCEDataStore
 
 	mu     sync.Mutex
 	logins []login.Identity
@@ -37,7 +37,13 @@ func (a *app) signedIn() []login.Identity {
 
 func newApp(t *testing.T, mod func(*login.Config)) *app {
 	t.Helper()
-	a := &app{idp: logintest.New(t), states: cmdsurface.NewInMemoryPKCEStateStore()}
+	return newAppStates(t, cmdsurface.NewInMemoryPKCEStateStore(), mod)
+}
+
+// newAppStates is newApp over the given sign-in state store.
+func newAppStates(t *testing.T, states cmdsurface.PKCEDataStore, mod func(*login.Config)) *app {
+	t.Helper()
+	a := &app{idp: logintest.New(t), states: states}
 	router := api.NewRouter()
 	a.Server = httptest.NewServer(router)
 	t.Cleanup(a.Close)
