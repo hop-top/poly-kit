@@ -150,7 +150,7 @@ export class FsDirDriver {
           strict: true,
           preservePaths: false,
           preserveOwner: false,
-          filter: (_p, entry) => PLAIN.has((entry as tar.ReadEntry).type),
+          filter: (_p, entry) => PLAIN.has(entry.type),
         });
       } catch (e) {
         throw new Error(`tar read: ${msg(e)}`, { cause: e });
@@ -199,8 +199,7 @@ async function checkMembers(archive: string): Promise<boolean> {
     await tar.t({
       file: archive,
       strict: true,
-      onReadEntry: (entry) => {
-        entry.resume();
+      onEntry: (entry) => {
         if (problem !== undefined) return;
         const bad = unsafeName(entry.path);
         if (bad !== undefined) problem = `path traversal blocked: ${entry.path}`;

@@ -9,6 +9,10 @@ packages:
 allowBuilds:
   better-sqlite3: true
   esbuild: true
+# Security-fix releases exempt from the 14-day minimum release age.
+# tar 8.0.5 fixes the node-tar advisories open against every 7.x release.
+minimumReleaseAgeExclude:
+  - tar@8.0.5
 # Transitive pins for advisories whose fixed release sits outside the
 # range the parent declares. Drop an entry once its parent ships a range
 # that resolves to a fixed release on its own.
