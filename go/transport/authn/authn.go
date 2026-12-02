@@ -28,13 +28,16 @@ const DefaultSubjectClaim = "sub"
 // [Options.TenantClaim] names another.
 const DefaultTenantClaim = "tenant"
 
-// The methods a verifier reports in [api.Claims].Method: the serve
-// auth mode that accepted the credential.
+// The methods a credential reports in [api.Claims].Method: the serve
+// auth mode that accepted it.
 const (
 	MethodJWT    = "jwt"
 	MethodJWKS   = "jwks"
 	MethodOIDC   = "oidc"
 	MethodAPIKey = "apikey"
+	// MethodSession is a browser session: the person signed in through
+	// an identity provider (see the login package) and holds a cookie.
+	MethodSession = "session"
 )
 
 // Errors a verification wraps, for errors.Is.

@@ -27,11 +27,29 @@ type PKCELogin struct {
 	// called when the parameter is absent. An error answers 400
 	// invalid_return_to and issues no state. Nil ignores the parameter.
 	ReturnTo func(raw string) (string, error)
-	// Complete receives the verified-by-state result and writes the
-	// response: it owns the cookie and the redirect. Nil renders the
-	// plain success page (or SuccessRedirect).
-	Complete func(w http.ResponseWriter, r *http.Request, res PKCELoginResult)
+	// Complete receives the result of a callback whose state, issuer and
+	// code exchange passed. On a nil return it has written the response
+	// itself: it owns the cookie and the redirect. On an error it has
+	// written nothing: a [*LoginRefusal] is rendered as the refusal it
+	// names (with ErrorRedirect, as every callback error is), any other
+	// error as 500 internal_error. Nil Complete renders the plain
+	// success page (or SuccessRedirect).
+	Complete func(w http.ResponseWriter, r *http.Request, res PKCELoginResult) error
 }
+
+// LoginRefusal is the error a [PKCELogin.Complete] returns to refuse a
+// sign-in. The callback shows Code and Message and nothing else, so what
+// the provider sent (a token, a claim) never reaches the browser.
+type LoginRefusal struct {
+	// Status is the HTTP status; outside 4xx and 5xx it is read as 400.
+	Status int
+	// Code is the machine-readable refusal ("invalid_nonce").
+	Code string
+	// Message is the fixed text shown with it.
+	Message string
+}
+
+func (e *LoginRefusal) Error() string { return "cmdsurface: login refused: " + e.Code }
 
 // PKCELoginResult is a completed authorization-code exchange of a
 // [PKCELogin] provider. The ID token is unverified: the callback leaf
@@ -151,7 +169,18 @@ func pkceLoginCallback(
 	}
 	res := PKCELoginResult{Provider: p.Name, IDToken: idToken, Nonce: data.Nonce, ReturnURL: data.ReturnURL}
 	if p.Login.Complete != nil {
-		p.Login.Complete(w, r, res)
+		if err := p.Login.Complete(w, r, res); err != nil {
+			var ref *LoginRefusal
+			if errors.As(err, &ref) {
+				status := ref.Status
+				if status < 400 || status > 599 {
+					status = http.StatusBadRequest
+				}
+				oauthWriteError(w, ep, status, ref.Code, ref.Message)
+				return
+			}
+			oauthWriteError(w, ep, http.StatusInternalServerError, "internal_error", "sign-in failed")
+		}
 		return
 	}
 	oauthWriteSuccess(w, ep)
