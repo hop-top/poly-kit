@@ -27,6 +27,26 @@ type PKCEStateStore interface {
 	Consume(ctx context.Context, providerName, state, binding string) (verifier string, err error)
 }
 
+// PKCEStateData is the sign-in context a [PKCEDataStore] keeps beside the
+// verifier: what the callback needs from the browser that started the flow.
+type PKCEStateData struct {
+	// Nonce is the OpenID Connect nonce sent in the authorization request;
+	// the ID token must echo it.
+	Nonce string
+	// ReturnURL is where the browser goes once the sign-in completes.
+	ReturnURL string
+}
+
+// PKCEDataStore is a [PKCEStateStore] that also keeps [PKCEStateData] with
+// each state, as an OpenID Connect sign-in needs (see [PKCELogin]).
+// IssueData and ConsumeData follow Issue and Consume: Issue is IssueData with
+// the zero data, Consume is ConsumeData without it.
+type PKCEDataStore interface {
+	PKCEStateStore
+	IssueData(ctx context.Context, providerName, verifier, binding string, data PKCEStateData, ttl time.Duration) (state string, err error)
+	ConsumeData(ctx context.Context, providerName, state, binding string) (verifier string, data PKCEStateData, err error)
+}
+
 var (
 	// ErrBindingMismatch marks a callback whose browser binding does not match
 	// the one recorded at /authorize.
@@ -50,6 +70,7 @@ type pkceEntry struct {
 	provider string
 	verifier string
 	binding  string
+	data     PKCEStateData
 	expires  time.Time
 }
 
@@ -60,7 +81,12 @@ func NewInMemoryPKCEStateStore() *InMemoryPKCEStateStore {
 
 // Issue implements PKCEStateStore. A non-positive ttl never expires.
 // Expired entries are pruned first; at capacity it returns ErrStateStoreFull.
-func (s *InMemoryPKCEStateStore) Issue(_ context.Context, providerName, verifier, binding string, ttl time.Duration) (string, error) {
+func (s *InMemoryPKCEStateStore) Issue(ctx context.Context, providerName, verifier, binding string, ttl time.Duration) (string, error) {
+	return s.IssueData(ctx, providerName, verifier, binding, PKCEStateData{}, ttl)
+}
+
+// IssueData implements [PKCEDataStore].
+func (s *InMemoryPKCEStateStore) IssueData(_ context.Context, providerName, verifier, binding string, data PKCEStateData, ttl time.Duration) (string, error) {
 	if providerName == "" {
 		return "", errors.New("cmdsurface: empty oauth provider name")
 	}
@@ -87,14 +113,20 @@ func (s *InMemoryPKCEStateStore) Issue(_ context.Context, providerName, verifier
 	if len(s.items) >= s.cap {
 		return "", ErrStateStoreFull
 	}
-	s.items[state] = pkceEntry{provider: providerName, verifier: verifier, binding: binding, expires: exp}
+	s.items[state] = pkceEntry{provider: providerName, verifier: verifier, binding: binding, data: data, expires: exp}
 	return state, nil
 }
 
 // Consume implements PKCEStateStore.
-func (s *InMemoryPKCEStateStore) Consume(_ context.Context, providerName, state, binding string) (string, error) {
+func (s *InMemoryPKCEStateStore) Consume(ctx context.Context, providerName, state, binding string) (string, error) {
+	v, _, err := s.ConsumeData(ctx, providerName, state, binding)
+	return v, err
+}
+
+// ConsumeData implements [PKCEDataStore].
+func (s *InMemoryPKCEStateStore) ConsumeData(_ context.Context, providerName, state, binding string) (string, PKCEStateData, error) {
 	if state == "" {
-		return "", ErrUnknownState
+		return "", PKCEStateData{}, ErrUnknownState
 	}
 	s.mu.Lock()
 	e, ok := s.items[state]
@@ -103,17 +135,20 @@ func (s *InMemoryPKCEStateStore) Consume(_ context.Context, providerName, state,
 		(e.expires.IsZero() || time.Now().Before(e.expires)) &&
 		subtle.ConstantTimeCompare([]byte(e.binding), []byte(binding)) != 1 {
 		s.mu.Unlock()
-		return "", ErrBindingMismatch
+		return "", PKCEStateData{}, ErrBindingMismatch
 	}
 	delete(s.items, state)
 	s.mu.Unlock()
 	if !ok || subtle.ConstantTimeCompare([]byte(e.provider), []byte(providerName)) != 1 {
-		return "", ErrUnknownState
+		return "", PKCEStateData{}, ErrUnknownState
 	}
 	if !e.expires.IsZero() && !time.Now().Before(e.expires) {
-		return "", ErrUnknownState
+		return "", PKCEStateData{}, ErrUnknownState
 	}
-	return e.verifier, nil
+	return e.verifier, e.data, nil
 }
 
-var _ PKCEStateStore = (*InMemoryPKCEStateStore)(nil)
+var (
+	_ PKCEStateStore = (*InMemoryPKCEStateStore)(nil)
+	_ PKCEDataStore  = (*InMemoryPKCEStateStore)(nil)
+)
