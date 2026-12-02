@@ -67,10 +67,11 @@ func (cb *callback) complete(w http.ResponseWriter, r *http.Request, res cmdsurf
 	if err != nil {
 		return err
 	}
-	if err := cb.cfg.OnLogin(w, r, id); err != nil {
-		return err
+	onLogin := cb.cfg.OnLogin
+	if onLogin == nil {
+		onLogin = cb.cfg.Sessions.SignIn
 	}
-	return nil
+	return onLogin(w, r, id)
 }
 
 // identify verifies the ID token and maps it. The order matters: the

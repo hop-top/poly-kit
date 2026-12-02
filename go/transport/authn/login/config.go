@@ -67,10 +67,15 @@ type Config struct {
 	// claim is read only from tokens the configured issuer signed. Empty
 	// accepts any tenant, for a single-tenant provider.
 	Tenants []string
+	// Sessions, when set, holds the signed-in person as a session: the
+	// default OnLogin is [Sessions.SignIn], and Mount adds the session
+	// routes.
+	Sessions *Sessions
 	// OnLogin receives the verified identity and writes the response:
 	// it owns the cookie and the redirect (to Identity.ReturnURL, which
 	// the return allow-list already passed). An error is shown as a
-	// sign-in failure and nothing more.
+	// sign-in failure and nothing more. Nil means Sessions.SignIn; one
+	// of the two is required.
 	OnLogin func(w http.ResponseWriter, r *http.Request, id Identity) error
 }
 
@@ -88,8 +93,8 @@ func (c Config) validate() error {
 	if c.ClientID == "" {
 		return errors.New("login: no client id")
 	}
-	if c.OnLogin == nil {
-		return errors.New("login: no OnLogin: nothing receives the signed-in identity")
+	if c.OnLogin == nil && c.Sessions == nil {
+		return errors.New("login: no Sessions or OnLogin: nothing receives the signed-in identity")
 	}
 	u, err := url.Parse(c.RedirectURL)
 	if err != nil || !u.IsAbs() || u.Fragment != "" {
@@ -146,7 +151,12 @@ const oidcScope = "openid"
 // Mount registers the sign-in routes on r:
 //
 //	GET {prefix}/{name}/authorize   start: nonce, PKCE, binding cookie
-//	GET {prefix}/{name}/callback    state check, code exchange
+//	GET {prefix}/{name}/callback    state check, code exchange, ID token
+//
+// and, with [Config.Sessions]:
+//
+//	GET  {prefix}/{name}/session    who the cookie is, and its CSRF token
+//	POST {prefix}/{name}/logout     ends the session (CSRF token required)
 //
 // states keeps the sign-in context between the two; see
 // [cmdsurface.NewInMemoryPKCEStateStore].
@@ -159,5 +169,11 @@ func Mount(r *api.Router, c Config, states cmdsurface.PKCEDataStore) error {
 	if prefix := strings.TrimSpace(c.Prefix); prefix != "" {
 		opts = append(opts, cmdsurface.WithOAuthPrefix(prefix))
 	}
-	return cmdsurface.MountOAuthPKCE(r, []cmdsurface.PKCEProvider{p}, states, opts...)
+	if err := cmdsurface.MountOAuthPKCE(r, []cmdsurface.PKCEProvider{p}, states, opts...); err != nil {
+		return err
+	}
+	if c.Sessions != nil {
+		c.Sessions.mountSessionRoutes(r, c.routeBase())
+	}
+	return nil
 }
