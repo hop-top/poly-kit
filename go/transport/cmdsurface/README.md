@@ -20,6 +20,7 @@ seam for a new transport is `go/transport/transportsvc`.
 - expose leaves as LLM tools → `mcpsdk.Mount`, or the `mcp` service (`mcpserve.With`)
 - accept third-party push or scheduled work → `MountWebhooks`, `MountBus`, `MountCron`
 - issue a one-shot exec link or an OAuth callback → `MountSigned`, `MountOAuth`
+- run an OAuth code + PKCE consent, or an OpenID sign-in (`PKCEProvider.Login`, `PKCEDataStore`) → `MountOAuthPKCE`, `LoopbackPKCE`; sign-in with sessions → `authn/login`
 - deploy the same leaves as a function → `LambdaHandler`, `RunCloudRun`
 - invoke in-process from a REPL or test → `InvokeArgs`, `StreamArgs`
 - gate a call before committing to a stream, then stream it → `Bridge.Admit`, `Admission.Stream`
