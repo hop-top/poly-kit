@@ -115,10 +115,10 @@ over stdio, and a service of yours built with `service.ServeBridgeOptions`.
 
 | Block | Read by | Refused under |
 |---|---|---|
-| `auth.mode`: `mtls`, `jwt`, `jwks`, `oidc`, `apikey` | HTTP | socket |
+| `auth.mode`: `mtls`, `jwt`, `jwks`, `oidc`, `apikey`, `session` | HTTP | socket |
 | `auth.mode`: `peer` | socket | api, rpc, mcp |
 | `auth.peer` | socket | every other service |
-| `auth.mtls`, `auth.jwt`, `auth.jwks`, `auth.oidc`, `auth.apikey`, `tls`, `tls.acme` | HTTP | socket |
+| `auth.mtls`, `auth.jwt`, `auth.jwks`, `auth.oidc`, `auth.apikey`, `auth.session`, `tls`, `tls.acme` | HTTP | socket |
 | `timeouts` `read_header`, `read`, `write`, `idle` | HTTP | socket |
 | `timeouts` `command` | bridge | — |
 | `tracing`, `metrics` | HTTP requests; bridge invocations | — |
@@ -139,7 +139,7 @@ no HTTP key.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `auth.mode` | unset | the verifier: `jwt`, `jwks`, `oidc` (bearer token), `apikey`, `mtls` (client certificate), `peer` (socket only). Unset: the code `Auth` of the service config, if any |
+| `auth.mode` | unset | the verifier: `jwt`, `jwks`, `oidc` (bearer token), `apikey`, `session` (browser sign-in, then bearer), `mtls` (client certificate), `peer` (socket only). Unset: the code `Auth` of the service config, if any |
 | `auth.jwt.public_key_files` | — | PEM public keys trusted beside the tool's identity key (`cli.WithIdentity`) |
 | `auth.jwks.url` | — (required) | the JSON Web Key Set; `https`, or `http` to loopback |
 | `auth.oidc.issuer` | — (required) | the provider; discovery yields its key set |
@@ -152,9 +152,15 @@ no HTTP key.
 | `auth.<jwt\|jwks\|oidc>.tenant_claim` | `tenant` | the claim the tenant is read from |
 | `auth.apikey.backend` | `sqlite` | the key store: `sqlite` or `badger`; its driver must be imported |
 | `auth.apikey.path` | `<data dir>/<tool>/apikeys.db` | the store's file or directory |
+| `auth.session.issuer`, `client_id`, `redirect_url` | — (required) | the provider, the client and the callback URL of `auth.mode: session` |
+| `auth.session.backend` | `sqlite` | the session store: `sqlite` or `badger`; its driver must be imported |
+| `auth.session.path` | `<data dir>/<tool>/sessions.db` | the store's file or directory |
+| `auth.session.idle_ttl`, `absolute_ttl` | `30m`, `12h` | a session ends after this long idle, or this long after sign-in (rotation does not extend it) |
 | `auth.peer.require_same_uid` | `false` | refuse a socket peer of another uid |
 | `auth.peer.resolve_names` | `false` | name the peer by user name, not `uid:<n>` |
 | `auth.peer.scopes` | unset | scopes every admitted socket peer holds |
+
+The other `auth.session` keys (scopes, return origins, tenants, secure cookie, claim names) are in [Browser sessions](../../contracts/serve-lifecycle.md#browser-sessions).
 
 A mode's keys under a service that names another mode are refused.
 Rules: [Bearer tokens](../../contracts/serve-lifecycle.md#bearer-tokens),

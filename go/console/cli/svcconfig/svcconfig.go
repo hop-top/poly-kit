@@ -88,13 +88,18 @@ type Block struct {
 var blocks = []Block{
 	{
 		Name: "auth", Keys: []string{"mode"},
-		HTTPValues: map[string][]string{"mode": {"mtls", "jwt", "jwks", "oidc", "apikey"}},
+		HTTPValues: map[string][]string{"mode": {"mtls", "jwt", "jwks", "oidc", "apikey", "session"}},
 	},
 	{Name: "auth.mtls", Keys: []string{"ca_file", "crl_file", "principal", "tenant_oid", "tenant_san_pattern"}},
 	{Name: "auth.jwt", Keys: []string{"public_key_files", "issuer", "audience", "clock_skew", "subject_claim", "tenant_claim"}},
 	{Name: "auth.jwks", Keys: []string{"url", "issuer", "audience", "clock_skew", "refresh", "max_stale", "subject_claim", "tenant_claim"}},
 	{Name: "auth.oidc", Keys: []string{"issuer", "audience", "clock_skew", "refresh", "max_stale", "subject_claim", "tenant_claim"}},
 	{Name: "auth.apikey", Keys: []string{"backend", "path"}},
+	{Name: "auth.session", Keys: []string{
+		"issuer", "client_id", "client_secret_file", "redirect_url", "scopes", "return_origins", "tenants",
+		"check_response_issuer", "secure_cookie", "idle_ttl", "absolute_ttl",
+		"clock_skew", "refresh", "max_stale", "subject_claim", "tenant_claim", "backend", "path",
+	}},
 	{
 		Name: "auth.peer", Keys: []string{"require_same_uid", "resolve_names", "scopes"},
 		Services: []string{"socket"},
@@ -160,7 +165,7 @@ var blocks = []Block{
 var httpOnly = []string{
 	"metrics.scrape", "security_headers", "health", "host_check",
 	"origin_check", "cors", "body_limit", "compression", "trusted_proxies",
-	"tls", "tls.acme", "auth.mtls", "auth.jwt", "auth.jwks", "auth.oidc", "auth.apikey",
+	"tls", "tls.acme", "auth.mtls", "auth.jwt", "auth.jwks", "auth.oidc", "auth.apikey", "auth.session",
 }
 
 // HTTPOnly reports whether block acts on an HTTP listener alone.

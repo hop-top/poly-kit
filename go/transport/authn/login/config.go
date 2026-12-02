@@ -59,6 +59,11 @@ type Config struct {
 	// SubjectClaim, TenantClaim, ClockSkew and Check. Issuer is the
 	// configured one and Audience the client id, whatever is set here.
 	Verify authn.Options
+	// Verifier, when set, verifies the ID token instead of one built from
+	// Issuer, Verify and Remote: a service that also verifies bearer tokens
+	// of the same issuer shares its key cache. It must require the client
+	// id as audience; Verify and Remote are then unused.
+	Verifier *authn.Verifier
 	// Remote configures the provider's key set cache. Its HTTPClient
 	// defaults to Config.HTTPClient.
 	Remote authn.Remote
@@ -176,4 +181,19 @@ func Mount(r *api.Router, c Config, states cmdsurface.PKCEDataStore) error {
 		c.Sessions.mountSessionRoutes(r, c.routeBase())
 	}
 	return nil
+}
+
+// Route is one route [Mount] registers.
+type Route struct{ Method, Path string }
+
+// Routes lists the routes [Mount] registers for c, so a service can let
+// them past its authentication guard: each answers before there is a
+// session, or authenticates by the cookie itself.
+func (c Config) Routes() []Route {
+	base := c.routeBase()
+	rs := []Route{{http.MethodGet, base + "/authorize"}, {http.MethodGet, base + "/callback"}}
+	if c.Sessions != nil {
+		rs = append(rs, Route{http.MethodGet, base + "/session"}, Route{http.MethodPost, base + "/logout"})
+	}
+	return rs
 }

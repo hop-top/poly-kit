@@ -359,6 +359,9 @@ func (s *rpcService) validate() error {
 	if err := s.resolveTLS(); err != nil {
 		return err
 	}
+	if err := s.tls.CheckSessionTransport(addr); err != nil {
+		return err
+	}
 	if !service.IsLoopbackAddr(addr) {
 		if s.auth() == nil && !s.optIn(subkeyInsecureRemote, s.cfg.InsecureRemote) {
 			return fmt.Errorf(

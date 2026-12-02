@@ -58,6 +58,9 @@ type ServeTLS struct {
 	// apiKeys is the auth.mode: apikey verifier, whose store Serve
 	// closes when serving ends.
 	apiKeys *apiKeyVerifier
+	// session is the auth.mode: session setting, whose store Serve
+	// closes when serving ends.
+	session *sessionAuth
 	// resource describes the listener as an OAuth protected resource,
 	// nil when the bearer mode names no authorization server or no
 	// URL audience.
@@ -82,6 +85,28 @@ func (t *ServeTLS) ProtectedResource() *api.ProtectedResource {
 		return nil
 	}
 	return t.resource
+}
+
+// LoginSurface is the api surface serving the sign-in routes of
+// auth.mode: session; nil under any other mode.
+func (t *ServeTLS) LoginSurface() Surface {
+	if t == nil || t.session == nil {
+		return nil
+	}
+	return loginSurface{cfg: t.session.login, states: t.session.states}
+}
+
+// CheckSessionTransport refuses auth.mode: session on a plaintext
+// listener beyond loopback: the session cookie would cross the network in
+// the clear. TLS on the listener, or auth.session.secure_cookie: true
+// behind a TLS-terminating proxy, lifts it. Any other mode is not asked.
+func (t *ServeTLS) CheckSessionTransport(addr string) error {
+	if t == nil || t.session == nil || t.session.secure || isLoopbackAddr(addr) {
+		return nil
+	}
+	return fmt.Errorf("addr: %q is not a loopback address and auth.mode %q would send its session cookie in "+
+		"plaintext; serve TLS (tls.cert_file and tls.key_file, or tls.acme), or set auth.session.secure_cookie: true "+
+		"behind a TLS-terminating proxy", addr, AuthModeSession)
 }
 
 // Enabled reports whether the listener speaks TLS.
@@ -141,6 +166,9 @@ func (t *ServeTLS) Auth() api.AuthFunc {
 func (t *ServeTLS) Serve(srv *http.Server, ln net.Listener) error {
 	if t != nil && t.apiKeys != nil {
 		defer func() { _ = t.apiKeys.Close() }()
+	}
+	if t != nil && t.session != nil {
+		defer func() { _ = t.session.kv.Close() }()
 	}
 	if !t.Enabled() {
 		return srv.Serve(ln)
@@ -233,6 +261,14 @@ func ResolveServeTLS(r *cli.Root, svc string) (*ServeTLS, error) {
 			}
 			t.apiKeys = &apiKeyVerifier{cfg: cfg, check: tokenCheck(r)}
 			t.bearer = t.apiKeys.AuthFunc()
+			return t, nil
+		}
+		if mode == AuthModeSession {
+			sa, err := res.sessionAuth(r, t.Enabled())
+			if err != nil {
+				return nil, err
+			}
+			t.session, t.bearer = sa, sa.chain
 			return t, nil
 		}
 		if mode != "" {

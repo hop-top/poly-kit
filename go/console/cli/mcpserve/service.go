@@ -418,6 +418,9 @@ func (s *mcpService) validateHTTP() error {
 	if err := s.resolveTLS(); err != nil {
 		return err
 	}
+	if err := s.tls.CheckSessionTransport(addr); err != nil {
+		return err
+	}
 	if service.IsLoopbackAddr(addr) {
 		return nil
 	}

@@ -58,6 +58,9 @@ type state struct {
 	// apiKeysCfg is the API-key store's configuration, nil until
 	// WithAPIKeys runs.
 	apiKeysCfg *APIKeysConfig
+	// sessionsCfg is the session store's code default, nil until
+	// WithSessions runs.
+	sessionsCfg *SessionsConfig
 	// rootFactory rebuilds the tool's root for one served invocation;
 	// nil serves every invocation on this Root's tree. See
 	// root_factory.go.

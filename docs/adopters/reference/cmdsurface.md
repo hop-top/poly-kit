@@ -1502,7 +1502,7 @@ entry only when non-empty:
 
 | Key | Value |
 |---|---|
-| `auth.method` | the serve auth mode that accepted the credential: `jwt`, `jwks`, `oidc`, `apikey`, `mtls` |
+| `auth.method` | the serve auth mode that accepted the credential: `jwt`, `jwks`, `oidc`, `apikey`, `mtls`, `session` |
 | `auth.iss` | the token's `iss` |
 | `auth.jti` | the token's `jti` |
 | `auth.kid` | the `kid` of the key that verified the signature |

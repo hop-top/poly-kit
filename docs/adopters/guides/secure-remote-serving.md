@@ -210,7 +210,7 @@ services:
     addr: 0.0.0.0:8080
 ```
 
-Kit ships five verifiers; pick the one your callers already hold a
+Kit ships six verifiers; pick the one your callers already hold a
 credential for:
 
 | `auth.mode` | The caller sends | Pick it when |
@@ -219,6 +219,7 @@ credential for:
 | `jwks` | a bearer token; keys at `auth.jwks.url` | your issuer publishes a key set but no discovery |
 | `jwt` | a bearer token the tool signed (`token create`), or one signed by a key in `auth.jwt.public_key_files` | the tool issues its own tokens |
 | `apikey` | a kit-issued key, as `X-API-Key` | machine callers, each revocable on its own |
+| `session` | a signed-in browser's cookie, or a bearer token of the same issuer | people use a browser UI and sign in through your OpenID provider ([sign-in](#browser-sign-in)) |
 | `mtls` | a client certificate | you run a CA ([step 10](#10-encrypt-the-connection-at-a-proxy-or-on-the-listener)) |
 
 The verifier runs before every route, projected and your own.
@@ -456,6 +457,48 @@ Over the Unix socket the owner-only file is the authentication, and
 such a command runs for any caller who can open it;
 `services.socket.auth.mode: peer` names each socket caller by its
 uid instead ([serve-cli-over-unix-socket.md](serve-cli-over-unix-socket.md#12-know-who-is-calling)).
+
+#### Browser sign-in
+
+For people in a browser, `auth.mode: session` signs them in through your
+OpenID provider and gives the page a session cookie. One chain then
+authenticates every surface: the cookie first, then a bearer token of the
+same issuer, so a script and a browser hit the same endpoints.
+
+```yaml
+services:
+  api:
+    tls: { cert_file: /etc/tool/tls.crt, key_file: /etc/tool/tls.key }
+    auth:
+      mode: session
+      session:
+        issuer: https://login.example.com
+        client_id: tool-web
+        client_secret_file: /etc/tool/client-secret   # a public client omits it
+        redirect_url: https://tool.example.com/oauth/login/callback
+        tenants: [acme]
+```
+
+Register `redirect_url` with the provider, send people to
+`/oauth/login/authorize?return_to=/app`, and have the page read
+`GET /oauth/login/session` for its `csrf_token`: every write it makes with
+the cookie sends that token as `X-CSRF-Token` (a bearer request needs none).
+`POST /oauth/login/logout` ends the session. Sessions live in sqlite under
+the data directory, so `mcp` and `rpc` services of the same tool, given the
+same `auth.mode`, accept them. A listener beyond loopback needs TLS, or
+`secure_cookie: true` behind a proxy that terminates it.
+
+For several hosts behind one name, hand `service.WithSessions` any scs
+store instead of the file (the store module is yours to import, kit does
+not):
+
+```go
+pool, _ := sql.Open("pgx", dsn)
+service.WithSessions(service.SessionsConfig{Store: postgresstore.New(pool)})
+```
+
+The sign-in state (minutes old) stays in the kv file, so give hosts a
+shared volume for it, or keep one host serving `/oauth/login/*`.
 
 ### 4. The opt-ins, and what they mean
 
@@ -1802,7 +1845,8 @@ keys, defaults and refusals.
 | `service.WithPermission(fn)` | permit all | Permission decision on every kit-shipped transport service, after the scope check and `--policy`; can only narrow. |
 | `cli.WithIdentity(cfg)` | none | The keypair `auth.mode: jwt` trusts; mounts `token create`, `decode` and `claims` on any tool, and `token verify` with any serve option or `peers.With`. |
 | `service.WithAPIKeys(cfg)` | not mounted | Mounts `token key create`, `list` and `revoke` for `auth.mode: apikey`. |
-| `service.WithTokenCheck(fn)` | none | Revocation check on every credential the `auth.mode` verifier accepted (`jwt`, `jwks`, `oidc`, `apikey`); an error refuses it `401`. |
+| `service.WithSessions(cfg)` | sqlite under the data dir | The session store of `auth.mode: session`: backend and path, or any scs store (postgres, mysql, redis). |
+| `service.WithTokenCheck(fn)` | none | Revocation check on every credential the `auth.mode` verifier accepted (`jwt`, `jwks`, `oidc`, `apikey`, `session`); an error refuses it `401`. |
 | `service.WithServeRateLimit(cfg)` | kit tiers | The tool's own tier numbers below `rate_limit.*`; does not switch the limit on. |
 | `service.WithUsageStore(store)` | in memory | Where quotas and the `max_ops` budgets of a policy's caller rules are counted. |
 | `service.WithUsageFile()` | off | Counts them in `$XDG_STATE_HOME/<tool>/usage.db` instead, so a restart keeps them; same as `services.usage_store: file`. |

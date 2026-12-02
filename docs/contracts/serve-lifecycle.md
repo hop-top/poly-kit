@@ -2045,7 +2045,7 @@ under its own `services.<svc>`. A block whose reach is HTTP listeners
 alone — `security_headers`, `health`, `host_check`, `origin_check`,
 `cors`, `body_limit`, `compression`, `trusted_proxies`, `metrics.scrape`,
 `tls`, `tls.acme`, `auth.mtls`, `auth.jwt`, `auth.jwks`,
-`auth.oidc` and `auth.apikey` — set for a kit-shipped service with no HTTP listener
+`auth.oidc`, `auth.apikey` and `auth.session` — set for a kit-shipped service with no HTTP listener
 (the socket service) would act on nothing, so it is refused at validation, exit `2`, rather than ignored. Under
 `services.all` it is a default, and a service it does not reach
 simply does not read it.
@@ -2053,7 +2053,7 @@ simply does not read it.
 The same rule holds for a key or a value that only some services
 apply, as the table below states: under the socket, the server keys
 of `timeouts` and the HTTP credential modes of `auth.mode` (`mtls`,
-`jwt`, `jwks`, `oidc`, `apikey`); under the HTTP listeners,
+`jwt`, `jwks`, `oidc`, `apikey`, `session`); under the HTTP listeners,
 `auth.mode: peer`; under every service but `api`, the `cache` block,
 and under every service but `socket`, the `auth.peer` block, the
 adopter's services included. Each is refused
@@ -2067,9 +2067,9 @@ reads no HTTP-listener key.
 
 | Block                                   | Applied by                                     | Refused under            |
 |-----------------------------------------|------------------------------------------------|--------------------------|
-| `auth` (`mode`)                         | `mtls`, `jwt`, `jwks`, `oidc`, `apikey`: api, mcp over HTTP, rpc; `peer`: socket | those modes: socket; `peer`: api, mcp over HTTP, rpc |
+| `auth` (`mode`)                         | `mtls`, `jwt`, `jwks`, `oidc`, `apikey`, `session`: api, mcp over HTTP, rpc; `peer`: socket | those modes: socket; `peer`: api, mcp over HTTP, rpc |
 | `auth.peer`                             | socket                                         | every other service      |
-| `auth.mtls`, `auth.jwt`, `auth.jwks`, `auth.oidc`, `auth.apikey`, `tls`, `tls.acme` | api, mcp over HTTP, rpc | socket |
+| `auth.mtls`, `auth.jwt`, `auth.jwks`, `auth.oidc`, `auth.apikey`, `auth.session`, `tls`, `tls.acme` | api, mcp over HTTP, rpc | socket |
 | `timeouts` `read_header`, `read`, `write`, `idle` | api, mcp over HTTP, rpc              | socket                   |
 | `timeouts` `command`                    | bridge services                                | —                        |
 | `tracing`, `metrics`                    | HTTP half: api, mcp over HTTP, rpc; invocation half: bridge services | —  |
@@ -2288,7 +2288,7 @@ serving.
 | `tls.acme.cache_dir`           | string | `<state dir>/<tool>/acme`       | account key and certificates |
 | `tls.acme.email`               | string | —                               | contact the CA may use |
 | `tls.acme.directory_url`       | string | Let's Encrypt production        | another ACME directory (a staging one, a private CA) |
-| `auth.mode`                    | string | unset                           | `mtls`: the client certificate is the credential; `jwt`, `jwks`, `oidc`: a bearer token is (see [Bearer tokens](#bearer-tokens)); `apikey`: a kit-issued API key is (see [API keys](#api-keys)); `peer` is the socket's ([Socket peer credentials](#socket-peer-credentials)) |
+| `auth.mode`                    | string | unset                           | `mtls`: the client certificate is the credential; `jwt`, `jwks`, `oidc`: a bearer token is (see [Bearer tokens](#bearer-tokens)); `apikey`: a kit-issued API key is (see [API keys](#api-keys)); `session`: a signed-in browser's session cookie, then a bearer token, is (see [Browser sessions](#browser-sessions)); `peer` is the socket's ([Socket peer credentials](#socket-peer-credentials)) |
 | `auth.mtls.ca_file`            | string | — (required under `mtls`)       | PEM bundle client certificates must chain to |
 | `auth.mtls.crl_file`           | string | —                               | revocation lists, PEM `X509 CRL` blocks or one DER list, client certificates are checked against |
 | `auth.mtls.principal`          | string | `san`                           | `san` (first URI, else DNS, else email SAN), `san_uri`, `san_dns`, `san_email`, `cn` |
@@ -2533,6 +2533,74 @@ kit HTTP listeners, sent as `X-API-Key: <key>` or
   than `sqlite` or `badger`, a backend whose driver is not imported,
   and an `auth.apikey` key under another mode.
 
+### Browser sessions
+
+`auth.mode: session` signs a person in through an OpenID Connect
+provider (authorization code with PKCE) and holds the result as a
+server-side session. On every kit HTTP listener (api, mcp over HTTP,
+rpc) one chain authenticates a request: the session cookie, then a
+bearer token the same issuer minted for the same client. What comes out
+is the same `api.Claims` a bearer token yields: the principal from `sub`
+(or `subject_claim`), the tenant claim, the scopes of the ID token, and
+`Meta.Extra["auth.method"]` `session`, with `auth.iss`, `auth.azp` and
+`auth.jti` from the ID token when it carries them.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `auth.session.issuer` | — (required) | the provider's issuer URL, https (http only to loopback); its discovery document yields the endpoints on the first sign-in, and the key set |
+| `auth.session.client_id` | — (required) | the client registered with the provider; the ID token's and a bearer token's audience |
+| `auth.session.client_secret_file` | — | file holding the client secret of a confidential client; a public client leaves it unset |
+| `auth.session.redirect_url` | — (required) | the absolute callback URL registered with the provider: `https://<host>/oauth/login/callback` |
+| `auth.session.scopes` | `openid` | scopes requested besides `openid`, which is always sent |
+| `auth.session.return_origins` | — | origins (`scheme://host[:port]`) a `return_to` may name besides paths on this host |
+| `auth.session.tenants` | any | tenants allowed to sign in; a token whose tenant claim is not listed, or has none, is refused |
+| `auth.session.check_response_issuer` | `false` | require the RFC 9207 `iss` response parameter and compare it with `issuer` |
+| `auth.session.secure_cookie` | follows TLS | force the `Secure`, `__Host-` cookie behind a TLS-terminating proxy |
+| `auth.session.idle_ttl` | `30m` | a session with no request for this long ends |
+| `auth.session.absolute_ttl` | `12h` | a session ends this long after sign-in, however active; rotating its id does not restart it |
+| `auth.session.clock_skew`, `refresh`, `max_stale`, `subject_claim`, `tenant_claim` | as `auth.oidc` | |
+| `auth.session.backend` | `SessionsConfig.Backend`, else `sqlite` | the kv backend holding sessions and sign-in state: `sqlite` or `badger`; its driver must be imported |
+| `auth.session.path` | `SessionsConfig.Path`, else `<data dir>/<tool>/sessions.db` | the store's file (sqlite) or directory (badger) |
+
+- The api service serves the routes, as an api surface whose routes skip
+  the bearer guard (each answers before a session exists, or reads the
+  cookie itself): `GET /oauth/login/authorize` (start; optional
+  `return_to`), `GET /oauth/login/callback`, `GET /oauth/login/session`
+  (who the cookie is, and its CSRF token) and `POST /oauth/login/logout`.
+  mcp and rpc serve none: they read the sessions the api service issued,
+  from the shared `sqlite` file.
+- The browser holds an opaque random id in an `HttpOnly`,
+  `SameSite=Lax` cookie: `__Host-session` with `Secure` when the
+  listener speaks TLS (or `secure_cookie` is set), `session` on plain
+  loopback. The record, claims included, stays on the server under the
+  hash of the id; it holds no provider token. Signing in renews the id
+  (a cookie planted beforehand is dead); logout deletes the record.
+- Every write authenticated by the cookie, on every surface, must send
+  the session's token as `X-CSRF-Token`; GET, HEAD and OPTIONS need none.
+  An rpc call is a POST and so always needs it. A request authenticated by
+  a bearer token needs no token, and a valid bearer token wins over a
+  stale or token-less cookie.
+- The ID token is checked like any bearer token (signature, `iss`, `aud`,
+  `exp`, `nbf`), then for the nonce issued to the browser that started the
+  sign-in. A nonce mismatch, an unknown tenant or a replayed code is
+  refused with fixed text and no identity.
+- The post-login `return_to` must be a path on this host or an origin in
+  `return_origins`; protocol-relative, backslash, user-info and
+  other-scheme targets are refused (open redirect).
+- Off loopback the listener needs TLS, or `secure_cookie: true` behind a
+  proxy that terminates it: a plaintext listener beyond loopback is
+  refused at validation, exit `2`. The authentication and policy rules
+  above apply unchanged.
+- `service.WithSessions(SessionsConfig{Backend, Path, Store})` is the code
+  default; `Store` takes any [scs](https://github.com/alexedwards/scs)
+  store (postgres, mysql, redis) for a setup of several hosts, and the
+  sign-in state stays in the kv file.
+- Refused at validation, exit `2`, naming the key: a missing `issuer`,
+  `client_id` or `redirect_url`, a plain-http issuer off loopback, a
+  non-positive lifetime or an idle lifetime past the absolute one, a
+  backend other than `sqlite` or `badger`, and an `auth.session` key under
+  another mode.
+
 ### Socket peer credentials
 
 `services.socket.auth.mode: peer` makes the kernel's account of the
@@ -2570,7 +2638,7 @@ connection the socket caller's identity, through
   not consulted.
 - Refused at validation, exit `2`, naming the key: `peer` on a
   platform without peer credentials, an HTTP credential mode (`mtls`,
-  `jwt`, `jwks`, `oidc`, `apikey`) or an unknown mode under
+  `jwt`, `jwks`, `oidc`, `apikey`, `session`) or an unknown mode under
   `services.socket`, an `auth.peer` key under another mode, a value
   that is not a bool, `scopes` that is not a list of names, and `peer`
   or an `auth.peer` key under any other service. An HTTP credential
