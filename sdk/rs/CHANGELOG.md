@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.0-alpha.12](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.11...kit-rs/v0.5.0-alpha.12) (2026-12-02)
+
+
+### Features
+
+* **authn:** bound a cached key set's staleness during an outage ([d6c410b](https://github.com/hop-top/poly-kit/commit/d6c410b86ba808d98133a312ada63b88c38c069e))
+* **authn:** configurable subject claim ([a422823](https://github.com/hop-top/poly-kit/commit/a42282375aa9b8d0e483f0aba5f40c4f6ae0b1cf))
+* **authn:** verified claims reach the command surface ([ca86733](https://github.com/hop-top/poly-kit/commit/ca86733f385efe4d5a9bc872ed2d42a7f6f8ba8e))
+
+
+### Bug Fixes
+
+* **timeutil:** accept compact units after "in" in parse_until ([2f7e489](https://github.com/hop-top/poly-kit/commit/2f7e48943fe3378bd77ead02bd0edc4786a3de0c))
+* **util:** report invalid format for malformed compact "in" forms ([8b61d75](https://github.com/hop-top/poly-kit/commit/8b61d75f7dbd61505443ed0244c4b86b0518e683))
+
 ## [0.5.0-alpha.11](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.10...kit-rs/v0.5.0-alpha.11) (2026-12-01)
 
 The hop-top team is happy to announce Kit's Rust SDK 0.5.0-alpha.11. This release includes new features and bug fixes.
