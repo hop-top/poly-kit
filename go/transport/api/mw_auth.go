@@ -87,7 +87,7 @@ type Claims struct {
 	// scope a command declares in its kit/permissions annotation.
 	Scopes []string `json:"scopes,omitempty"`
 	// Method is how the credential was verified: the serve auth mode
-	// that accepted it (jwt, jwks, oidc, apikey, mtls).
+	// that accepted it (jwt, jwks, oidc, apikey, mtls, session).
 	Method string `json:"auth_method,omitempty"`
 	// Issuer is the token's iss.
 	Issuer string `json:"iss,omitempty"`

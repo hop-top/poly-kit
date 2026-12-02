@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -22,6 +23,16 @@ type app struct {
 	*httptest.Server
 	idp    *logintest.IdP
 	states *cmdsurface.InMemoryPKCEStateStore
+
+	mu     sync.Mutex
+	logins []login.Identity
+}
+
+// signedIn returns the identities OnLogin has received.
+func (a *app) signedIn() []login.Identity {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]login.Identity(nil), a.logins...)
 }
 
 func newApp(t *testing.T, mod func(*login.Config)) *app {
@@ -34,6 +45,17 @@ func newApp(t *testing.T, mod func(*login.Config)) *app {
 	cfg := login.Config{
 		Issuer: a.idp.Issuer(), ClientID: a.idp.ClientID, RedirectURL: a.URL + "/oauth/login/callback",
 		Scopes: []string{"profile"}, ReturnOrigins: []string{"https://app.example.com"},
+		OnLogin: func(w http.ResponseWriter, r *http.Request, id login.Identity) error {
+			a.mu.Lock()
+			a.logins = append(a.logins, id)
+			a.mu.Unlock()
+			to := id.ReturnURL
+			if to == "" {
+				to = "/"
+			}
+			http.Redirect(w, r, to, http.StatusFound)
+			return nil
+		},
 	}
 	if mod != nil {
 		mod(&cfg)
@@ -144,11 +166,15 @@ func TestStart_DiscoveryNamingAnotherIssuerIsRefused(t *testing.T) {
 
 func TestConfig_Refusals(t *testing.T) {
 	idp := logintest.New(t)
-	good := login.Config{Issuer: idp.Issuer(), ClientID: "c", RedirectURL: "https://app.example.com/oauth/login/callback"}
+	good := login.Config{
+		Issuer: idp.Issuer(), ClientID: "c", RedirectURL: "https://app.example.com/oauth/login/callback",
+		OnLogin: func(http.ResponseWriter, *http.Request, login.Identity) error { return nil },
+	}
 	for name, mod := range map[string]func(*login.Config){
 		"plain http issuer off loopback": func(c *login.Config) { c.Issuer = "http://idp.example.com" },
 		"no issuer":                      func(c *login.Config) { c.Issuer = "" },
 		"no client id":                   func(c *login.Config) { c.ClientID = "" },
+		"nothing receives the identity":  func(c *login.Config) { c.OnLogin = nil },
 		"relative redirect":              func(c *login.Config) { c.RedirectURL = "/oauth/login/callback" },
 		"origin with a path":             func(c *login.Config) { c.ReturnOrigins = []string{"https://app.example.com/app"} },
 		"origin with no scheme":          func(c *login.Config) { c.ReturnOrigins = []string{"app.example.com"} },

@@ -47,6 +47,11 @@ type IdP struct {
 	// names instead of the provider's own: a document that belongs to
 	// another provider.
 	DiscoveryIssuer string
+	// OmitIDToken makes the token endpoint answer without an id_token, as
+	// a provider that ignored the openid scope would.
+	OmitIDToken bool
+	// KeysDown makes the key set endpoint answer 503.
+	KeysDown bool
 
 	key *ecdsa.PrivateKey
 	kid string
@@ -155,6 +160,10 @@ func (p *IdP) discovery(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (p *IdP) jwks(w http.ResponseWriter, _ *http.Request) {
+	if p.KeysDown {
+		http.Error(w, "down", http.StatusServiceUnavailable)
+		return
+	}
 	pub := jose.JSONWebKey{Key: &p.key.PublicKey, KeyID: p.kid, Algorithm: string(jose.ES256), Use: "sig"}
 	writeJSON(w, http.StatusOK, jose.JSONWebKeySet{Keys: []jose.JSONWebKey{pub}})
 }
@@ -244,9 +253,11 @@ func (p *IdP) token(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"access_token": random(), "token_type": "Bearer", "expires_in": 3600, "id_token": idToken,
-	})
+	out := map[string]any{"access_token": random(), "token_type": "Bearer", "expires_in": 3600}
+	if !p.OmitIDToken {
+		out["id_token"] = idToken
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func oauthError(w http.ResponseWriter, code string) {

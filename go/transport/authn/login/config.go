@@ -48,9 +48,30 @@ type Config struct {
 	// SecureCookie marks the state-binding cookie Secure even when the
 	// request did not arrive over TLS, behind a TLS-terminating proxy.
 	SecureCookie bool
+	// ErrorRedirect, when set, is where a refused sign-in sends the
+	// browser, with ?error=<code>; empty renders a plain text page.
+	ErrorRedirect string
 	// HTTPClient fetches discovery and exchanges the code; nil means the
 	// default client with a timeout.
 	HTTPClient *http.Client
+
+	// Verify are the checks the ID token gets beyond its signature:
+	// SubjectClaim, TenantClaim, ClockSkew and Check. Issuer is the
+	// configured one and Audience the client id, whatever is set here.
+	Verify authn.Options
+	// Remote configures the provider's key set cache. Its HTTPClient
+	// defaults to Config.HTTPClient.
+	Remote authn.Remote
+	// Tenants, when set, lists the tenants that may sign in: an ID token
+	// whose tenant claim is not one of them, or has none, is refused. The
+	// claim is read only from tokens the configured issuer signed. Empty
+	// accepts any tenant, for a single-tenant provider.
+	Tenants []string
+	// OnLogin receives the verified identity and writes the response:
+	// it owns the cookie and the redirect (to Identity.ReturnURL, which
+	// the return allow-list already passed). An error is shown as a
+	// sign-in failure and nothing more.
+	OnLogin func(w http.ResponseWriter, r *http.Request, id Identity) error
 }
 
 func (c Config) name() string {
@@ -66,6 +87,9 @@ func (c Config) validate() error {
 	}
 	if c.ClientID == "" {
 		return errors.New("login: no client id")
+	}
+	if c.OnLogin == nil {
+		return errors.New("login: no OnLogin: nothing receives the signed-in identity")
 	}
 	u, err := url.Parse(c.RedirectURL)
 	if err != nil || !u.IsAbs() || u.Fragment != "" {
@@ -91,17 +115,23 @@ func (c Config) provider() (cmdsurface.PKCEProvider, error) {
 		scopes = append([]string{oidcScope}, scopes...)
 	}
 	disc := newDiscoverer(c.Issuer, c.HTTPClient)
+	cb, err := c.callback()
+	if err != nil {
+		return cmdsurface.PKCEProvider{}, err
+	}
 	p := cmdsurface.PKCEProvider{
 		Name: c.name(),
 		Config: oauth2.Config{
 			ClientID: c.ClientID, ClientSecret: c.ClientSecret,
 			RedirectURL: c.RedirectURL, Scopes: scopes,
 		},
-		HTTPClient:   c.HTTPClient,
-		SecureCookie: c.SecureCookie,
+		HTTPClient:    c.HTTPClient,
+		SecureCookie:  c.SecureCookie,
+		ErrorRedirect: c.ErrorRedirect,
 		Login: &cmdsurface.PKCELogin{
 			Endpoint: disc.endpoint,
 			ReturnTo: func(raw string) (string, error) { return checkReturn(raw, c.ReturnOrigins) },
+			Complete: cb.complete,
 		},
 	}
 	if c.CheckResponseIssuer {
