@@ -184,13 +184,25 @@ func isUncallable(err error) bool {
 }
 
 // renderResult maps a bridge Result onto the SDK result type. Layout
-// matches the hand-rolled surface: stdout is always the first text
-// block, stderr (when present) a second block tagged "[stderr] ",
-// and a non-zero exit code sets isError. Structured Data rides in
-// the SDK-native structuredContent field rather than a third text
-// block.
+// matches the hand-rolled surface: stdout is the first text block,
+// stderr (when present) a second block tagged "[stderr] ", and a
+// non-zero exit code sets isError. Structured Data rides in the
+// SDK-native structuredContent field rather than a third text block.
+//
+// A caller that selected structured output gets an empty Stdout (Data
+// repeats it), so the first text block then carries the compact JSON
+// of Data: a tool returning structuredContent SHOULD also return the
+// serialized JSON in a TextContent block, for hosts that read only
+// content (MCP 2025-06-18, Tools: Structured Content). A non-empty
+// Stdout is kept as is.
 func renderResult(res cmdsurface.Result) *mcp.CallToolResult {
-	content := []mcp.Content{&mcp.TextContent{Text: res.Stdout}}
+	text := res.Stdout
+	if text == "" && res.Data != nil {
+		if encoded, err := json.Marshal(res.Data); err == nil {
+			text = string(encoded)
+		}
+	}
+	content := []mcp.Content{&mcp.TextContent{Text: text}}
 	if res.Stderr != "" {
 		content = append(content, &mcp.TextContent{Text: "[stderr] " + res.Stderr})
 	}
