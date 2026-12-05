@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.0-beta.20](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.19...kit/v0.5.0-beta.20) (2026-12-05)
+
+The hop-top team is happy to announce Kit 0.5.0-beta.20. This release includes maintenance release with bug fixes.
+
+
+### Bug Fixes
+
+* **mcpsdk:** carry structured data as JSON in the first text block ([1ecb511](https://github.com/hop-top/poly-kit/commit/1ecb5116ac52b36921269d6dff95a5e1886208fc))
+
+Full diff: [kit/v0.5.0-beta.19...kit/v0.5.0-beta.20](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.19...kit/v0.5.0-beta.20)
+
 ## [0.5.0-beta.19](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.18...kit/v0.5.0-beta.19) (2026-12-02)
 
 The hop-top team is happy to announce Kit 0.5.0-beta.19. This release includes new features and bug fixes.
