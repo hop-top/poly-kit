@@ -371,6 +371,7 @@ Deep dives: [`engine-security.md`](engine-security.md),
 |---|---|---|---|
 | conformance | Layer-A test helper: `AssertCLI` asserts your root satisfies the kit contract | One-line contract assertion in your test suite | `hop.top/kit/go/conformance` |
 | conformance/harness | Integration toolkit asserting contract properties under controlled conditions | Deeper assertions: dry-run purity, exit-code classes, JSON schema | `hop.top/kit/go/conformance/harness` |
+| conformance/jsonassert | Closed-world JSON assertions: every key must be accounted for | Pinning `--format json` output and REST bodies | `hop.top/kit/go/conformance/jsonassert` |
 | conformance/scenario | The scenario DSL: closed-vocabulary YAML rubric grading a captured run | Authoring a graded conformance scenario | `hop.top/kit/go/conformance/scenario` |
 | conformance/story | Story DSL: closed-key YAML schema, parser, three-tier validator | Writing stories that describe expected behaviour | `hop.top/kit/go/conformance/story` |
 | conformance/recorder | Turns a scenario plus a binary into an uploadable cassette | Recording a run for grading | `hop.top/kit/go/conformance/recorder` |

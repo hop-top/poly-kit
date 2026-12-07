@@ -47,6 +47,7 @@ assertion returns.
 ## Neighbours
 
 - [`harness/`](harness/README.md): xrr-backed behavioral assertions over a running CLI.
+- [`jsonassert/`](jsonassert/README.md): closed-world assertions over `--format json` output and REST bodies.
 - [`scenario/`](scenario/README.md), [`story/`](story/README.md): the grading DSLs.
 - [`client/`](client/README.md): the Go client for the grading service.
 - `go/console/cli`: every `Set*` annotation setter the checks read.
