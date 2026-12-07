@@ -33,6 +33,7 @@ Source of truth: [capability parity](https://github.com/hop-top/poly-kit/blob/ne
 | Wizard | done | unverified | unverified | none | none | ts:wizard.ts py:wizard.py; rs-sdk.md: wizard not ported |
 | TUI components | done | partial | partial | partial | none | parity.json blocks (status, spinner, anim, help, verbosity, streams); ts:tui/ py:tui/ rs:tui/ (progress, bar, spinner, status, confirm, app shell; no list or dialog); php Tui.php is an empty placeholder |
 | Progress events | done | unverified | unverified | none | none | ts:progress.ts py:progress.py |
+| Non-fatal error reporting | done | none | none | none | none | no module in any SDK |
 
 ## Config, storage and secrets
 

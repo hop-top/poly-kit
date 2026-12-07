@@ -25,7 +25,7 @@ Distribution `hop-top-kit`, import package `hop_top_kit`. Go is the reference; t
 <!-- skills-sync:begin coverage -->
 Tier: supported.
 
-- CLI and console. Lacks: Markdown rendering, Config path commands, Fuzzy matching, Process status.
+- CLI and console. Lacks: Markdown rendering, Config path commands, Fuzzy matching, Process status, Non-fatal error reporting.
 - Config, storage and secrets. Lacks: Project registry, Blob store, HTTP cache, Secrets.
 - Serving and transports. Has only: Serve lifecycle, Command surface bridge, MCP server, Served middleware.
 - Events, jobs and runtime. Has only: Event bus, Telemetry.

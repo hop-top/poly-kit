@@ -37,11 +37,11 @@ A module exists but nothing in the repo pins it to Go; depth not checked.
 - Events, jobs and runtime: Event bus, Telemetry
 - Guardrails and trust: Network policy, Delegation safety, Provenance
 
-## none (36)
+## none (37)
 
 No module for the capability in the SDK tree.
 
-- CLI and console: Markdown rendering, Config path commands, Fuzzy matching, Process status
+- CLI and console: Markdown rendering, Config path commands, Fuzzy matching, Process status, Non-fatal error reporting
 - Config, storage and secrets: Project registry, Key-value store, Blob store, SQLite connections, HTTP cache, Secrets
 - Serving and transports: Service command group, Transport service seam, Unix socket, Served authentication, Served observability, Bridge payloads
 - Events, jobs and runtime: Job queue, Notifications, Domain building blocks, Entity sync, Peer mesh

@@ -25,7 +25,7 @@ package.json). Commander-based. Public API is subpath imports only (see Imports)
 <!-- skills-sync:begin coverage -->
 Tier: supported.
 
-- CLI and console. Lacks: Markdown rendering, Config path commands, Fuzzy matching, Process status.
+- CLI and console. Lacks: Markdown rendering, Config path commands, Fuzzy matching, Process status, Non-fatal error reporting.
 - Config, storage and secrets. Has only: Layered config, XDG paths, SQLite JSON store.
 - Serving and transports. Lacks: Service command group, Transport service seam, Unix socket, Served authentication, Served observability, Bridge payloads.
 - Events, jobs and runtime. Has only: Event bus, Telemetry.

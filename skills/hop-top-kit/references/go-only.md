@@ -13,6 +13,7 @@ Every other SDK has status `none` or `n/a` for these. When a task needs one, use
 - Config path commands
 - Fuzzy matching
 - Process status
+- Non-fatal error reporting
 
 ## Config, storage and secrets
 
