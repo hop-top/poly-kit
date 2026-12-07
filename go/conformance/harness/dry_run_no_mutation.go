@@ -62,6 +62,7 @@ func AssertDryRunNoMutation(t TB, cmd *cobra.Command, opts ...Option) {
 	}
 
 	res := runCaptured(c, cmd)
+	res.reportPromptErrs(t)
 	if res.runErr != nil {
 		t.Errorf(
 			"AssertDryRunNoMutation: --dry-run invocation failed: %v\n  stderr: %s",

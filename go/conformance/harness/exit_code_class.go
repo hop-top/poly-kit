@@ -107,6 +107,7 @@ func AssertExitCodeClass(t TB, cmd *cobra.Command, opts ...Option) {
 	}
 
 	res := runCaptured(c, cmd)
+	res.reportPromptErrs(t)
 	if exitMatches(res.exitCode, classes) {
 		return
 	}

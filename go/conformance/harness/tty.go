@@ -20,9 +20,12 @@ import (
 // The prompt terminal is deliberately NOT the command's stdin. That
 // separation is the point: a harness that fed one reader to both
 // could not tell a consumed payload from a delivered one.
-func (c *config) installTTY() func() {
+func (c *config) installTTY(res *runResult) func() {
 	if !c.withTTY {
 		return func() {}
+	}
+	if c.keyedPromptsSet {
+		return c.installKeyed(res)
 	}
 	answers := c.promptAnswers
 	if answers == nil {

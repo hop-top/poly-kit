@@ -18,6 +18,7 @@ result.
 - assert the exit code falls in `kit/exit-codes` → `harness.AssertExitCodeClass`
 - assert stdout validates against `kit/output-schema` → `harness.AssertJSONSchema`
 - assert every non-interactive leaf accepts `--help` → `harness.AssertCapabilityRoundtrip`
+- script interactive prompts → `harness.WithPromptAnswers` (anonymous answer stream) or `harness.WithKeyedPromptAnswers` (ordered question/answer pairs; fails on a different, out-of-order or unanswered question, and on unused answers)
 - teach the classifier your own verbs → `harness.WithGRPCClassifier`, `harness.WithExecClassifier`
 - drive a non-cobra surface → implement `harness.Invoker`, pass `harness.WithInvoker`
 
@@ -43,6 +44,7 @@ compose.
 - Every primitive operates on `*cobra.Command` unless `WithInvoker` replaces the surface.
 - Annotations read: `kit/side-effect` (every primitive; required for the dry-run and destructive assertions), `kit/exit-codes`, `kit/output-schema`, `kit/output-schema-version`, `kit/format-flag` (default `--format=json`), `kit/destructive-token`.
 - Default classifiers: http by RFC 7231 method, sql by first verb of the normalized query, redis by a ~120-entry table sourced from Redis 7.x docs (subcommand-aware), grpc by method-name prefix, fs by op enum, exec conservatively as `Write` for every call.
+- `WithKeyedPromptAnswers` matches a question after trimming surrounding whitespace, otherwise exactly and case-sensitively, hint included (`... Continue? [y/N]`). A question that does not match gets no answer, so the command takes its decline path. Each invocation replays the full script.
 - `WithConfigSnapshot` mutex-guards viper, so co-scheduled tests that both install snapshots run sequentially.
 - Cassettes recorded by the Go harness are Go-only for v1; xrr ports in ts/py/rs/php may diverge on fingerprint extensions.
 

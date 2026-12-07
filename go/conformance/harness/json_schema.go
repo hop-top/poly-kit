@@ -93,6 +93,7 @@ func AssertJSONSchema(t TB, cmd *cobra.Command, opts ...Option) {
 	c.args = appendUnique(c.args, formatFlag)
 
 	res := runCaptured(c, cmd)
+	res.reportPromptErrs(t)
 	if res.runErr != nil {
 		t.Errorf(
 			"AssertJSONSchema: invocation failed: %v\n  stderr: %s",
