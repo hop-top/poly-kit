@@ -10,6 +10,7 @@
 //! - [`CliError`] structured-error envelope + [`render_error`] with the
 //!   transience class (transient|permanent|unknown) and the cross-tool
 //!   exit-code constants
+//! - [`CliResultExt`]: converts an adopter error into a [`CliError`]
 //!
 //! CLI integration (`register_output_flags` + `dispatch`) lives behind
 //! the `cli` feature so consumers can take just the formatter machinery
@@ -21,6 +22,7 @@
 pub mod builtins;
 mod column;
 mod error;
+mod error_ext;
 mod formatter;
 pub mod hint;
 mod option;
@@ -35,6 +37,7 @@ pub use error::{
     EXIT_PROVENANCE_MISSING, EXIT_RATE_LIMITED, EXIT_TRANSIENT, EXIT_UNAUTHORIZED, EXIT_USAGE,
     TRANSIENCE_PERMANENT, TRANSIENCE_TRANSIENT, TRANSIENCE_UNKNOWN,
 };
+pub use error_ext::{classify_error, CliResultExt};
 pub use formatter::Formatter;
 pub use option::{parse_options, OptionSpec, OptionType, OptionValue, Options, ParseError};
 pub use registry::{default_registry, Registry};

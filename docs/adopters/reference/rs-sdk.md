@@ -101,6 +101,55 @@ generation. `hop-top-cite` is published on crates.io.
 the payload (a `serde_json::Value` has no per-type `RenderHuman` hook; a
 command with its own layout overrides the `human` key).
 
+### Errors from your own types
+
+`CliError` is the envelope; an adopter error type reaches it through
+`CliResultExt` (feature `output`, `use hop_top_kit::output::CliResultExt`),
+an extension trait on `Result<T, E>` for any `E: std::error::Error`. The
+original error and its `source()` chain become the `cause`. The method names
+carry a `cli_` prefix so they never collide with `context` / `with_context`
+from other error crates in the same scope.
+
+| Method | Effect |
+|---|---|
+| `cli_wrap(msg)` | headline `msg`; original error as `Cause:` |
+| `cli_wrap_with(\|\| msg)` | same, `msg` built only on `Err` |
+| `cli_wrap_as(code, exit)` | sets code and exit class; transience follows the code; message stays the error's text |
+
+```rust
+use hop_top_kit::output::{CliError, CliResultExt, CODE_NOT_FOUND};
+
+fn load(path: &str) -> Result<String, CliError> {
+    std::fs::read_to_string(path)
+        .cli_wrap_as(CODE_NOT_FOUND, 3)
+        .cli_wrap_with(|| format!("loading {path}"))
+}
+```
+
+An error that is, or has in its `source()` chain, a `CliError` keeps that
+envelope's code, exit class, transience, fix and alternatives through
+`cli_wrap` and `cli_wrap_with`; `cli_wrap_as` overrides them on purpose. Any
+other error is `GENERIC`, exit 1, transience unknown. The message added is
+diagnostic text: a user sees `CODE: message` and `Cause: <original>`.
+
+There is no blanket `From<E: Error> for CliError`; it would collide with
+`From` impls the kit and adopters write. To map an enum's variants, write
+the `From` yourself or generate it:
+
+```rust
+use hop_top_kit::output::{CODE_NOT_FOUND, CODE_TRANSIENT};
+
+hop_top_kit::cli_error_map! {
+    StoreError {
+        StoreError::NoKey => (CODE_NOT_FOUND, 3),
+        StoreError::Timeout => (CODE_TRANSIENT, 6),
+    }
+}
+```
+
+`hop_top_kit::output::classify_error(err, code, exit)` is the function both
+use, for a `map_err` closure.
+
 ### Column ordering
 
 Go, the reference runtime, reads column order off `table:""` struct tags
