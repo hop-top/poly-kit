@@ -29,11 +29,11 @@ view for contributors, with the gap behind each `partial`, is
 
 | SDK | Counts |
 |---|---|
-| Go | 74 done |
-| TypeScript | 36 none, 17 unverified, 11 done, 9 partial, 1 n/a |
-| Python | 36 none, 19 unverified, 9 done, 9 partial, 1 n/a |
-| Rust | 29 none, 19 partial, 13 done, 12 unverified, 1 n/a |
-| PHP | 57 none, 5 unverified, 7 partial, 4 done, 1 n/a |
+| Go | 75 done |
+| TypeScript | 37 none, 17 unverified, 11 done, 9 partial, 1 n/a |
+| Python | 37 none, 19 unverified, 9 done, 9 partial, 1 n/a |
+| Rust | 30 none, 19 partial, 13 done, 12 unverified, 1 n/a |
+| PHP | 58 none, 5 unverified, 7 partial, 4 done, 1 n/a |
 
 Rust and PHP serve lifecycle parity is complete for the 13 behaviors in
 `contracts/parity/serve.json`; the MCP wire is pinned for all four SDKs.
@@ -61,6 +61,7 @@ which only the Go and Rust (and sometimes TypeScript and Python) runners read.
 | Wizard | done | unverified | unverified | none | none | ts:wizard.ts py:wizard.py; rs-sdk.md: wizard not ported |
 | TUI components | done | partial | partial | partial | none | parity.json blocks (status, spinner, anim, help, verbosity, streams); ts:tui/ py:tui/ rs:tui/ (progress, bar, spinner, status, confirm, app shell; no list or dialog); php Tui.php is an empty placeholder |
 | Progress events | done | unverified | unverified | none | none | ts:progress.ts py:progress.py |
+| Non-fatal error reporting | done | none | none | none | none | no module in any SDK |
 
 ## Config, storage and secrets
 

@@ -20,7 +20,7 @@ a documentation-status column and a parity matrix beside it.
 - Usage docs link a page under `docs/`. `not yet documented` means no page
   under `docs/` covers the capability; a package README, when it is
   substantial, is linked as the interim pointer and does not count as docs.
-- 75 capabilities; 58 have docs under `docs/`, 17 do not yet.
+- 76 capabilities; 59 have docs under `docs/`, 17 do not yet.
 - Parity status per SDK: see [`capability-parity`](capability-parity.md).
 
 ## CLI and console
@@ -46,6 +46,7 @@ The root-command factory and everything a command prints, prompts or completes.
 | Wizard | Interactive form/prompt engine (headless, line-based, Bubble Tea) | `go/console/wizard` | [Wizard API](wizard-api.md) |
 | TUI components | Themed Bubble Tea components, styles, dialogs, AppShell | `go/console/tui` | [TUI component gallery](../guides/tui-component-gallery.md); [Migrate to AppShell](../guides/migrate-to-appshell.md) |
 | Progress events | Per-phase progress events; human lines vs JSON chosen by kit | `go/console/progress` | [report-command-progress](../guides/report-command-progress.md) |
+| Non-fatal error reporting | Report an error and carry on; replaceable reporter, redacted warn log by default, recorder and harness assertions | `go/console/report` | [report-non-fatal-errors](../guides/report-non-fatal-errors.md) |
 
 ## Config, storage and secrets
 

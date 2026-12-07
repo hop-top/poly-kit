@@ -83,6 +83,7 @@ Deep dives: [`cli-api-reference.md`](cli-api-reference.md),
 | wizard | Interactive form/prompt engine; runs headless, line-based, or TUI | Multi-step guided input, scriptable in CI | `hop.top/kit/go/console/wizard` |
 | wizard/wizardtui | Bubble Tea frontend for the wizard engine, split out to isolate its deps | You want the wizard rendered as a TUI | `hop.top/kit/go/console/wizard/wizardtui` |
 | progress | Per-phase progress events; kit decides human lines vs JSON | Long-running commands that must report under `--format json` | `hop.top/kit/go/console/progress` |
+| report | Report a non-fatal error and carry on; replaceable reporter, recorder for tests | A handler recovers from a failure and must leave a trace without changing the exit code | `hop.top/kit/go/console/report` |
 
 Deep dives: [`wizard-api.md`](wizard-api.md),
 [`tui-component-gallery.md`](../guides/tui-component-gallery.md).
