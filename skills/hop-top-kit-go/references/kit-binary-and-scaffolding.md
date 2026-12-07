@@ -38,7 +38,17 @@ calls `git` and `gh`; a missing tool skips its step silently
 
 ## Add a command to a scaffolded Go tool
 
-The scaffold's `cmd/hello.go` is the model: copy it to `cmd/<name>.go`,
+Generate it: `kit template command <name> [<name>] --summary "..." --side-effect <tier>`
+writes `cmd/<name>.go` (or `cmd/<group>_<name>.go` for two words) with every
+annotation kit validates, and registers it from an `init` on the scaffold's
+`root`. `--side-effect` has no default: it decides which served surfaces may
+call the command (`read`, `write`, `write-local`, `write-shared`,
+`destructive`, `destructive-local`, `destructive-shared`, `interactive`).
+`--dry-run` previews; an existing file is never replaced. A project without
+the scaffold's `var root = newRoot()` gets the file plus a `registration_hint`
+line to add by hand. Replace the `RunE` body, keep the annotations true to it.
+
+By hand, the scaffold's `cmd/hello.go` is the model: copy it to `cmd/<name>.go`,
 rename, keep the `init()` that calls `root.Cmd.AddCommand`, and keep the
 three annotations (`SetSideEffect`, `SetIdempotency`, `SetTopLevelVerb`).
 The root already carries `status`, the `service start` services and the

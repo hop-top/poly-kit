@@ -55,6 +55,8 @@ func kitBinaryDryRunCases(sandbox string) map[string]kitDryRunCase {
 		"kit service restart":              {args: []string{"service", "restart"}, plan: true},
 		"kit symlink": {args: []string{"symlink", "--target", filepath.Join(sandbox, "fixture", "demo"),
 			"--name", "demo", "--dir", filepath.Join(sandbox, "bin")}},
+		"kit template command": {args: []string{"template", "command", "ghost",
+			"--summary", "List ghosts", "--side-effect", "read", "--dir", filepath.Join(sandbox, "cwd")}, plan: true},
 		"kit telemetry disable": {args: []string{"telemetry", "disable"}},
 		"kit telemetry enable":  {args: []string{"telemetry", "enable"}},
 		"kit telemetry reset":   {args: []string{"telemetry", "reset", "--yes"}, plan: true},

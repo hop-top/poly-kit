@@ -46,8 +46,9 @@ Tier: reference.
 
 New tool: `kit init mytool` (tiers, flags, augment: the binary reference). Existing Go module: copy
 `assets/snippets/quickstart/`: one `cli.New` root, one command, `output.Dispatch` for data,
-side-effect annotations. Add a command by copying it, never by hand-registering flags kit already
-owns (`--format`, `--quiet`, `--no-color`, `--no-hints`, `-c/--config`). Serve the same tree to
+side-effect annotations. Add a command with `kit template command <name> --summary ... --side-effect <tier>` (no
+default tier; it decides which served surfaces may call it) or by copying one, never by
+hand-registering flags kit already owns (`--format`, `--quiet`, `--no-color`, `--no-hints`, `-c/--config`). Serve the same tree to
 agents: `assets/snippets/mcp/` adds one option, `mcpserve.With`, and
 `<tool> service start mcp --stdio` serves it. Test a command in-process like both `main_test.go`
 files: `root.Cmd.SetOut`, `root.SetArgs`, `root.Execute(ctx)`, then compare output. Run

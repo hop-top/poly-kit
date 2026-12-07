@@ -1,7 +1,8 @@
 // Package template implements the `kit template` command group:
-// `list` (catalog of built-in templates) and `show <name>` (manifest
-// detail: variables, hooks, file rules). Both subcommands honor
-// --json for machine-readable output.
+// `list` (catalog of built-in templates), `show <name>` (manifest
+// detail: variables, hooks, file rules) and `command` (generate one
+// command file in a Go kit project). list and show honor --json for
+// machine-readable output.
 package template
 
 import (
@@ -26,7 +27,7 @@ func GroupCmd(root *cli.Root) *cobra.Command {
 		Use:   "template",
 		Short: "Inspect and manage kit project templates",
 	}
-	cmd.AddCommand(listCmd(root), showCmd(root))
+	cmd.AddCommand(listCmd(root), showCmd(root), commandCmd(root))
 	return cmd
 }
 

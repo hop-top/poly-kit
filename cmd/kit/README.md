@@ -184,6 +184,52 @@ The five managed files are:
 - `.devcontainer/otel-config.yaml`
 - `.env.example`
 
+### Add a command to a Go project
+
+`kit template command` writes one command file into a Go project
+scaffolded from `cli-go`, with every annotation kit validates at
+startup already stamped, so a new command does not hit the exit-2
+validation failure a bare cobra command does.
+
+```bash
+# top-level command: cmd/ghost.go
+kit template command ghost --summary "List ghosts" --side-effect read
+
+# a command under a group: cmd/db_migrate.go (creates the db group
+# when no other file has)
+kit template command db migrate --summary "Run migrations" --side-effect write-local
+
+# preview: prints the plan, writes nothing
+kit template command ghost --summary "List ghosts" --side-effect read --dry-run
+```
+
+The file follows the scaffold's `cmd/hello.go`: an output type, a
+constructor, `Short` and `Long`, `kit/side-effect`, `kit/idempotent`,
+`kit/output-schema`, `kit/examples`, `kit/next-steps` (non-read),
+`kit/top-level-verb` (one-word path), and for write and destructive
+tiers a `--dry-run` branch that returns a plan. Replace the `RunE`
+body; keep the annotations true to what it does.
+
+| Flag             | Default             | Description                                                              |
+|------------------|---------------------|--------------------------------------------------------------------------|
+| `<name> [<name>]`| required            | One word for a top-level command, two for a group and its command        |
+| `--summary`      | required            | One-line description (`Short`)                                           |
+| `--side-effect`  | required, no default| `read`, `write`, `write-local`, `write-shared`, `destructive`, `destructive-local`, `destructive-shared` or `interactive`; it decides which served surfaces may call the command |
+| `--idempotency`  | `yes` for read, else `no` | `yes`, `no` or `conditional`                                       |
+| `--dir`          | working directory   | Project root                                                             |
+| `--dry-run`      | `false`             | Print what would be written; write nothing                               |
+
+Registration: the scaffold registers each command from an `init` in
+its own file, on the package-level `var root = newRoot()` in `cmd/`.
+When `kit template command` finds that, the generated file carries the
+`init` and nothing else changes. When it does not (a project that
+predates the scaffold's layout, or a differently shaped `cmd`
+package) the file is still written, without the `init`, no other file
+is edited, and the result names the line to add (`registration_hint`,
+for example `root.Cmd.AddCommand(ghostCmd())`; a group command
+gets `registerDbMigrate(root.Cmd)`). An existing file, or a name the
+package already declares, is refused. Go only.
+
 ### Migrating from `kit scaffold`
 
 `kit scaffold` was removed. Map old invocations to `kit init`:
