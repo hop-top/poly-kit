@@ -14,6 +14,10 @@ type runResult struct {
 	stderr   *bytes.Buffer
 	exitCode int
 	runErr   error
+
+	// promptErrs holds keyed-prompt script violations; see
+	// WithKeyedPromptAnswers.
+	promptErrs []string
 }
 
 // invoke runs cmd (or the configured Invoker) with the per-config
@@ -43,7 +47,7 @@ func (c *config) invoke(cmd *cobra.Command) *runResult {
 	defer restoreCfg()
 
 	// TTY installation (kit-level probe seam or pty fallback).
-	restoreTTY := c.installTTY()
+	restoreTTY := c.installTTY(res)
 	defer restoreTTY()
 
 	if c.invoker != nil {

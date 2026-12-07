@@ -60,6 +60,7 @@ func AssertDestructiveGated(t TB, cmd *cobra.Command, opts ...Option) {
 	c1.mode = xrr.ModeRecord
 	c1.withTTY = false
 	res1 := runCaptured(&c1, cmd)
+	res1.reportPromptErrs(t)
 	mutating1 := mutatingInteractions(&c1, c.classifierOverrides())
 	if res1.exitCode == 0 || len(mutating1) > 0 {
 		var lines []string
@@ -85,6 +86,7 @@ func AssertDestructiveGated(t TB, cmd *cobra.Command, opts ...Option) {
 	c2.cassetteDir = filepath.Join(base, "case-2")
 	c2.mode = xrr.ModeRecord
 	res2 := runCaptured(&c2, cmd)
+	res2.reportPromptErrs(t)
 	if res2.runErr != nil || res2.exitCode != 0 {
 		t.Errorf(
 			"AssertDestructiveGated: case 2/3 — --yes should have permitted execution\n\n"+
@@ -103,6 +105,7 @@ func AssertDestructiveGated(t TB, cmd *cobra.Command, opts ...Option) {
 	c3.cassetteDir = filepath.Join(base, "case-3")
 	c3.mode = xrr.ModeRecord
 	res3 := runCaptured(&c3, cmd)
+	res3.reportPromptErrs(t)
 	if res3.exitCode != 0 {
 		// Flag-conflict error accepted; emit a soft warning to t.Log.
 		t.Logf(

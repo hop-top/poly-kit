@@ -20,15 +20,17 @@ type Option func(*config)
 // cmd via cobra.Execute, with stdin set to /dev/null, no tty, and
 // no recording.
 type config struct {
-	args           []string
-	mode           xrr.Mode
-	cassetteDir    string
-	env            map[string]string
-	stdin          io.Reader
-	withTTY        bool
-	promptAnswers  io.Reader
-	configSnapshot map[string]any
-	configSnapFile string
+	args            []string
+	mode            xrr.Mode
+	cassetteDir     string
+	env             map[string]string
+	stdin           io.Reader
+	withTTY         bool
+	promptAnswers   io.Reader
+	keyedPrompts    []PromptAnswer
+	keyedPromptsSet bool
+	configSnapshot  map[string]any
+	configSnapFile  string
 
 	execClassifier classifier.ExecClassifier
 	grpcClassifier func(service, method string) classifier.Class

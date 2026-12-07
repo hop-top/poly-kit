@@ -57,6 +57,7 @@ func PlanApplyReplay(t TB, cmd *cobra.Command, opts ...Option) {
 	c1.cassetteDir = dir1
 	c1.mode = xrr.ModeRecord
 	res1 := runCaptured(&c1, cmd)
+	res1.reportPromptErrs(t)
 	if res1.runErr != nil {
 		t.Errorf("PlanApplyReplay: first apply failed: %v\n  stderr: %s",
 			res1.runErr, truncate(res1.stderr.String(), 500))
@@ -68,6 +69,7 @@ func PlanApplyReplay(t TB, cmd *cobra.Command, opts ...Option) {
 	c2.cassetteDir = dir2
 	c2.mode = xrr.ModeRecord
 	res2 := runCaptured(&c2, cmd)
+	res2.reportPromptErrs(t)
 	if res2.runErr != nil {
 		t.Errorf("PlanApplyReplay: second apply failed: %v\n  stderr: %s",
 			res2.runErr, truncate(res2.stderr.String(), 500))
