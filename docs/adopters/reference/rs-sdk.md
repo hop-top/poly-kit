@@ -297,6 +297,35 @@ A bare `Root::new(spec)` is the lower-level wrapper (completion, aliases,
 the model): it registers none of the above and runs no gate or
 validation. Parity is pinned by `contracts/cli-root-v1`.
 
+### Testing commands
+
+`cli::testing` (feature `cli`, no extra dependency) runs a root in-process
+and returns an `Outcome` with the exit code and the separately captured
+stdout and stderr. The assertions chain and panic with the argv, the exit
+code and both streams. `Outcome::stdout_json` parses stdout as JSON. `run_with_answers` scripts the prompts (the
+`--confirm` question, the autocorrect question) for that call only.
+
+```rust
+use hop_top_kit::cli::{testing, CommandSpec, Root};
+
+let mut root = Root::new(CommandSpec::new("mytool"));
+root.add_command(CommandSpec::new("hello").handler(|_inv, out, _err| {
+    writeln!(out, "hello").ok();
+    Ok(())
+}));
+
+testing::run(&root, ["mytool", "hello"])
+    .assert_success()
+    .assert_stdout_contains("hello")
+    .assert_stderr_empty();
+```
+
+Surface: `run(&Root, argv)`, `run_with_answers(&mut Root, argv, answers)`;
+`Outcome::{exit_code, stdout, stderr, stdout_json, assert_exit,
+assert_success, assert_failed, assert_stdout_contains,
+assert_stderr_contains, assert_stdout_empty, assert_stderr_empty,
+assert_no_output}`.
+
 Feature `cli-permissions` ports `console/cli/celpermission`: `PermissionGate::new(&policy.permissions)`
 compiles the `permissions:` rules of a policy (CEL, over `cel =0.15.0`, default features off,
 `regex` on; the interpreter stays behind `cli::permission` and no `cel` type is in the API),
