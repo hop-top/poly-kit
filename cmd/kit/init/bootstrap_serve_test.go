@@ -79,10 +79,9 @@ func kitRepoRoot(t *testing.T) string {
 	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", ".."))
 }
 
-// buildRenderedCLIGo renders cli-go, points hop.top/kit at repoRoot,
-// adds the destructive fixture, and compiles the binary. It returns
-// the binary path and the project dir.
-func buildRenderedCLIGo(t *testing.T) (bin, project string) {
+// renderCLIGoAgainstCheckout renders cli-go and points hop.top/kit at
+// repoRoot, leaving the project ready for files to be added and built.
+func renderCLIGoAgainstCheckout(t *testing.T) string {
 	t.Helper()
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go not on PATH")
@@ -100,17 +99,30 @@ func buildRenderedCLIGo(t *testing.T) (bin, project string) {
 	sum, err := os.ReadFile(filepath.Join(repoRoot, "go.sum"))
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(target, "go.sum"), sum, 0o644))
+	return target
+}
 
-	require.NoError(t, os.WriteFile(
-		filepath.Join(target, "cmd", "zz_nuke.go"), []byte(destructiveFixture), 0o644))
-
-	bin = filepath.Join(target, "bin", "demo")
+// buildRenderedProject compiles the project at target to bin/demo.
+func buildRenderedProject(t *testing.T, target string) string {
+	t.Helper()
+	bin := filepath.Join(target, "bin", "demo")
 	build := exec.Command("go", "build", "-buildvcs=false", "-o", bin, ".")
 	build.Dir = target
 	build.Env = append(os.Environ(), "GOFLAGS=-mod=mod")
-	out, err = build.CombinedOutput()
+	out, err := build.CombinedOutput()
 	require.NoError(t, err, "the rendered cli-go project must compile:\n%s", out)
-	return bin, target
+	return bin
+}
+
+// buildRenderedCLIGo renders cli-go, points hop.top/kit at repoRoot,
+// adds the destructive fixture, and compiles the binary. It returns
+// the binary path and the project dir.
+func buildRenderedCLIGo(t *testing.T) (bin, project string) {
+	t.Helper()
+	target := renderCLIGoAgainstCheckout(t)
+	require.NoError(t, os.WriteFile(
+		filepath.Join(target, "cmd", "zz_nuke.go"), []byte(destructiveFixture), 0o644))
+	return buildRenderedProject(t, target), target
 }
 
 // runRendered runs the rendered binary to completion with an isolated

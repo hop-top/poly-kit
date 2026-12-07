@@ -327,4 +327,6 @@ kit init mytool --from https://github.com/acme/kit-template-acme
   walkthrough of what `kit init` produces
 - [Getting Started CLI](getting-started-cli.md) — the kit CLI
   contract `kit init` wires up
+- [kit README: add a command](../../../cmd/kit/README.md#add-a-command-to-a-go-project) —
+  `kit template command` adds one annotated command file to a scaffolded Go project
 - Source: [`cmd/kit/init/`](../../../cmd/kit/init/)
