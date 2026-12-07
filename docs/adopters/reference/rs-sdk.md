@@ -255,6 +255,29 @@ let code = root.run(std::env::args(), &mut std::io::stdout(), &mut std::io::stde
 std::process::exit(code);
 ```
 
+A handler reads flags and positionals as types with `Invocation`
+methods over the stored text: `flag_as::<T>(name)` (`None` when absent,
+the last value when repeated), `flag_required::<T>(name)`,
+`flag_all::<T>(name)` for a repeated flag, `flag_bool(name)` for a
+switch, and `arg_as::<T>(index)` / `arg_required::<T>(index)` for
+positionals, for any `T: FromStr` whose error is `Display`. A value that
+does not parse, or a required one that is absent, is a USAGE failure
+(exit 2) such as `invalid argument "x" for "--limit" flag: ...`, the
+text and class Go's flag parser reports, so `?` propagates it:
+
+```rust
+.flag(FlagSpec::int("limit"))
+.flag(FlagSpec::strings("tag"))
+.arg(ArgSpec::new("dir"))
+.handler(|inv, out, _err| {
+    let limit = inv.flag_as::<i64>("limit")?.unwrap_or(20);
+    let tags: Vec<String> = inv.flag_all("tag")?;
+    let dir: std::path::PathBuf = inv.arg_required(0)?;
+    writeln!(out, "{limit} {tags:?} {dir:?} {}", inv.flag_bool("all")?).ok();
+    Ok(())
+})
+```
+
 A kit root registers the persistent flags (`--format`, `--quiet`,
 `-V/--verbose`, `--no-color`, `--no-hints`, `--offline`, and hidden
 `-C/--chdir`, `-c/--config`, `--dry-run`, `--autocorrect`, `--confirm`,
