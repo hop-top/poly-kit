@@ -41,6 +41,7 @@ pub mod safety;
 mod served;
 mod spec;
 pub mod testing;
+mod typed;
 mod usage;
 mod validate;
 mod validate_flag;
