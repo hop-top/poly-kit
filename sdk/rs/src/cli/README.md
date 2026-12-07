@@ -23,6 +23,7 @@ The kit CLI root (feature `cli`): the parts of Go `console/cli` a kit-rs CLI aut
 | [`validate_flag.rs`](validate_flag.rs) | `Root::with_flag_validator` | a flag value must be refused before the handler |
 | [`alias_store.rs`](alias_store.rs) | `AliasStore` and the `alias` / `aliases` commands | a user manages aliases |
 | [`paths_cmd.rs`](paths_cmd.rs) | `config path` and `config paths` | a user asks where the config comes from |
+| [`testing.rs`](testing.rs) | `testing::run` / `run_with_answers` and `Outcome`: run a `Root` in-process, capture stdout and stderr separately, chainable exit-code, substring, no-output and JSON assertions that panic with the argv, code and both streams; scripted prompt answers | a test drives a command and asserts on what it printed |
 | [`plan.rs`](plan.rs) | `Plan`, `Effect`, `Invocation::render_plan` | a command previews under `--dry-run` |
 | [`alias.rs`](alias.rs) | root aliases with Go's texts; a deep alias is Go's flagless shim; `alias_with` registers a proxy shaped by `AliasOptions`; `validate_alias_name`, `detect_cycles` | a short name must reach a nested command |
 | [`enums.rs`](enums.rs) | flag value enums: completion values and the `(one of: …)` help suffix | a flag takes a closed set of values |

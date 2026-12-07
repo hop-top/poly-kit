@@ -40,6 +40,7 @@ pub mod safety;
 #[cfg(feature = "cli-permissions")]
 mod served;
 mod spec;
+pub mod testing;
 mod usage;
 mod validate;
 mod validate_flag;
