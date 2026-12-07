@@ -72,11 +72,6 @@ Opt-in catalog (`scaffold.sh --services <list>` or
 `mailpit`, `redpanda`. Service data persists in
 `./.data/<service>/` bind mounts.
 
-`kit template command <name> --summary ... --side-effect <tier>` adds one
-annotated command file to a project scaffolded from `cli-go` (registered
-from an `init` on the scaffold's `root`); see the
-[kit README](../cmd/kit/README.md#add-a-command-to-a-go-project).
-
 See [folder-structure.md §4](folder-structure.md#4-what-scaffoldsh--kit-init-emits)
 for the full layout, [shared/README.md](shared/README.md) for the emitter API.
 

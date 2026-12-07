@@ -21,7 +21,7 @@ Rust releases are alpha prereleases: a task needing a stable release goes elsewh
 <!-- skills-sync:begin coverage -->
 Tier: experimental.
 
-- CLI and console. Lacks: Markdown rendering, Autocorrect, Config path commands, Fuzzy matching, Process status, Wizard, Progress events.
+- CLI and console. Lacks: Markdown rendering, Autocorrect, Config path commands, Fuzzy matching, Process status, Wizard, Progress events, Non-fatal error reporting.
 - Config, storage and secrets. Lacks: Project registry, Secrets.
 - Serving and transports. Lacks: Service command group, Transport service seam, Served observability, Bridge payloads.
 - Events, jobs and runtime. Lacks: Job queue, Peer mesh.

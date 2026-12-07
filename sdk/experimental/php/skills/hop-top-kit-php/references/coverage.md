@@ -33,11 +33,11 @@ A module exists but nothing in the repo pins it to Go; depth not checked.
 - Events, jobs and runtime: Telemetry
 - Guardrails and trust: Network policy
 
-## none (57)
+## none (58)
 
 No module for the capability in the SDK tree.
 
-- CLI and console: Logging, Markdown rendering, Shell completion, Aliases, Flag helpers, Help rendering, Autocorrect, Config path commands, Fuzzy matching, Process status, Wizard, TUI components, Progress events
+- CLI and console: Logging, Markdown rendering, Shell completion, Aliases, Flag helpers, Help rendering, Autocorrect, Config path commands, Fuzzy matching, Process status, Wizard, TUI components, Progress events, Non-fatal error reporting
 - Config, storage and secrets: Layered config, XDG paths, Project registry, Key-value store, Blob store, SQLite connections, SQLite JSON store, HTTP cache, Secrets
 - Serving and transports: Service command group, Transport service seam, ConnectRPC, Unix socket, Served authentication, Served observability, Bridge payloads
 - Events, jobs and runtime: Event bus, Job queue, Notifications, Domain building blocks, Entity sync, Peer mesh

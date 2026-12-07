@@ -38,11 +38,11 @@ A module exists but nothing in the repo pins it to Go; depth not checked.
 - Guardrails and trust: Network policy, Delegation safety, Provenance
 - AI and agents: LLM routing, Toolspec
 
-## none (36)
+## none (37)
 
 No module for the capability in the SDK tree.
 
-- CLI and console: Markdown rendering, Config path commands, Fuzzy matching, Process status
+- CLI and console: Markdown rendering, Config path commands, Fuzzy matching, Process status, Non-fatal error reporting
 - Config, storage and secrets: Project registry, Blob store, HTTP cache, Secrets
 - Serving and transports: Service command group, Transport service seam, REST API toolkit, ConnectRPC, Unix socket, Served authentication, Served observability, Bridge payloads
 - Events, jobs and runtime: Job queue, Notifications, Domain building blocks, Entity sync, Peer mesh
