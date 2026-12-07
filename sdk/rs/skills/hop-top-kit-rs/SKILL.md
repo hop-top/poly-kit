@@ -31,9 +31,8 @@ Tier: experimental.
 <!-- skills-sync:end coverage -->
 
 - Capability `none` here, `kit init` scaffolding, or the `kit` binary: Go skill, or the binary as a
-  sidecar. Scaffolding is the Go binary's
-  [`kit init`](https://github.com/hop-top/poly-kit/blob/next/cmd/kit/README.md); run it with
-  `--dry-run` first to see what it writes for Rust.
+  sidecar. Scaffolding is the Go binary's `kit init` (`cmd/kit/README.md`); run it with `--dry-run`
+  first to see what it writes for Rust.
 - Capability `partial` or `unverified` and the task depends on the gap: read the area reference,
   test the behaviour, or use Go.
 - The project is already Go (or TypeScript, Python): stay while its matrix cells cover the task; add
@@ -68,9 +67,8 @@ you pass in (TLS is yours). Recount any feature with
 
 ## Smallest program
 
-[`cli-root.rs`](assets/snippets/cli-root/cli-root.rs): a kit root with a rendered list command. Test
-with `cargo test --features cli,config`; test each feature alone with
-[`check-rs-features.sh`](https://github.com/hop-top/poly-kit/blob/next/scripts/check-rs-features.sh).
+[`cli-root.rs`](assets/snippets/cli-root/cli-root.rs): a kit root with a rendered list command. Test with
+`cargo test --features cli,config`; each feature alone: `scripts/check-rs-features.sh`.
 
 ## Traps
 
@@ -80,6 +78,15 @@ with `cargo test --features cli,config`; test each feature alone with
 - `cli` does not pull `config`; `Invocation::layer_config` needs it.
 - tokio carries no runtime flavour: add your own with `rt-multi-thread` and `macros` for `serve`.
 - `ring` (`bus-network`, `notify-email`, `authn-rsa`) needs a C compiler.
+
+## Docs for the installed version
+
+Run `scripts/docs-tag.sh` in the project. It prints `version:`, `tag:`, `tree:` and `docs:` for the
+installed release. Read the docs at that tag, never from a branch; paths in this skill are relative
+to `tree:`. The URLs need network access, or a checkout of the repository at the tag.
+
+- Exit 3: no tag matches this install (local path, git or editable dependency). Read the docs in
+  the source it was built from.
 
 <!-- skills-sync:begin version -->
 ## Versions
@@ -111,7 +118,7 @@ restart the harness: Claude Code plugin `claude plugin marketplace update hop-to
 | `references/guardrails-and-trust.md` | breaker, redaction, consent, identity, upgrade migrations, retry |
 | `references/ai-and-agents.md` | calling models, routing, the 12-factor check |
 | `references/wasm32.md` | building for wasm32: which features CI builds and what is compiled out |
-| `scripts/detect-port.sh` | the project's kit dependency or language is unknown |
+| `scripts/detect-port.sh`, `scripts/docs-tag.sh` | the project's kit dependency or language is unknown, or the docs of the installed version are needed |
 | `assets/snippets/cli-root/cli-root.rs`, `assets/snippets/cli-root/cli-root.expected` | writing the first command, or checking its output |
 | `assets/snippets/config-layers/config-layers.rs`, `assets/snippets/config-layers/config-layers.expected` | loading a typed config from files and `-c` overrides |
 | `assets/snippets/mcp-tools/mcp-tools.rs`, `assets/snippets/mcp-tools/mcp-tools.expected` | exposing commands as MCP tools over stdio |

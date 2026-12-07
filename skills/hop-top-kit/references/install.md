@@ -91,3 +91,13 @@ The npm package `@hop-top/kit` ships the TypeScript skill: the copy in the
 `skills/hop-top-kit-ts` directory of the installed package (under
 `node_modules`) matches the installed package version. Link or copy it as in
 the manual channel.
+
+## Docs that match the installed version
+
+A port skill's docs paths are relative to the repository root at the release
+tag of the kit the project has installed, not to a branch. In the project, run
+the skill's `scripts/docs-tag.sh`: it prints `version`, `tag`, `tree` and `docs`
+lines, the last two being GitHub URLs at that tag. Opening them needs network
+access; offline, use a checkout of the repository at the printed tag. A
+dependency that is a local path, a git branch or an editable install has no
+tag, and the script says so.

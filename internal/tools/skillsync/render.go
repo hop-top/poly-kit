@@ -215,7 +215,7 @@ func (g *gen) coveragePage(s *skill) string {
 	tier, _ := g.tier(s)
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s coverage\n\n%s\n\n", s.Spec.Language, generatedNote)
-	fmt.Fprintf(&b, "Tier: %s. Needs %s. Source of truth: [capability parity](%s).\n", tier, s.Spec.Toolchain, g.parityURL())
+	fmt.Fprintf(&b, "Tier: %s. Needs %s. Source of truth: `%s`, at the tag of the installed release.\n", tier, s.Spec.Toolchain, g.o.Parity)
 	counts := g.par.Counts(s.Col)
 	for _, st := range statusOrder {
 		if counts[st] == 0 {

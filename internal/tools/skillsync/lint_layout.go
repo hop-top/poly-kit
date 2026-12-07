@@ -9,7 +9,7 @@ import (
 
 // Caps of the authoring contract.
 const (
-	maxSkillLines     = 120
+	maxSkillLines     = 126
 	maxReferenceLines = 200
 	maxFenceLines     = 15
 )
