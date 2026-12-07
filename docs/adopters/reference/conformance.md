@@ -17,6 +17,7 @@ Sections:
 - [Layer-A static checker](#layer-a-static-checker): `AssertCLI`, enforcement tiers, factor map, failure modes
 - [Grading client](#grading-client): `go/conformance/client`
 - [Integration harness](#integration-harness): `go/conformance/harness`
+- [JSON assertions](#json-assertions): `go/conformance/jsonassert`
 - [Scenario DSL and grader](#scenario-dsl-and-grader): `go/conformance/scenario`
 - [Story DSL](#story-dsl): `go/conformance/story`
 
@@ -541,6 +542,36 @@ Adopters running under `go test -v` get the message verbatim;
 
 `go/conformance/recorder` stamps `recorder_version` from the xrr
 module version in build info, so a bump moves recorded manifests too.
+
+## JSON assertions
+
+`go/conformance/jsonassert` pins the shape of `--format json` output
+and REST response bodies under a closed-world rule: every key in the
+object under assertion must be accounted for, and an unmentioned key
+fails the test unless that object opts out with `Etc`.
+
+```go
+jsonassert.AssertObject(t, out, func(o *jsonassert.Object) {
+    o.Equals("id", 7).
+        Missing("password_hash").
+        Scope("owner", func(o *jsonassert.Object) { o.Has("id").Etc() })
+})
+```
+
+| Method | Asserts |
+|--------|---------|
+| `Equals(key, want)` | key present, value equals `want` by JSON encoding |
+| `Has(key)` | key present, any value (null included) |
+| `Missing(key)` | key absent |
+| `Scope(key, fn)` | nested object, new closed scope |
+| `Each(key, fn)` | array of objects, one closed scope per element |
+| `EachSameShape(key, fn)` | `Each` plus identical key set and value types across elements |
+| `Etc()` | allow unmentioned keys in this object only; nested scopes stay closed |
+
+`AssertObject` takes a top-level object, `AssertEach` a top-level array
+of objects; both accept `string` or `[]byte`. Failures name the JSON
+path (`$.owner.email`, `$.items[2]`) and list unaccounted keys sorted.
+Invalid JSON or the wrong container kind fails fatally.
 
 ## Scenario DSL and grader
 
