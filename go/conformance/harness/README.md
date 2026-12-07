@@ -19,6 +19,7 @@ result.
 - assert stdout validates against `kit/output-schema` → `harness.AssertJSONSchema`
 - assert every non-interactive leaf accepts `--help` → `harness.AssertCapabilityRoundtrip`
 - script interactive prompts → `harness.WithPromptAnswers` (anonymous answer stream) or `harness.WithKeyedPromptAnswers` (ordered question/answer pairs; fails on a different, out-of-order or unanswered question, and on unused answers)
+- assert a handler reported (or did not report) a non-fatal error → `harness.RecordReports`, `harness.AssertNothingReported`, `harness.AssertReportedWhere`, `harness.AssertReportedCount`
 - teach the classifier your own verbs → `harness.WithGRPCClassifier`, `harness.WithExecClassifier`
 - drive a non-cobra surface → implement `harness.Invoker`, pass `harness.WithInvoker`
 

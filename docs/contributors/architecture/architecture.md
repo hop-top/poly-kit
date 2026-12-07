@@ -78,6 +78,7 @@ under `incubator/` until promoted.
 | `console/output` | table/json/yaml renderer; owns `--format` flag |
 | `console/markdown` | Glamour v2 terminal renderer |
 | `console/log` | Viper-configured charm.land/log/v2 wrapper |
+| `console/report` | Non-fatal error reporting: context-resolved `Reporter`, redacted warn-log default, `Recorder` for tests |
 | `console/alias` | Git-style command alias bridge to Click/Typer |
 | `console/hay` | Breadcrumb / trace protocol for UI hints |
 | `console/ps` | Process status utilities |

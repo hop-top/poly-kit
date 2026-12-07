@@ -531,7 +531,7 @@ func TestRealTree(t *testing.T) {
 			}
 		}
 	}
-	if len(par.Sections) != 7 || rows != 74 || goOnly != 24 {
-		t.Errorf("sections %d rows %d go-only %d, want 7, 74, 24", len(par.Sections), rows, goOnly)
+	if len(par.Sections) != 7 || rows != 75 || goOnly != 25 {
+		t.Errorf("sections %d rows %d go-only %d, want 7, 75, 25", len(par.Sections), rows, goOnly)
 	}
 }
