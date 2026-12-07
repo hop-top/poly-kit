@@ -14,6 +14,8 @@ on a clap root is `hop_top_kit::cli`.
   `DispatchOptions::columns`
 - a command fails and the failure must carry a cross-tool exit code → build a `CliError` (`usage`,
   `not_found`, `transient`, ...) and `render_error`
+- an own error type must become a `CliError` → `CliResultExt` (`cli_wrap`, `cli_wrap_with`, `cli_wrap_as`) or
+  `cli_error_map!` for a variant table; a wrapped `CliError` keeps its code, exit class and transience
 - a command has a next step to suggest after its table → `hint::HintSet`, `hint::render_hints` (silent off a
   terminal, off `table`, under `--no-hints`/`--quiet`/`HOP_QUIET_HINTS`)
 - a custom format is needed → implement `Formatter`, `Registry::register`; see [builtins](builtins/README.md)
@@ -47,6 +49,8 @@ assert_eq!(serde_json::from_slice::<serde_json::Value>(&buf).unwrap(), json!([{"
   json and yaml key order follows the same resolution.
 - `CliError` codes and exit codes are the cross-tool constants (`CODE_*`, `EXIT_*`); transience is derived
   per code by `transience_for_code`.
+- No blanket `From<E: Error> for CliError`: adopters keep their own `From` impls; the extension trait never
+  conflicts with them.
 - Parity: [ordering.json](../../../tests/cross-lang/fixtures/ordering.json), replayed by
   `sdk/tests/cross-lang/runners/rs`; the fixtures compare re-parsed column order, never bytes.
 
