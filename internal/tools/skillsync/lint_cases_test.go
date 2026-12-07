@@ -78,7 +78,7 @@ var ruleCases = []lintCase{
 
 	// S2 caps and layout
 	{Name: "S2/skill-over-cap", Mut: mutation{Edits: [][3]string{addLine(tsDir, lines(100, "filler"))}},
-		Want: []want{{File: "SKILL.md", Line: 121, Rule: "S2"}}},
+		Want: []want{{File: "SKILL.md", Line: 127, Rule: "S2"}}},
 	{Name: "S2/reference-over-cap", Mut: mutation{Write: w(tsDir+"/references/big.md", lines(201, "filler")),
 		Edits: [][3]string{addLine(tsDir, "Read references/big.md for the long form.")}},
 		Want: []want{{File: "references/big.md", Line: 201, Rule: "S2"}}},

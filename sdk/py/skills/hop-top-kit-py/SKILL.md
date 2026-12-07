@@ -76,10 +76,18 @@ The `upgrade-pg-test` extra in the source tree is the SDK's own test dependency,
   `hop_top_kit.serve` runs on asyncio; the MCP surface is an ASGI callable, not WSGI.
 - Destructive-looking leaves (`delete`, `remove`, `rm`, `destroy`, `purge`, `drop`) are gated by the
   root: `--confirm` with no terminal means no.
-- No Django (or any web framework) integration exists. Kit config is a plain dict loader; wiring it
-  into framework settings is yours.
+- No Django or other web-framework integration: kit config is a plain dict loader; wiring it is yours.
 - Postgres migrations need the caller's connections; see
   [guardrails and trust](references/guardrails-and-trust.md).
+
+## Docs for the installed version
+
+Run `scripts/docs-tag.sh` in the project. It prints `version:`, `tag:`, `tree:` and `docs:` for the
+installed release. Read the docs at that tag, never from a branch; paths in this skill are relative
+to `tree:`. The URLs need network access, or a checkout of the repository at the tag.
+
+- Exit 3: no tag matches this install (local path, git or editable dependency). Read the docs in
+  the source it was built from.
 
 <!-- skills-sync:begin version -->
 ## Versions
@@ -113,4 +121,4 @@ Claude Code plugin `claude plugin marketplace update hop-top`, then
 | `references/ai-and-agents.md` | LLM providers, tool calls, routing, the 12-factor check |
 | `assets/snippets/quickstart/quickstart.py` | starting any new CLI |
 | `assets/snippets/mcp/mcp.py` | exposing a command as an MCP tool |
-| `scripts/detect-port.sh` | the language of a project is unknown |
+| `scripts/detect-port.sh`, `scripts/docs-tag.sh` | the language of a project is unknown, or the docs of the installed version are needed |

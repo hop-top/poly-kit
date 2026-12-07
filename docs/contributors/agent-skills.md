@@ -93,7 +93,7 @@ generator output, not a hand-kept file.
 
 | Rule | Limit |
 |------|-------|
-| `SKILL.md` | at most 120 lines |
+| `SKILL.md` | at most 126 lines |
 | a file under `references/` | at most 200 lines |
 | `name` | equals the directory name; lowercase letters, digits, hyphens; at most 64 characters |
 | `description` | at most 1024 characters; contains `Use when`; one plain or quoted line after `description:`, never a folded or literal block or a continued line, because some readers parse frontmatter by line; reword a colon followed by a space rather than quoting |
@@ -146,7 +146,13 @@ Absolute forms; no other branch, no other host:
 | Target | Form |
 |--------|------|
 | another skill | `https://github.com/hop-top/<mirror>/blob/main/skills/<name>/SKILL.md` |
-| a docs page | `https://github.com/hop-top/poly-kit/blob/next/docs/<path>` |
+| a docs page that holds for every release | `https://github.com/hop-top/poly-kit/blob/next/docs/<path>` |
+
+A page a port skill relies on for API truth is not linked: the `next` branch
+moves past the release the adopter installed. Name it as a path from the
+repository root in a code span (`docs/adopters/reference/rs-sdk.md#serve`),
+and let [`scripts/docs-tag.sh`](#docs-for-the-installed-version) supply the
+tree at the installed release's tag.
 
 The mirror is the one that publishes that skill (table above). Installers
 copy bytes and gym pins a content digest, so links are never rewritten at
@@ -169,7 +175,7 @@ install time.
 
 - `#!/bin/sh`, POSIX only: no bashisms.
 - Read-only: reports, never changes the caller's files or system.
-- No network.
+- Makes no request of its own: a script asks local tools about local state.
 - Exit codes documented in the header comment.
 - Named in the `Open when` table with its cue, like any other file.
 
@@ -201,6 +207,66 @@ or on a line the generator writes (the block's two version lines and the
 `min_version` line) (*enforced*): everywhere else a skill says "the current
 release" and links the source. The plugin manifest `version` is written once at
 creation and left to the release tooling after.
+
+## Docs for the installed version
+
+Each port skill (Go, TypeScript, Python, Rust, PHP) carries
+`scripts/docs-tag.sh`. It finds the kit release the project has installed with
+that ecosystem's own lookup, maps it to the release tag of this repository and
+prints, one `key: value` per line:
+
+```text
+version: 0.5.0-alpha.12
+tag: kit-rs/v0.5.0-alpha.12
+tree: https://github.com/hop-top/poly-kit/tree/kit-rs/v0.5.0-alpha.12
+docs: https://github.com/hop-top/poly-kit/tree/kit-rs/v0.5.0-alpha.12/docs
+```
+
+Nothing is packaged for this: no copy of the docs ships in any package. The
+skill text tells the agent to read docs at the printed tag, and its docs paths
+are relative to the root of that tree.
+
+| Port | Lookup | Tag |
+|------|--------|-----|
+| Go | `go list -m hop.top/kit` | `kit/v<version>` |
+| TypeScript | `node_modules/@hop-top/kit/package.json`, real path | `kit-ts/v<version>` |
+| Python | `importlib.metadata` of `hop-top-kit`; `a`, `b`, `rc` become `-alpha.`, `-beta.`, `-rc.` | `kit-py/v<version>` |
+| Rust | `cargo pkgid --offline --locked hop-top-kit` | `kit-rs/v<version>` |
+| PHP | `composer show hop-top/kit` | `kit-php/v<version>` |
+
+The tag is `<component>/v<version>`: release-please runs with
+`include-component-in-tag` and `tag-separator` `/` (`.github/release-please-config.json`),
+and the component names are the ones in that file. For Go the version the
+module proxy serves is `v<version>`, the mirror `hop-top/kit` carries the plain
+`v<version>` tag, and this repository's tag is `kit/v<version>`: the same
+version behind a component prefix.
+
+The Go script adds a `local:` line, the docs directory of the module in the
+module cache, when the cache holds that release: the Go module zip carries
+`docs/`, so those need no network. The other packages ship no docs.
+
+The script exits 1 when kit is not installed, 2 when the toolchain its lookup
+needs is missing, and 3 when the installed version has no tag: a local path
+dependency, a Go `replace` directive or pseudo-version, a git or branch
+dependency, an editable install. The five scripts are one text apart from the
+variables at the top (package, repository, tag prefix) and the `detect`
+function; `.github/tests/skill-docs-tag.bats` holds that, and checks that the
+tag printed for each manifest's current version exists in `git tag -l`.
+
+Version-matched docs need network access, or a checkout of this repository at
+the tag. To produce a skill and its reference files for one specific version
+by hand, check out that version's tag and generate from it:
+
+```sh
+git fetch --tags
+git checkout kit-rs/v0.5.0-alpha.12
+make skills-sync
+```
+
+`make skills-sync` rewrites the generated parts from the tree it runs in, so
+the output describes that release; the hand-written text is the checkout's own.
+Take `skills/<name>` (or the port's `skills/` directory) from the result. A tag
+cut before the skill generator landed has no such target.
 
 ## Never in a skill
 

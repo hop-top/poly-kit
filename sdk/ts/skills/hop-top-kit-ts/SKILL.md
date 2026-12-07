@@ -40,9 +40,8 @@ it. `unverified`: the module exists and nothing pins it to Go; tell the user and
 (check Telemetry here before relying on it). `none`: use Go or the sidecar.
 
 `kit init` scaffolds a TypeScript project from the Go binary (`kit init <name> --runtime ts`, see
-[kit init](https://github.com/hop-top/poly-kit/blob/next/docs/adopters/guides/kit-init.md)); this
-port cannot scaffold, and the binary needs no Go toolchain when taken from a release or Homebrew
-(see its [README](https://github.com/hop-top/poly-kit/blob/next/cmd/kit/README.md)).
+`docs/adopters/guides/kit-init.md`); this port cannot scaffold, and the binary needs no Go toolchain
+when taken from a release or Homebrew (`cmd/kit/README.md`).
 
 ## Install and first program
 
@@ -69,8 +68,7 @@ port cannot scaffold, and the binary needs no Go toolchain when taken from a rel
 - Upgrade migrations: `Migrator` from `@hop-top/kit/upgrade`, a driver per backend. Postgres:
   `@hop-top/kit/upgrade/drivers/postgres`, you pass the `pg` Pool; kit depends on no Postgres
   client.
-- Install with scripts disabled (`--ignore-scripts`) leaves `better-sqlite3` unbuilt: `sqlstore` and
-  the sqlite driver fail at load.
+- `--ignore-scripts` leaves `better-sqlite3` unbuilt: `sqlstore` and the sqlite driver fail at load.
 - Subpath names by area: cli, output, completion, completion-values, alias, tui, errcorrect, log,
   progress, stream; config, xdg, sqlstore; serve, mcp, api, rpc, netpolicy, auth; safety, scope,
   provenance, telemetry, id, upgrade; llm, anthropic, openai, routellm, toolspec, aim, compliance.
@@ -84,6 +82,15 @@ port cannot scaffold, and the binary needs no Go toolchain when taken from a rel
 - Telemetry records nothing without granted consent and a mode other than off.
 - `--offline` guards `globalThis.fetch`; own clients wrap `guardFetch`.
 - Importing `anthropic`, `openai` or `routellm` registers their URI schemes.
+
+## Docs for the installed version
+
+Run `scripts/docs-tag.sh` in the project. It prints `version:`, `tag:`, `tree:` and `docs:` for the
+installed release. Read the docs at that tag, never from a branch; paths in this skill are relative
+to `tree:`. The URLs need network access, or a checkout of the repository at the tag.
+
+- Exit 3: no tag matches this install (local path, git or editable dependency). Read the docs in
+  the source it was built from.
 
 <!-- skills-sync:begin version -->
 ## Versions
@@ -114,4 +121,4 @@ then restart the harness: Claude Code plugin `claude plugin marketplace update h
 | `references/ai-and-agents.md` | calling an LLM, routing models, emitting a toolspec or running compliance |
 | `assets/snippets/quickstart/` | starting a CLI that renders rows in several formats |
 | `assets/snippets/mcp/` | exposing a command tree as MCP tools |
-| `scripts/detect-port.sh` | the kit version a project pins is unknown |
+| `scripts/detect-port.sh`, `scripts/docs-tag.sh` | the kit version a project pins is unknown, or the docs of the installed version are needed |

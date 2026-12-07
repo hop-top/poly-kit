@@ -39,25 +39,24 @@ Tier: reference.
 - Library: `go get hop.top/kit`, import `hop.top/kit/go/<area>/<pkg>`. The module needs the Go
   version its `go.mod` states.
 - Binary, any one of: `go install hop.top/kit/cmd/kit@latest`, `brew install hop-top/tap/kit`, or
-  the release tarball
-  ([cmd/kit README](https://github.com/hop-top/poly-kit/blob/next/cmd/kit/README.md)).
+  the release tarball (`cmd/kit/README.md`).
 
 ## Default path
 
 New tool: `kit init mytool` (tiers, flags, augment: the binary reference). Existing Go module: copy
 `assets/snippets/quickstart/`: one `cli.New` root, one command, `output.Dispatch` for data,
-side-effect annotations. Add a command with `kit template command <name> --summary ... --side-effect <tier>` (no
-default tier; it decides which served surfaces may call it) or by copying one, never by
-hand-registering flags kit already owns (`--format`, `--quiet`, `--no-color`, `--no-hints`, `-c/--config`). Serve the same tree to
-agents: `assets/snippets/mcp/` adds one option, `mcpserve.With`, and
-`<tool> service start mcp --stdio` serves it. Test a command in-process like both `main_test.go`
-files: `root.Cmd.SetOut`, `root.SetArgs`, `root.Execute(ctx)`, then compare output. Run
-`go test -race ./...`.
+side-effect annotations. Add a command with `kit template command <name> --summary ... --side-effect
+<tier>` (no default tier; it decides which served surfaces may call it) or by copying one, never by
+hand-registering flags kit already owns (`--format`, `--quiet`, `--no-color`, `--no-hints`,
+`-c/--config`). Serve the same tree to agents: `assets/snippets/mcp/` adds one option,
+`mcpserve.With`, and `<tool> service start mcp --stdio` serves it. Test a command in-process like
+both `main_test.go` files: `root.Cmd.SetOut`, `root.SetArgs`, `root.Execute(ctx)`, then compare
+output. Run `go test -race ./...`.
 
 ## Before promising a capability
 
-Find it by name in `references/coverage.md` (generated; the full catalogue with package paths is the
-[capability index](https://github.com/hop-top/poly-kit/blob/next/docs/adopters/reference/capability-index.md)).
+Find it by name in `references/coverage.md` (generated; the full catalogue with package paths is
+`docs/adopters/reference/capability-index.md`).
 A name in neither is not a kit capability: say so, do not invent a package. Package READMEs under
 `go/` are the API truth; this skill points, it does not restate.
 
@@ -75,6 +74,17 @@ A name in neither is not a kit capability: say so, do not invent a package. Pack
   database driver. Postgres needs a pool of two or more and no transaction-mode pooler.
 - Nested modules (`examples/`, `engine/`, `contracts/`) have their own `go.mod`: `go test ./...` at
   the root does not enter them.
+
+## Docs for the installed version
+
+Run `scripts/docs-tag.sh` in the project. It prints `version:`, `tag:`, `tree:` and `docs:` for the
+installed release. Read the docs at that tag, never from a branch; paths in this skill are relative
+to `tree:`. The URLs need network access, or a checkout of the repository at the tag.
+
+- A `local:` line follows when the module cache holds that release's docs: read those first, they
+  need no network.
+- Exit 3: no tag matches this install (local path, git or editable dependency). Read the docs in
+  the source it was built from.
 
 <!-- skills-sync:begin version -->
 ## Versions
@@ -110,7 +120,7 @@ same `npx skills add` again; gym `gym update`, then `gym train`; by hand: take
 | `references/ai-and-agents.md` | calling models, prompts, judges, toolspec, reflecting commands for agents |
 | `assets/snippets/quickstart/main.go`, `main_test.go`, `quickstart.expected` | writing the first command and its in-process test |
 | `assets/snippets/mcp/main.go`, `main_test.go`, `mcp.expected` | serving a tree over MCP and testing the wire |
-| `scripts/detect-port.sh` | the project's kit version or language is unknown |
+| `scripts/detect-port.sh`, `scripts/docs-tag.sh` | the project's kit version or language is unknown, or the docs of the installed version are needed |
 
 Events, jobs and runtime, and conformance and integrations: no reference here; find the package in
 `references/coverage.md`, then read its README.

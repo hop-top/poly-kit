@@ -70,8 +70,7 @@ extension.
 - Upgrade drivers (file, directory, SQLite, Postgres) take your PDO handle; there is no migrate
   command tree and no release check. Read `src/Upgrade/README.md` and `src/Upgrade/Driver/README.md`
   in the installed package before writing a migration.
-- `HopTop\Kit\Tui` is an empty placeholder. Spinners, status symbols and prompts are not provided by
-  it.
+- `HopTop\Kit\Tui` is an empty placeholder: no spinners, status symbols or prompts.
 - Only the output and delegation flags are wired: do not assume a global flag exists because Go has
   it.
 
@@ -82,10 +81,18 @@ extension.
 3. `unverified`: the module exists but nothing pins it to Go; test the behaviour and tell the user.
 4. `none`: not here. Use another port or the sidecar.
 
-The coverage files are a snapshot at this skill's version; the current
-[parity page](https://github.com/hop-top/poly-kit/blob/next/docs/adopters/reference/capability-parity.md)
-is newer. Long-form PHP detail:
-[PHP SDK reference](https://github.com/hop-top/poly-kit/blob/next/docs/adopters/reference/php-sdk.md).
+The coverage files are a snapshot at this skill's version; `docs/adopters/reference/capability-parity.md`
+at the installed tag is exact for that release. Long-form PHP detail:
+`docs/adopters/reference/php-sdk.md`.
+
+## Docs for the installed version
+
+Run `scripts/docs-tag.sh` in the project. It prints `version:`, `tag:`, `tree:` and `docs:` for the
+installed release. Read the docs at that tag, never from a branch; paths in this skill are relative
+to `tree:`. The URLs need network access, or a checkout of the repository at the tag.
+
+- Exit 3: no tag matches this install (local path, git or editable dependency). Read the docs in
+  the source it was built from.
 
 <!-- skills-sync:begin version -->
 ## Versions
@@ -112,6 +119,6 @@ at `main`.
 | `references/other-ports.md` | the task needs something this port lacks, or you must choose another port |
 | `references/cli-and-console.md` | writing commands or output formats, adding kit output to a Laravel or other framework console, the CLI root or delegation gate |
 | `references/serving-and-transports.md` | hosting services under `serve`, or exposing commands over MCP |
-| `scripts/detect-port.sh` | the project's language or kit dependency is unknown |
+| `scripts/detect-port.sh`, `scripts/docs-tag.sh` | the project's language or kit dependency is unknown, or the docs of the installed version are needed |
 | `assets/snippets/quickstart/quickstart.php` | you need a working command to copy |
 | `assets/snippets/quickstart/quickstart.expected` | you compare your output with the snippet's |
