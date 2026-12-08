@@ -14,8 +14,8 @@ Corpora bind every port, Go included; detail lives in each corpus README.
 - [completion-v1/](completion-v1/README.md): kit/console/cli shell completion: completers, `__complete` output, `completion <shell>` scripts byte for byte. Go and Rust runners.
 - [consent-v1/](consent-v1/README.md): kit/core/consent grants: records, decisions, refusals, audit, migration. Go, Rust.
 - [config-v1/](config-v1/README.md): kit/core/config scalars, overrides, precedence, layered load. Go and Rust.
-- [netpolicy-v1/](netpolicy-v1/README.md): kit/core/netpolicy `--offline`: loopback, dial decision, URL guard,
-  refusal texts. Go and Rust.
+- [cascade-v1/](cascade-v1/README.md): kit/core/config/cascade monotonic 4-operator lattice, provenance, decisions, override validation.
+- [netpolicy-v1/](netpolicy-v1/README.md): kit/core/netpolicy `--offline`: loopback, dial decision, URL guard, refusal texts. Go and Rust.
 - [completion-spec-v1/](completion-spec-v1/README.md): kit/console/cli Fig and Usage specs, byte for byte.
   Go and Rust runners.
 - [statemachine-v1/](statemachine-v1/README.md): kit/runtime/domain state machine transitions, error texts,

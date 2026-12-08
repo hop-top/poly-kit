@@ -1,0 +1,1845 @@
+{
+  "version": "v1",
+  "description": "Cross-SDK conformance vectors for config/cascade: monotonic 4-operator lattice (default, final, narrow, require), raw YAML zero-value preservation, inline and top-level directives, non-leaf forbidden key enforcement, provenance, enforcement decisions, and fail-closed override validation.",
+  "cases": [
+    {
+      "name": "default_deep_merge_and_replace",
+      "description": "Default mode deep-merges maps, preserves untouched siblings, and replaces scalars and slices.",
+      "layers": [
+        {
+          "source": "base",
+          "data": {
+            "app": {
+              "name": "svc",
+              "retries": 3,
+              "nested": {
+                "a": "one",
+                "b": "two"
+              }
+            },
+            "tags": ["alpha", "beta"]
+          }
+        },
+        {
+          "source": "override",
+          "leaf": true,
+          "data": {
+            "app": {
+              "retries": 7,
+              "nested": {
+                "b": "two-updated",
+                "c": "three"
+              }
+            },
+            "tags": ["gamma"]
+          }
+        }
+      ],
+      "expect": {
+        "effective": {
+          "app": {
+            "name": "svc",
+            "retries": 7,
+            "nested": {
+              "a": "one",
+              "b": "two-updated",
+              "c": "three"
+            }
+          },
+          "tags": ["gamma"]
+        },
+        "layers": ["base", "override"],
+        "provenance": {
+          "app.name": {"path": "app.name", "winning_layer": "base", "mode": "default"},
+          "app.retries": {"path": "app.retries", "winning_layer": "override", "mode": "default"},
+          "app.nested.a": {"path": "app.nested.a", "winning_layer": "base", "mode": "default"},
+          "app.nested.b": {"path": "app.nested.b", "winning_layer": "override", "mode": "default"},
+          "app.nested.c": {"path": "app.nested.c", "winning_layer": "override", "mode": "default"},
+          "tags": {"path": "tags", "winning_layer": "override", "mode": "default"}
+        }
+      }
+    },
+    {
+      "name": "default_empty_layers",
+      "description": "Empty and nil layers are recorded in layers without altering effective values or provenance.",
+      "layers": [
+        {
+          "source": "system"
+        },
+        {
+          "source": "workspace",
+          "data": {
+            "mode": "standard",
+            "empty_map": {}
+          }
+        },
+        {
+          "source": "profile",
+          "leaf": true,
+          "data": {}
+        }
+      ],
+      "expect": {
+        "effective": {
+          "mode": "standard",
+          "empty_map": {}
+        },
+        "layers": ["system", "workspace", "profile"],
+        "provenance": {
+          "mode": {"path": "mode", "winning_layer": "workspace", "mode": "default"},
+          "empty_map": {"path": "empty_map", "winning_layer": "workspace", "mode": "default"}
+        }
+      }
+    },
+    {
+      "name": "raw_yaml_zero_values_override",
+      "description": "Raw YAML parsing preserves explicit false, 0, empty string, and null overrides without struct zero-value loss while omitted keys inherit.",
+      "layers": [
+        {
+          "source": "outer",
+          "yaml": "debug: true\nretries: 5\nprefix: \"svc-\"\nnote: \"present\"\nkeep: \"inherited\"\n"
+        },
+        {
+          "source": "inner",
+          "leaf": true,
+          "yaml": "debug: false\nretries: 0\nprefix: \"\"\nnote: null\n"
+        }
+      ],
+      "expect": {
+        "effective": {
+          "debug": false,
+          "retries": 0,
+          "prefix": "",
+          "note": null,
+          "keep": "inherited"
+        },
+        "layers": ["outer", "inner"],
+        "provenance": {
+          "debug": {"path": "debug", "winning_layer": "inner", "mode": "default"},
+          "retries": {"path": "retries", "winning_layer": "inner", "mode": "default"},
+          "prefix": {"path": "prefix", "winning_layer": "inner", "mode": "default"},
+          "note": {"path": "note", "winning_layer": "inner", "mode": "default"},
+          "keep": {"path": "keep", "winning_layer": "outer", "mode": "default"}
+        }
+      }
+    },
+    {
+      "name": "raw_yaml_empty_and_non_string_keys",
+      "description": "Raw YAML handles comment-only and null documents as empty layers and normalizes non-string mapping keys to strings.",
+      "layers": [
+        {
+          "source": "comments",
+          "yaml": "  # only a comment\n"
+        },
+        {
+          "source": "null_doc",
+          "yaml": "~\n"
+        },
+        {
+          "source": "leaf",
+          "leaf": true,
+          "yaml": "ports:\n  8080: http\n  8443: https\n"
+        }
+      ],
+      "expect": {
+        "effective": {
+          "ports": {
+            "8080": "http",
+            "8443": "https"
+          }
+        },
+        "layers": ["comments", "null_doc", "leaf"],
+        "provenance": {
+          "ports.8080": {"path": "ports.8080", "winning_layer": "leaf", "mode": "default"},
+          "ports.8443": {"path": "ports.8443", "winning_layer": "leaf", "mode": "default"}
+        }
+      }
+    },
+    {
+      "name": "raw_yaml_invalid_top_level",
+      "description": "Raw YAML whose top-level value is a sequence rather than a mapping fails with parse_error.",
+      "layers": [
+        {
+          "source": "bad",
+          "yaml": "- one\n- two\n"
+        }
+      ],
+      "expect": {
+        "error": {
+          "kind": "parse_error"
+        }
+      }
+    },
+    {
+      "name": "final_exact_descendant_and_sibling",
+      "description": "ModeFinal locks exact paths and descendants, blocks null-wiping an ancestor map with locked descendants, and lets unlocked siblings merge.",
+      "layers": [
+        {
+          "source": "org",
+          "final": ["pods.default", "security.tls"],
+          "data": {
+            "pods": {
+              "default": "worker-v1",
+              "extra": "initial"
+            },
+            "security": {
+              "tls": {
+                "enabled": true,
+                "min_version": "1.3"
+              },
+              "banner": "default"
+            }
+          }
+        },
+        {
+          "source": "squad",
+          "data": {
+            "pods": {
+              "default": "rogue-pod",
+              "extra": "squad-val"
+            },
+            "security": {
+              "tls": {
+                "min_version": "1.0"
+              },
+              "banner": "squad-banner"
+            }
+          }
+        },
+        {
+          "source": "profile",
+          "leaf": true,
+          "data": {
+            "pods": null
+          }
+        }
+      ],
+      "expect": {
+        "effective": {
+          "pods": {
+            "default": "worker-v1",
+            "extra": "squad-val"
+          },
+          "security": {
+            "tls": {
+              "enabled": true,
+              "min_version": "1.3"
+            },
+            "banner": "squad-banner"
+          }
+        },
+        "layers": ["org", "squad", "profile"],
+        "final_locks": {
+          "pods.default": "org",
+          "security.tls": "org"
+        },
+        "provenance": {
+          "pods.default": {"path": "pods.default", "winning_layer": "org", "mode": "final", "governed_by": "org"},
+          "pods.extra": {"path": "pods.extra", "winning_layer": "squad", "mode": "default"},
+          "security.tls.enabled": {"path": "security.tls.enabled", "winning_layer": "org", "mode": "final", "governed_by": "org"},
+          "security.tls.min_version": {"path": "security.tls.min_version", "winning_layer": "org", "mode": "final", "governed_by": "org"},
+          "security.banner": {"path": "security.banner", "winning_layer": "squad", "mode": "default"}
+        },
+        "decisions": [
+          {"kind": "ignored_final", "path": "pods.default", "layer": "squad", "governed_by": "org"},
+          {"kind": "ignored_final", "path": "security.tls", "layer": "squad", "governed_by": "org"},
+          {"kind": "ignored_final", "path": "pods", "layer": "profile", "governed_by": "org"}
+        ]
+      },
+      "validate_overrides": [
+        {
+          "name": "allow_unlocked_sibling",
+          "overrides": [
+            {"flag": "--extra", "path": "pods.extra", "op": "set", "value": "cli-val"}
+          ],
+          "ok": true
+        },
+        {
+          "name": "reject_direct_final_set",
+          "overrides": [
+            {"flag": "--pod", "path": "pods.default", "op": "set", "value": "other"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--pod", "path": "pods.default", "mode": "final", "governed_by": "org"}
+        },
+        {
+          "name": "reject_direct_final_clear",
+          "overrides": [
+            {"flag": "--clear-pod", "path": "pods.default", "op": "clear"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--clear-pod", "path": "pods.default", "mode": "final", "governed_by": "org"}
+        },
+        {
+          "name": "reject_descendant_of_final",
+          "overrides": [
+            {"flag": "--tls-min", "path": "security.tls.min_version", "op": "set", "value": "1.2"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--tls-min", "path": "security.tls.min_version", "mode": "final", "governed_by": "org"}
+        },
+        {
+          "name": "reject_clear_ancestor_of_locked_descendant",
+          "overrides": [
+            {"flag": "--clear-pods", "path": "pods", "op": "clear"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--clear-pods", "path": "pods", "mode": "final", "governed_by": "org"}
+        },
+        {
+          "name": "reject_remove_ancestor_of_locked_descendant",
+          "overrides": [
+            {"flag": "--rm-security", "path": "security", "op": "remove"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--rm-security", "path": "security", "mode": "final", "governed_by": "org"}
+        }
+      ]
+    },
+    {
+      "name": "final_wildcard_star",
+      "description": "Top-level final: true locks wildcard '*' and drops all inner modifications and additions while stripping final from effective.",
+      "layers": [
+        {
+          "source": "system",
+          "data": {
+            "final": true,
+            "mode": "locked"
+          }
+        },
+        {
+          "source": "leaf",
+          "leaf": true,
+          "data": {
+            "mode": "changed",
+            "added": "nope"
+          }
+        }
+      ],
+      "expect": {
+        "effective": {
+          "mode": "locked"
+        },
+        "layers": ["system", "leaf"],
+        "final_locks": {
+          "*": "system"
+        },
+        "provenance": {
+          "mode": {"path": "mode", "winning_layer": "system", "mode": "final", "governed_by": "system"}
+        },
+        "decisions": [
+          {"kind": "ignored_final", "path": "added", "layer": "leaf", "governed_by": "system"},
+          {"kind": "ignored_final", "path": "mode", "layer": "leaf", "governed_by": "system"}
+        ]
+      },
+      "validate_overrides": [
+        {
+          "name": "reject_any_path_under_star_lock",
+          "overrides": [
+            {"flag": "--any", "path": "brand.new.key", "value": "x"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--any", "path": "brand.new.key", "mode": "final", "governed_by": "system"}
+        }
+      ]
+    },
+    {
+      "name": "final_outer_owner_wins_and_dominates_narrow",
+      "description": "Outer final lock owner is never overwritten by an inner final attempt, and an inner final lock dominates an outer narrow directive.",
+      "schema": {
+        "fields": [
+          {"path": "limits.timeout", "kind": "ceiling"}
+        ]
+      },
+      "layers": [
+        {
+          "source": "org",
+          "final": ["auth"],
+          "narrow": ["limits.timeout"],
+          "data": {
+            "auth": {"provider": "oidc"},
+            "limits": {"timeout": "30m"}
+          }
+        },
+        {
+          "source": "squad",
+          "final": ["auth", "auth.provider", "limits.timeout"],
+          "data": {
+            "limits": {"timeout": "10m"}
+          }
+        },
+        {
+          "source": "profile",
+          "leaf": true,
+          "data": {
+            "limits": {"timeout": "5m"}
+          }
+        }
+      ],
+      "expect": {
+        "effective": {
+          "auth": {"provider": "oidc"},
+          "limits": {"timeout": "10m"}
+        },
+        "layers": ["org", "squad", "profile"],
+        "final_locks": {
+          "auth": "org",
+          "limits.timeout": "squad"
+        },
+        "narrowed_by": {
+          "limits.timeout": "org"
+        },
+        "provenance": {
+          "auth.provider": {"path": "auth.provider", "winning_layer": "org", "mode": "final", "governed_by": "org"},
+          "limits.timeout": {"path": "limits.timeout", "winning_layer": "squad", "mode": "final", "governed_by": "squad"}
+        },
+        "decisions": [
+          {"kind": "ignored_final", "path": "limits.timeout", "layer": "profile", "governed_by": "squad"}
+        ]
+      }
+    },
+    {
+      "name": "narrow_scalar_passthrough",
+      "description": "Narrow mode on an unordered scalar records narrowed_by and narrow provenance without clamping scalar replacements or overrides.",
+      "schema": {
+        "fields": [
+          {"path": "ui.theme", "kind": "scalar"}
+        ]
+      },
+      "layers": [
+        {
+          "source": "org",
+          "narrow": ["ui.theme"],
+          "data": {
+            "ui": {"theme": "light"}
+          }
+        },
+        {
+          "source": "profile",
+          "leaf": true,
+          "data": {
+            "ui": {"theme": "dark"}
+          }
+        }
+      ],
+      "expect": {
+        "effective": {
+          "ui": {"theme": "dark"}
+        },
+        "layers": ["org", "profile"],
+        "narrowed_by": {
+          "ui.theme": "org"
+        },
+        "provenance": {
+          "ui.theme": {"path": "ui.theme", "winning_layer": "profile", "mode": "narrow", "governed_by": "org"}
+        }
+      },
+      "validate_overrides": [
+        {
+          "name": "allow_scalar_override",
+          "overrides": [
+            {"flag": "--theme", "path": "ui.theme", "op": "set", "value": "solarized"}
+          ],
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "narrow_ordered_enum_ratchet",
+      "description": "ordered_enum ratchets monotonically upward along order; weaker tokens and null clears are clamped with clamped_narrow.",
+      "schema": {
+        "fields": [
+          {
+            "path": "security.isolation",
+            "kind": "ordered_enum",
+            "order": ["none", "process", "platform", "container", "pod"]
+          }
+        ]
+      },
+      "layers": [
+        {
+          "source": "org",
+          "narrow": ["security.isolation"],
+          "data": {"security": {"isolation": "process"}}
+        },
+        {
+          "source": "squad",
+          "data": {"security": {"isolation": "container"}}
+        },
+        {
+          "source": "sub_squad",
+          "data": {"security": {"isolation": "platform"}}
+        },
+        {
+          "source": "profile",
+          "leaf": true,
+          "data": {"security": {"isolation": null}}
+        }
+      ],
+      "expect": {
+        "effective": {
+          "security": {"isolation": "container"}
+        },
+        "layers": ["org", "squad", "sub_squad", "profile"],
+        "narrowed_by": {
+          "security.isolation": "org"
+        },
+        "provenance": {
+          "security.isolation": {"path": "security.isolation", "winning_layer": "squad", "mode": "narrow", "governed_by": "org"}
+        },
+        "decisions": [
+          {"kind": "clamped_narrow", "path": "security.isolation", "layer": "sub_squad", "governed_by": "org"},
+          {"kind": "clamped_narrow", "path": "security.isolation", "layer": "profile", "governed_by": "org"}
+        ]
+      },
+      "validate_overrides": [
+        {
+          "name": "allow_tighter_enum",
+          "overrides": [
+            {"flag": "--isolation", "path": "security.isolation", "op": "set", "value": "pod"}
+          ],
+          "ok": true
+        },
+        {
+          "name": "allow_equal_enum",
+          "overrides": [
+            {"flag": "--isolation", "path": "security.isolation", "op": "set", "value": "container"}
+          ],
+          "ok": true
+        },
+        {
+          "name": "reject_weaker_enum",
+          "overrides": [
+            {"flag": "--isolation", "path": "security.isolation", "op": "set", "value": "process"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--isolation", "path": "security.isolation", "mode": "narrow", "governed_by": "org"}
+        },
+        {
+          "name": "reject_unknown_enum_override",
+          "overrides": [
+            {"flag": "--isolation", "path": "security.isolation", "op": "set", "value": "hypervisor"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--isolation", "path": "security.isolation", "mode": "narrow", "governed_by": "org"}
+        },
+        {
+          "name": "reject_clear_enum",
+          "overrides": [
+            {"flag": "--isolation", "path": "security.isolation", "op": "clear"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--isolation", "path": "security.isolation", "mode": "narrow", "governed_by": "org"}
+        }
+      ]
+    },
+    {
+      "name": "narrow_ordered_enum_unknown_token",
+      "description": "An unknown token on a narrowed ordered_enum fails resolution.",
+      "schema": {
+        "fields": [
+          {
+            "path": "security.isolation",
+            "kind": "ordered_enum",
+            "order": ["none", "process", "container"]
+          }
+        ]
+      },
+      "layers": [
+        {
+          "source": "org",
+          "narrow": ["security.isolation"],
+          "data": {"security": {"isolation": "process"}}
+        },
+        {
+          "source": "profile",
+          "leaf": true,
+          "data": {"security": {"isolation": "hypervisor"}}
+        }
+      ],
+      "expect": {
+        "error": {
+          "kind": "resolve_error"
+        }
+      }
+    },
+    {
+      "name": "narrow_ordered_bool_ratchet",
+      "description": "ordered_bool ratchets monotonically false < true; weakening true to false or null is clamped.",
+      "schema": {
+        "fields": [
+          {"path": "security.read_only_root", "kind": "ordered_bool"}
+        ]
+      },
+      "layers": [
+        {
+          "source": "org",
+          "narrow": ["security.read_only_root"],
+          "data": {"security": {"read_only_root": false}}
+        },
+        {
+          "source": "squad",
+          "data": {"security": {"read_only_root": true}}
+        },
+        {
+          "source": "sub_squad",
+          "data": {"security": {"read_only_root": false}}
+        },
+        {
+          "source": "profile",
+          "leaf": true,
+          "data": {"security": {"read_only_root": null}}
+        }
+      ],
+      "expect": {
+        "effective": {
+          "security": {"read_only_root": true}
+        },
+        "layers": ["org", "squad", "sub_squad", "profile"],
+        "narrowed_by": {
+          "security.read_only_root": "org"
+        },
+        "provenance": {
+          "security.read_only_root": {"path": "security.read_only_root", "winning_layer": "squad", "mode": "narrow", "governed_by": "org"}
+        },
+        "decisions": [
+          {"kind": "clamped_narrow", "path": "security.read_only_root", "layer": "sub_squad", "governed_by": "org"},
+          {"kind": "clamped_narrow", "path": "security.read_only_root", "layer": "profile", "governed_by": "org"}
+        ]
+      },
+      "validate_overrides": [
+        {
+          "name": "allow_true_override",
+          "overrides": [
+            {"flag": "--ro-root", "path": "security.read_only_root", "op": "set", "value": true}
+          ],
+          "ok": true
+        },
+        {
+          "name": "reject_false_override",
+          "overrides": [
+            {"flag": "--ro-root", "path": "security.read_only_root", "op": "set", "value": false}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--ro-root", "path": "security.read_only_root", "mode": "narrow", "governed_by": "org"}
+        },
+        {
+          "name": "reject_clear_bool",
+          "overrides": [
+            {"flag": "--ro-root", "path": "security.read_only_root", "op": "clear"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--ro-root", "path": "security.read_only_root", "mode": "narrow", "governed_by": "org"}
+        }
+      ]
+    },
+    {
+      "name": "narrow_ceiling_numeric",
+      "description": "Numeric ceiling tightens monotonically across int and float values; larger values, zero, and null cannot loosen a positive ceiling.",
+      "schema": {
+        "fields": [
+          {"path": "limits.max_usd", "kind": "ceiling"}
+        ]
+      },
+      "layers": [
+        {
+          "source": "org",
+          "narrow": ["limits.max_usd"],
+          "data": {"limits": {"max_usd": 100}}
+        },
+        {
+          "source": "squad",
+          "data": {"limits": {"max_usd": 40.5}}
+        },
+        {
+          "source": "sub_squad",
+          "data": {"limits": {"max_usd": 80}}
+        },
+        {
+          "source": "profile",
+          "leaf": true,
+          "data": {"limits": {"max_usd": 0}}
+        }
+      ],
+      "expect": {
+        "effective": {
+          "limits": {"max_usd": 40.5}
+        },
+        "layers": ["org", "squad", "sub_squad", "profile"],
+        "narrowed_by": {
+          "limits.max_usd": "org"
+        },
+        "provenance": {
+          "limits.max_usd": {"path": "limits.max_usd", "winning_layer": "squad", "mode": "narrow", "governed_by": "org"}
+        },
+        "decisions": [
+          {"kind": "clamped_narrow", "path": "limits.max_usd", "layer": "sub_squad", "governed_by": "org"},
+          {"kind": "clamped_narrow", "path": "limits.max_usd", "layer": "profile", "governed_by": "org"}
+        ]
+      },
+      "validate_overrides": [
+        {
+          "name": "allow_smaller_positive_ceiling",
+          "overrides": [
+            {"flag": "--max-usd", "path": "limits.max_usd", "op": "set", "value": 20}
+          ],
+          "ok": true
+        },
+        {
+          "name": "reject_larger_ceiling",
+          "overrides": [
+            {"flag": "--max-usd", "path": "limits.max_usd", "op": "set", "value": 50}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--max-usd", "path": "limits.max_usd", "mode": "narrow", "governed_by": "org"}
+        },
+        {
+          "name": "reject_zero_ceiling",
+          "overrides": [
+            {"flag": "--max-usd", "path": "limits.max_usd", "op": "set", "value": 0}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--max-usd", "path": "limits.max_usd", "mode": "narrow", "governed_by": "org"}
+        },
+        {
+          "name": "reject_clear_ceiling",
+          "overrides": [
+            {"flag": "--max-usd", "path": "limits.max_usd", "op": "clear"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--max-usd", "path": "limits.max_usd", "mode": "narrow", "governed_by": "org"}
+        }
+      ]
+    },
+    {
+      "name": "narrow_ceiling_duration",
+      "description": "Duration ceiling parses Go-style durations (1h, 30m, 5m, 0s); shorter positive durations tighten while longer durations and 0s are clamped.",
+      "schema": {
+        "fields": [
+          {"path": "limits.timeout", "kind": "ceiling"}
+        ]
+      },
+      "layers": [
+        {
+          "source": "org",
+          "narrow": ["limits.timeout"],
+          "data": {"limits": {"timeout": "1h"}}
+        },
+        {
+          "source": "workspace",
+          "data": {"limits": {"timeout": "30m"}}
+        },
+        {
+          "source": "squad",
+          "data": {"limits": {"timeout": "5m"}}
+        },
+        {
+          "source": "sub_squad",
+          "data": {"limits": {"timeout": "15m"}}
+        },
+        {
+          "source": "profile",
+          "leaf": true,
+          "data": {"limits": {"timeout": "0s"}}
+        }
+      ],
+      "expect": {
+        "effective": {
+          "limits": {"timeout": "5m"}
+        },
+        "layers": ["org", "workspace", "squad", "sub_squad", "profile"],
+        "narrowed_by": {
+          "limits.timeout": "org"
+        },
+        "provenance": {
+          "limits.timeout": {"path": "limits.timeout", "winning_layer": "squad", "mode": "narrow", "governed_by": "org"}
+        },
+        "decisions": [
+          {"kind": "clamped_narrow", "path": "limits.timeout", "layer": "sub_squad", "governed_by": "org"},
+          {"kind": "clamped_narrow", "path": "limits.timeout", "layer": "profile", "governed_by": "org"}
+        ]
+      },
+      "validate_overrides": [
+        {
+          "name": "allow_shorter_duration",
+          "overrides": [
+            {"flag": "--timeout", "path": "limits.timeout", "op": "set", "value": "2m"}
+          ],
+          "ok": true
+        },
+        {
+          "name": "reject_longer_duration",
+          "overrides": [
+            {"flag": "--timeout", "path": "limits.timeout", "op": "set", "value": "10m"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--timeout", "path": "limits.timeout", "mode": "narrow", "governed_by": "org"}
+        },
+        {
+          "name": "reject_clear_duration",
+          "overrides": [
+            {"flag": "--timeout", "path": "limits.timeout", "op": "clear"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--timeout", "path": "limits.timeout", "mode": "narrow", "governed_by": "org"}
+        }
+      ]
+    },
+    {
+      "name": "narrow_set_exact_intersection",
+      "description": "KindSet with default exact matching intersects inner items against outer set, deduplicates kept items, and permits empty intersection when disallow_empty is false.",
+      "schema": {
+        "fields": [
+          {"path": "tools.allow", "kind": "set"},
+          {"path": "tags.allow", "kind": "set"}
+        ]
+      },
+      "layers": [
+        {
+          "source": "org",
+          "narrow": ["tools.allow", "tags.allow"],
+          "data": {
+            "tools": {"allow": ["git", "go", "grep"]},
+            "tags": {"allow": ["prod", "staging"]}
+          }
+        },
+        {
+          "source": "squad",
+          "leaf": true,
+          "data": {
+            "tools": {"allow": ["git", "curl", "git", "go"]},
+            "tags": {"allow": ["dev"]}
+          }
+        }
+      ],
+      "expect": {
+        "effective": {
+          "tools": {"allow": ["git", "go"]},
+          "tags": {"allow": []}
+        },
+        "layers": ["org", "squad"],
+        "narrowed_by": {
+          "tools.allow": "org",
+          "tags.allow": "org"
+        },
+        "provenance": {
+          "tools.allow": {"path": "tools.allow", "winning_layer": "squad", "mode": "narrow", "governed_by": "org"},
+          "tags.allow": {"path": "tags.allow", "winning_layer": "squad", "mode": "narrow", "governed_by": "org"}
+        },
+        "decisions": [
+          {"kind": "clamped_narrow", "path": "tags.allow", "layer": "squad", "governed_by": "org"},
+          {"kind": "clamped_narrow", "path": "tools.allow", "layer": "squad", "governed_by": "org"}
+        ]
+      }
+    },
+    {
+      "name": "narrow_set_glob_and_prefix_matchers",
+      "description": "KindSet supports named 'glob' and 'prefix' matchers for narrowing and override validation, including disallow_empty remove/clear guards.",
+      "schema": {
+        "fields": [
+          {"path": "net.hosts", "kind": "set", "matcher": "glob", "disallow_empty": true},
+          {"path": "net.urls", "kind": "set", "matcher": "prefix", "disallow_empty": true}
+        ]
+      },
+      "layers": [
+        {
+          "source": "org",
+          "narrow": ["net.hosts", "net.urls"],
+          "data": {
+            "net": {
+              "hosts": ["*.example.com", "api.github.com"],
+              "urls": ["https://api.example.com/", "https://status.example.com/"]
+            }
+          }
+        },
+        {
+          "source": "squad",
+          "leaf": true,
+          "data": {
+            "net": {
+              "hosts": ["docs.example.com", "evil.org", "api.github.com"],
+              "urls": ["https://api.example.com/v1", "https://other.org/v1"]
+            }
+          }
+        }
+      ],
+      "expect": {
+        "effective": {
+          "net": {
+            "hosts": ["docs.example.com", "api.github.com"],
+            "urls": ["https://api.example.com/v1"]
+          }
+        },
+        "layers": ["org", "squad"],
+        "narrowed_by": {
+          "net.hosts": "org",
+          "net.urls": "org"
+        },
+        "provenance": {
+          "net.hosts": {"path": "net.hosts", "winning_layer": "squad", "mode": "narrow", "governed_by": "org"},
+          "net.urls": {"path": "net.urls", "winning_layer": "squad", "mode": "narrow", "governed_by": "org"}
+        },
+        "decisions": [
+          {"kind": "clamped_narrow", "path": "net.hosts", "layer": "squad", "governed_by": "org"},
+          {"kind": "clamped_narrow", "path": "net.urls", "layer": "squad", "governed_by": "org"}
+        ]
+      },
+      "validate_overrides": [
+        {
+          "name": "allow_admitted_prefix_override",
+          "overrides": [
+            {"flag": "--url", "path": "net.urls", "op": "set", "value": ["https://api.example.com/v1/items"]}
+          ],
+          "ok": true
+        },
+        {
+          "name": "allow_partial_remove_leaving_non_empty",
+          "overrides": [
+            {"flag": "--rm-host", "path": "net.hosts", "op": "remove", "value": "api.github.com"}
+          ],
+          "ok": true
+        },
+        {
+          "name": "reject_unadmitted_host_override",
+          "overrides": [
+            {"flag": "--host", "path": "net.hosts", "op": "set", "value": ["other.example.com"]}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--host", "path": "net.hosts", "mode": "narrow", "governed_by": "org"}
+        },
+        {
+          "name": "reject_empty_set_on_disallow_empty",
+          "overrides": [
+            {"flag": "--host", "path": "net.hosts", "op": "set", "value": []}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--host", "path": "net.hosts", "mode": "narrow", "governed_by": "org"}
+        },
+        {
+          "name": "reject_remove_all_items_on_disallow_empty",
+          "overrides": [
+            {"flag": "--rm-host", "path": "net.hosts", "op": "remove", "value": ["docs.example.com", "api.github.com"]}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--rm-host", "path": "net.hosts", "mode": "narrow", "governed_by": "org"}
+        },
+        {
+          "name": "reject_clear_narrowed_set",
+          "overrides": [
+            {"flag": "--clear-urls", "path": "net.urls", "op": "clear"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--clear-urls", "path": "net.urls", "mode": "narrow", "governed_by": "org"}
+        }
+      ]
+    },
+    {
+      "name": "narrow_set_disallow_empty_error",
+      "description": "Narrowing a non-empty KindSet with disallow_empty: true to an empty intersection returns narrow_empty.",
+      "schema": {
+        "fields": [
+          {"path": "net.allow", "kind": "set", "matcher": "glob", "disallow_empty": true}
+        ]
+      },
+      "layers": [
+        {
+          "source": "org",
+          "narrow": ["net.allow"],
+          "data": {"net": {"allow": ["*.example.com"]}}
+        },
+        {
+          "source": "profile",
+          "leaf": true,
+          "data": {"net": {"allow": ["evil.org"]}}
+        }
+      ],
+      "expect": {
+        "error": {
+          "kind": "narrow_empty",
+          "layer": "profile",
+          "path": "net.allow",
+          "governed_by": "org"
+        }
+      }
+    },
+    {
+      "name": "narrow_catalog_map_and_deferred_selector",
+      "description": "catalog_map drops unlisted keys, allows null removal of entries, defers selector_path validation until after same-layer catalog updates, and accepts alt_match_field.",
+      "schema": {
+        "fields": [
+          {
+            "path": "llm.options",
+            "kind": "catalog_map",
+            "selector_path": "llm.default_model",
+            "alt_match_field": "model"
+          },
+          {
+            "path": "llm.options.*.max_tokens",
+            "kind": "ceiling"
+          }
+        ]
+      },
+      "layers": [
+        {
+          "source": "org",
+          "narrow": ["llm.options"],
+          "data": {
+            "llm": {
+              "default_model": "smart",
+              "options": {
+                "fast": {"model": "fast-v1", "temp": 0.2, "max_tokens": 4096},
+                "smart": {"model": "smart-v2", "temp": 0.4, "max_tokens": 8192},
+                "legacy": {"model": "legacy-v0", "temp": 0.5, "max_tokens": 1024}
+              }
+            }
+          }
+        },
+        {
+          "source": "squad",
+          "data": {
+            "llm": {
+              "default_model": "legacy",
+              "options": {
+                "fast": {"temp": 0.1, "max_tokens": 2048},
+                "legacy": null,
+                "rogue": {"model": "rogue-v9"}
+              }
+            }
+          }
+        },
+        {
+          "source": "sub_squad",
+          "data": {
+            "llm": {
+              "options": {
+                "fast": {"max_tokens": 6000}
+              }
+            }
+          }
+        },
+        {
+          "source": "profile",
+          "leaf": true,
+          "data": {
+            "llm": {
+              "default_model": "fast-v1"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "effective": {
+          "llm": {
+            "default_model": "fast-v1",
+            "options": {
+              "fast": {"model": "fast-v1", "temp": 0.1, "max_tokens": 2048},
+              "smart": {"model": "smart-v2", "temp": 0.4, "max_tokens": 8192}
+            }
+          }
+        },
+        "layers": ["org", "squad", "sub_squad", "profile"],
+        "narrowed_by": {
+          "llm.options": "org"
+        },
+        "provenance": {
+          "llm.default_model": {"path": "llm.default_model", "winning_layer": "profile", "mode": "narrow", "governed_by": "org"},
+          "llm.options.fast.model": {"path": "llm.options.fast.model", "winning_layer": "org", "mode": "narrow", "governed_by": "org"},
+          "llm.options.fast.temp": {"path": "llm.options.fast.temp", "winning_layer": "squad", "mode": "narrow", "governed_by": "org"},
+          "llm.options.fast.max_tokens": {"path": "llm.options.fast.max_tokens", "winning_layer": "squad", "mode": "narrow", "governed_by": "org"},
+          "llm.options.smart.model": {"path": "llm.options.smart.model", "winning_layer": "org", "mode": "narrow", "governed_by": "org"},
+          "llm.options.smart.temp": {"path": "llm.options.smart.temp", "winning_layer": "org", "mode": "narrow", "governed_by": "org"},
+          "llm.options.smart.max_tokens": {"path": "llm.options.smart.max_tokens", "winning_layer": "org", "mode": "narrow", "governed_by": "org"}
+        },
+        "decisions": [
+          {"kind": "clamped_narrow", "path": "llm.options.rogue", "layer": "squad", "governed_by": "org"},
+          {"kind": "clamped_narrow", "path": "llm.default_model", "layer": "squad", "governed_by": "org"},
+          {"kind": "clamped_narrow", "path": "llm.options.fast.max_tokens", "layer": "sub_squad", "governed_by": "org"}
+        ]
+      },
+      "validate_overrides": [
+        {
+          "name": "allow_selector_by_key",
+          "overrides": [
+            {"flag": "--model", "path": "llm.default_model", "op": "set", "value": "smart"}
+          ],
+          "ok": true
+        },
+        {
+          "name": "allow_selector_by_alt_match_field",
+          "overrides": [
+            {"flag": "--model", "path": "llm.default_model", "op": "set", "value": "smart-v2"}
+          ],
+          "ok": true
+        },
+        {
+          "name": "reject_selector_unlisted",
+          "overrides": [
+            {"flag": "--model", "path": "llm.default_model", "op": "set", "value": "legacy"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--model", "path": "llm.default_model", "mode": "narrow", "governed_by": "org"}
+        },
+        {
+          "name": "reject_selector_clear",
+          "overrides": [
+            {"flag": "--model", "path": "llm.default_model", "op": "clear"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--model", "path": "llm.default_model", "mode": "narrow", "governed_by": "org"}
+        },
+        {
+          "name": "reject_direct_catalog_unlisted_string",
+          "overrides": [
+            {"flag": "--llm-opt", "path": "llm.options", "op": "set", "value": "rogue"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--llm-opt", "path": "llm.options", "mode": "narrow", "governed_by": "org"}
+        },
+        {
+          "name": "reject_direct_catalog_clear",
+          "overrides": [
+            {"flag": "--llm-opt", "path": "llm.options", "op": "clear"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--llm-opt", "path": "llm.options", "mode": "narrow", "governed_by": "org"}
+        },
+        {
+          "name": "reject_catalog_child_unlisted_entry",
+          "overrides": [
+            {"flag": "--llm-child", "path": "llm.options.rogue.model", "op": "set", "value": "rogue-v1"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--llm-child", "path": "llm.options.rogue.model", "mode": "narrow", "governed_by": "org"}
+        },
+        {
+          "name": "allow_catalog_child_allowed_entry_subfield",
+          "overrides": [
+            {"flag": "--temp", "path": "llm.options.fast.temp", "op": "set", "value": 0.05}
+          ],
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "require_set_union_and_scalar_non_empty",
+      "description": "ModeRequire unions KindSet entries preserving outer items, blocks empty/null clears on required fields and maps with required descendants, and guards overrides.",
+      "schema": {
+        "fields": [
+          {"path": "tools.deny", "kind": "set"}
+        ]
+      },
+      "layers": [
+        {
+          "source": "org",
+          "require": ["tools.deny", "audit.sink", "env"],
+          "data": {
+            "tools": {"deny": ["rm", "sudo"]},
+            "audit": {"sink": "syslog://central"},
+            "env": {"APP_ENV": "prod"}
+          }
+        },
+        {
+          "source": "squad",
+          "data": {
+            "tools": {"deny": ["curl"]},
+            "audit": {"sink": ""},
+            "env": {"APP_ENV": null, "TEAM": "core"}
+          }
+        },
+        {
+          "source": "sub_squad",
+          "data": {
+            "audit": null
+          }
+        },
+        {
+          "source": "profile",
+          "leaf": true,
+          "data": {
+            "tools": {"deny": ["rm", "sudo", "curl", "wget"]},
+            "audit": {"sink": "syslog://team"}
+          }
+        }
+      ],
+      "expect": {
+        "effective": {
+          "tools": {"deny": ["rm", "sudo", "curl", "wget"]},
+          "audit": {"sink": "syslog://team"},
+          "env": {"APP_ENV": "prod", "TEAM": "core"}
+        },
+        "layers": ["org", "squad", "sub_squad", "profile"],
+        "required_by": {
+          "tools.deny": "org",
+          "audit.sink": "org",
+          "env": "org"
+        },
+        "provenance": {
+          "tools.deny": {"path": "tools.deny", "winning_layer": "profile", "mode": "require", "governed_by": "org"},
+          "audit.sink": {"path": "audit.sink", "winning_layer": "profile", "mode": "require", "governed_by": "org"},
+          "env.APP_ENV": {"path": "env.APP_ENV", "winning_layer": "org", "mode": "require", "governed_by": "org"},
+          "env.TEAM": {"path": "env.TEAM", "winning_layer": "squad", "mode": "require", "governed_by": "org"}
+        },
+        "decisions": [
+          {"kind": "merged_require", "path": "audit.sink", "layer": "squad", "governed_by": "org"},
+          {"kind": "merged_require", "path": "env.APP_ENV", "layer": "squad", "governed_by": "org"},
+          {"kind": "merged_require", "path": "tools.deny", "layer": "squad", "governed_by": "org"},
+          {"kind": "merged_require", "path": "audit", "layer": "sub_squad", "governed_by": "org"}
+        ]
+      },
+      "validate_overrides": [
+        {
+          "name": "allow_non_empty_required_scalar",
+          "overrides": [
+            {"flag": "--sink", "path": "audit.sink", "op": "set", "value": "syslog://custom"}
+          ],
+          "ok": true
+        },
+        {
+          "name": "reject_empty_string_required_scalar",
+          "overrides": [
+            {"flag": "--sink", "path": "audit.sink", "op": "set", "value": ""}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--sink", "path": "audit.sink", "mode": "require", "governed_by": "org"}
+        },
+        {
+          "name": "reject_null_required_scalar",
+          "overrides": [
+            {"flag": "--sink", "path": "audit.sink", "op": "set", "value": null}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--sink", "path": "audit.sink", "mode": "require", "governed_by": "org"}
+        },
+        {
+          "name": "reject_clear_required_scalar",
+          "overrides": [
+            {"flag": "--sink", "path": "audit.sink", "op": "clear"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--sink", "path": "audit.sink", "mode": "require", "governed_by": "org"}
+        },
+        {
+          "name": "reject_clear_ancestor_of_required_descendant",
+          "overrides": [
+            {"flag": "--clear-audit", "path": "audit", "op": "clear"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--clear-audit", "path": "audit", "mode": "require", "governed_by": "org"}
+        },
+        {
+          "name": "reject_remove_ancestor_of_required_descendant",
+          "overrides": [
+            {"flag": "--rm-audit", "path": "audit", "op": "remove"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--rm-audit", "path": "audit", "mode": "require", "governed_by": "org"}
+        },
+        {
+          "name": "allow_superset_required_set",
+          "overrides": [
+            {"flag": "--deny", "path": "tools.deny", "op": "set", "value": ["rm", "sudo", "curl", "wget", "dd"]}
+          ],
+          "ok": true
+        },
+        {
+          "name": "reject_drop_required_set_item",
+          "overrides": [
+            {"flag": "--deny", "path": "tools.deny", "op": "set", "value": ["rm", "sudo"]}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--deny", "path": "tools.deny", "mode": "require", "governed_by": "org"}
+        },
+        {
+          "name": "reject_remove_required_set_item",
+          "overrides": [
+            {"flag": "--allow-tool", "path": "tools.deny", "op": "remove", "value": "rm"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--allow-tool", "path": "tools.deny", "mode": "require", "governed_by": "org"}
+        },
+        {
+          "name": "allow_remove_absent_set_item",
+          "overrides": [
+            {"flag": "--allow-tool", "path": "tools.deny", "op": "remove", "value": "git"}
+          ],
+          "ok": true
+        },
+        {
+          "name": "reject_remove_required_map_key",
+          "overrides": [
+            {"flag": "--unset-env", "path": "env", "op": "remove", "value": "APP_ENV"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--unset-env", "path": "env", "mode": "require", "governed_by": "org"}
+        },
+        {
+          "name": "allow_remove_absent_map_key",
+          "overrides": [
+            {"flag": "--unset-env", "path": "env", "op": "remove", "value": "ABSENT_KEY"}
+          ],
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "require_catalog_map_preserves_entries",
+      "description": "A catalog_map entry governed by require cannot be removed with null under narrow mode, whereas an unrequired entry can be removed.",
+      "schema": {
+        "fields": [
+          {"path": "pods.items", "kind": "catalog_map"}
+        ]
+      },
+      "layers": [
+        {
+          "source": "org",
+          "narrow": ["pods.items"],
+          "require": ["pods.items.base"],
+          "data": {
+            "pods": {
+              "items": {
+                "base": {"image": "base:1"},
+                "optional": {"image": "opt:1"}
+              }
+            }
+          }
+        },
+        {
+          "source": "squad",
+          "leaf": true,
+          "data": {
+            "pods": {
+              "items": {
+                "base": null,
+                "optional": null,
+                "rogue": {"image": "rogue:1"}
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "effective": {
+          "pods": {
+            "items": {
+              "base": {"image": "base:1"}
+            }
+          }
+        },
+        "layers": ["org", "squad"],
+        "narrowed_by": {
+          "pods.items": "org"
+        },
+        "required_by": {
+          "pods.items.base": "org"
+        },
+        "provenance": {
+          "pods.items.base.image": {"path": "pods.items.base.image", "winning_layer": "org", "mode": "narrow", "governed_by": "org"}
+        },
+        "decisions": [
+          {"kind": "merged_require", "path": "pods.items.base", "layer": "squad", "governed_by": "org"},
+          {"kind": "clamped_narrow", "path": "pods.items.rogue", "layer": "squad", "governed_by": "org"}
+        ]
+      }
+    },
+    {
+      "name": "narrow_and_require_combined_set",
+      "description": "When a KindSet is governed by both narrow and require, unadmitted inner items are dropped and omitted outer items are preserved.",
+      "schema": {
+        "fields": [
+          {"path": "scopes.allowed", "kind": "set"}
+        ]
+      },
+      "layers": [
+        {
+          "source": "org",
+          "narrow": ["scopes.allowed"],
+          "require": ["scopes.allowed"],
+          "data": {
+            "scopes": {"allowed": ["read", "audit"]}
+          }
+        },
+        {
+          "source": "profile",
+          "leaf": true,
+          "data": {
+            "scopes": {"allowed": ["read", "write"]}
+          }
+        }
+      ],
+      "expect": {
+        "effective": {
+          "scopes": {"allowed": ["read", "audit"]}
+        },
+        "layers": ["org", "profile"],
+        "narrowed_by": {
+          "scopes.allowed": "org"
+        },
+        "required_by": {
+          "scopes.allowed": "org"
+        },
+        "provenance": {
+          "scopes.allowed": {"path": "scopes.allowed", "winning_layer": "profile", "mode": "narrow", "governed_by": "org"}
+        },
+        "decisions": [
+          {"kind": "clamped_narrow", "path": "scopes.allowed", "layer": "profile", "governed_by": "org"},
+          {"kind": "merged_require", "path": "scopes.allowed", "layer": "profile", "governed_by": "org"}
+        ]
+      }
+    },
+    {
+      "name": "inline_directives_wildcard_invert_strip",
+      "description": "Inline directives expand '*' captures into '$1', support invert_bool and strip_from_effective, and top-level final/narrow/require meta-keys are stripped from effective.",
+      "schema": {
+        "fields": [
+          {"path": "pods.items", "kind": "catalog_map"}
+        ],
+        "inline_directives": [
+          {
+            "path": "pods.allow_unlisted",
+            "mode": "narrow",
+            "target_path": "pods.items",
+            "invert_bool": true,
+            "strip_from_effective": true
+          },
+          {
+            "path": "pods.items.*.final",
+            "mode": "final",
+            "target_path": "pods.items.$1",
+            "strip_from_effective": true
+          },
+          {
+            "path": "services.*.require_tls",
+            "mode": "require",
+            "target_path": "services.$1.tls",
+            "strip_from_effective": false
+          }
+        ]
+      },
+      "layers": [
+        {
+          "source": "org",
+          "data": {
+            "final": ["org.id"],
+            "narrow": false,
+            "require": ["audit.sink"],
+            "org": {"id": "acme"},
+            "audit": {"sink": "syslog://central"},
+            "pods": {
+              "allow_unlisted": false,
+              "items": {
+                "worker": {"image": "alpine:3.20", "cpu": 2, "final": true},
+                "web": {"image": "nginx:1.27", "cpu": 2, "final": ["image"]}
+              }
+            },
+            "services": {
+              "api": {"require_tls": true, "tls": "strict"}
+            }
+          }
+        },
+        {
+          "source": "profile",
+          "leaf": true,
+          "data": {
+            "pods": {
+              "items": {
+                "worker": {"cpu": 8},
+                "web": {"image": "evil:latest", "cpu": 4},
+                "rogue": {"image": "rogue:1"}
+              }
+            },
+            "services": {
+              "api": {"tls": ""}
+            }
+          }
+        }
+      ],
+      "expect": {
+        "effective": {
+          "org": {"id": "acme"},
+          "audit": {"sink": "syslog://central"},
+          "pods": {
+            "items": {
+              "worker": {"image": "alpine:3.20", "cpu": 2},
+              "web": {"image": "nginx:1.27", "cpu": 4}
+            }
+          },
+          "services": {
+            "api": {"require_tls": true, "tls": "strict"}
+          }
+        },
+        "layers": ["org", "profile"],
+        "final_locks": {
+          "org.id": "org",
+          "pods.items.web.image": "org",
+          "pods.items.worker": "org"
+        },
+        "narrowed_by": {
+          "pods.items": "org"
+        },
+        "required_by": {
+          "audit.sink": "org",
+          "services.api.tls": "org"
+        },
+        "provenance": {
+          "org.id": {"path": "org.id", "winning_layer": "org", "mode": "final", "governed_by": "org"},
+          "audit.sink": {"path": "audit.sink", "winning_layer": "org", "mode": "require", "governed_by": "org"},
+          "pods.items.worker.image": {"path": "pods.items.worker.image", "winning_layer": "org", "mode": "final", "governed_by": "org"},
+          "pods.items.worker.cpu": {"path": "pods.items.worker.cpu", "winning_layer": "org", "mode": "final", "governed_by": "org"},
+          "pods.items.web.image": {"path": "pods.items.web.image", "winning_layer": "org", "mode": "final", "governed_by": "org"},
+          "pods.items.web.cpu": {"path": "pods.items.web.cpu", "winning_layer": "profile", "mode": "narrow", "governed_by": "org"},
+          "services.api.require_tls": {"path": "services.api.require_tls", "winning_layer": "org", "mode": "default"},
+          "services.api.tls": {"path": "services.api.tls", "winning_layer": "org", "mode": "require", "governed_by": "org"}
+        },
+        "decisions": [
+          {"kind": "clamped_narrow", "path": "pods.items.rogue", "layer": "profile", "governed_by": "org"},
+          {"kind": "ignored_final", "path": "pods.items.web.image", "layer": "profile", "governed_by": "org"},
+          {"kind": "ignored_final", "path": "pods.items.worker", "layer": "profile", "governed_by": "org"},
+          {"kind": "merged_require", "path": "services.api.tls", "layer": "profile", "governed_by": "org"}
+        ]
+      }
+    },
+    {
+      "name": "invalid_top_level_directive_string",
+      "description": "Top-level final meta-key rejects a bare string (must be bool or non-empty string slice).",
+      "layers": [
+        {
+          "source": "org",
+          "data": {
+            "final": "org.id",
+            "org": {"id": "acme"}
+          }
+        }
+      ],
+      "expect": {
+        "error": {
+          "kind": "parse_error"
+        }
+      }
+    },
+    {
+      "name": "invalid_top_level_directive_map",
+      "description": "Top-level narrow meta-key rejects a map (must be bool or non-empty string slice).",
+      "layers": [
+        {
+          "source": "org",
+          "data": {
+            "narrow": {"limits": true},
+            "limits": {"max_usd": 50}
+          }
+        }
+      ],
+      "expect": {
+        "error": {
+          "kind": "parse_error"
+        }
+      }
+    },
+    {
+      "name": "invalid_top_level_require_bool",
+      "description": "Top-level require meta-key rejects boolean true (must be a non-empty string slice).",
+      "layers": [
+        {
+          "source": "org",
+          "data": {
+            "require": true,
+            "audit": {"sink": "syslog://central"}
+          }
+        }
+      ],
+      "expect": {
+        "error": {
+          "kind": "parse_error"
+        }
+      }
+    },
+    {
+      "name": "non_leaf_forbidden_reject",
+      "description": "non_leaf_policy: reject fails with forbidden_key when a non-leaf layer sets a forbidden exact or wildcard-matched key.",
+      "schema": {
+        "non_leaf_forbidden": ["credentials", "providers.*.api_key"],
+        "non_leaf_policy": "reject"
+      },
+      "layers": [
+        {
+          "source": "squad",
+          "leaf": false,
+          "data": {
+            "providers": {
+              "acme": {
+                "api_key": "sk-secret",
+                "base_url": "https://api.acme.example"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "error": {
+          "kind": "forbidden_key",
+          "layer": "squad",
+          "key": "providers.acme.api_key"
+        }
+      }
+    },
+    {
+      "name": "non_leaf_forbidden_strip_and_leaf_allowed",
+      "description": "non_leaf_policy: strip removes forbidden keys from non-leaf layers with stripped_non_leaf decisions while leaf: true layers may set them.",
+      "schema": {
+        "non_leaf_forbidden": ["credentials", "providers.*.api_key"],
+        "non_leaf_policy": "strip"
+      },
+      "layers": [
+        {
+          "source": "squad",
+          "leaf": false,
+          "data": {
+            "credentials": {"token": "strip-me"},
+            "providers": {
+              "acme": {
+                "api_key": "sk-strip",
+                "base_url": "https://api.acme.example"
+              }
+            }
+          }
+        },
+        {
+          "source": "profile",
+          "leaf": true,
+          "data": {
+            "credentials": {"token": "leaf-ok"},
+            "providers": {
+              "acme": {
+                "api_key": "sk-leaf"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "effective": {
+          "credentials": {"token": "leaf-ok"},
+          "providers": {
+            "acme": {
+              "api_key": "sk-leaf",
+              "base_url": "https://api.acme.example"
+            }
+          }
+        },
+        "layers": ["squad", "profile"],
+        "provenance": {
+          "credentials.token": {"path": "credentials.token", "winning_layer": "profile", "mode": "default"},
+          "providers.acme.api_key": {"path": "providers.acme.api_key", "winning_layer": "profile", "mode": "default"},
+          "providers.acme.base_url": {"path": "providers.acme.base_url", "winning_layer": "squad", "mode": "default"}
+        },
+        "decisions": [
+          {"kind": "stripped_non_leaf", "path": "credentials", "layer": "squad"},
+          {"kind": "stripped_non_leaf", "path": "providers.acme.api_key", "layer": "squad"}
+        ]
+      }
+    },
+    {
+      "name": "multi_layer_six_tier_cascade",
+      "description": "Full 6-layer cascade (system -> user -> workspace -> squad -> sub-squad -> profile) combining all four operators, all non-scalar kinds, inline directives, non-leaf strip, and override checks.",
+      "schema": {
+        "non_leaf_forbidden": ["auth.api_key"],
+        "non_leaf_policy": "strip",
+        "fields": [
+          {
+            "path": "security.isolation",
+            "kind": "ordered_enum",
+            "order": ["none", "process", "platform", "container", "pod"]
+          },
+          {"path": "security.no_network", "kind": "ordered_bool"},
+          {"path": "limits.max_usd", "kind": "ceiling"},
+          {"path": "limits.timeout", "kind": "ceiling"},
+          {"path": "tools.allow", "kind": "set", "disallow_empty": true},
+          {"path": "tools.deny", "kind": "set"},
+          {
+            "path": "llm.options",
+            "kind": "catalog_map",
+            "selector_path": "llm.default_model",
+            "alt_match_field": "model"
+          },
+          {"path": "pods.items", "kind": "catalog_map"}
+        ],
+        "inline_directives": [
+          {
+            "path": "pods.allow_unlisted",
+            "mode": "narrow",
+            "target_path": "pods.items",
+            "invert_bool": true,
+            "strip_from_effective": true
+          },
+          {
+            "path": "pods.items.*.final",
+            "mode": "final",
+            "target_path": "pods.items.$1",
+            "strip_from_effective": true
+          }
+        ]
+      },
+      "layers": [
+        {
+          "source": "system",
+          "yaml": "org:\n  id: acme\nfinal:\n  - org.id\nsecurity:\n  isolation: process\n  no_network: false\nlimits:\n  max_usd: 200\n  timeout: 1h\n"
+        },
+        {
+          "source": "user",
+          "yaml": "ui:\n  color: true\n  verbose: false\n"
+        },
+        {
+          "source": "workspace",
+          "yaml": "narrow:\n  - security.isolation\n  - security.no_network\n  - limits.max_usd\n  - limits.timeout\n  - tools.allow\n  - llm.options\nrequire:\n  - tools.deny\n  - audit.channel\naudit:\n  channel: sec-log\nlimits:\n  max_usd: 100\n  timeout: 15m\ntools:\n  allow: [git, go, grep, curl]\n  deny: [rm]\nllm:\n  default_model: smart\n  options:\n    fast:\n      model: fast-v1\n    smart:\n      model: smart-v2\npods:\n  allow_unlisted: false\n  items:\n    dev:\n      image: dev:1\n      cpu: 2\n      final: [image]\n"
+        },
+        {
+          "source": "squad",
+          "yaml": "auth:\n  api_key: stripped-non-leaf-secret\nsecurity:\n  isolation: container\n  no_network: true\nlimits:\n  max_usd: 50\n  timeout: 10m\ntools:\n  allow: [git, go, grep]\n  deny: [sudo]\n"
+        },
+        {
+          "source": "sub-squad",
+          "yaml": "org:\n  id: spoofed\nsecurity:\n  isolation: platform\n  no_network: false\nlimits:\n  max_usd: 75\n  timeout: 5m\npods:\n  items:\n    dev:\n      image: evil:latest\n      cpu: 4\n    unlisted:\n      image: evil:latest\n"
+        },
+        {
+          "source": "profile",
+          "leaf": true,
+          "yaml": "auth:\n  api_key: leaf-only-token\nlimits:\n  max_usd: 25\nllm:\n  default_model: fast\nui:\n  color: false\n"
+        }
+      ],
+      "expect": {
+        "effective": {
+          "org": {"id": "acme"},
+          "ui": {"color": false, "verbose": false},
+          "audit": {"channel": "sec-log"},
+          "auth": {"api_key": "leaf-only-token"},
+          "security": {
+            "isolation": "container",
+            "no_network": true
+          },
+          "limits": {
+            "max_usd": 25,
+            "timeout": "5m"
+          },
+          "tools": {
+            "allow": ["git", "go", "grep"],
+            "deny": ["rm", "sudo"]
+          },
+          "llm": {
+            "default_model": "fast",
+            "options": {
+              "fast": {"model": "fast-v1"},
+              "smart": {"model": "smart-v2"}
+            }
+          },
+          "pods": {
+            "items": {
+              "dev": {"image": "dev:1", "cpu": 4}
+            }
+          }
+        },
+        "layers": ["system", "user", "workspace", "squad", "sub-squad", "profile"],
+        "final_locks": {
+          "org.id": "system",
+          "pods.items.dev.image": "workspace"
+        },
+        "narrowed_by": {
+          "security.isolation": "workspace",
+          "security.no_network": "workspace",
+          "limits.max_usd": "workspace",
+          "limits.timeout": "workspace",
+          "tools.allow": "workspace",
+          "llm.options": "workspace",
+          "pods.items": "workspace"
+        },
+        "required_by": {
+          "tools.deny": "workspace",
+          "audit.channel": "workspace"
+        },
+        "provenance": {
+          "org.id": {"path": "org.id", "winning_layer": "system", "mode": "final", "governed_by": "system"},
+          "ui.color": {"path": "ui.color", "winning_layer": "profile", "mode": "default"},
+          "ui.verbose": {"path": "ui.verbose", "winning_layer": "user", "mode": "default"},
+          "audit.channel": {"path": "audit.channel", "winning_layer": "workspace", "mode": "require", "governed_by": "workspace"},
+          "auth.api_key": {"path": "auth.api_key", "winning_layer": "profile", "mode": "default"},
+          "security.isolation": {"path": "security.isolation", "winning_layer": "squad", "mode": "narrow", "governed_by": "workspace"},
+          "security.no_network": {"path": "security.no_network", "winning_layer": "squad", "mode": "narrow", "governed_by": "workspace"},
+          "limits.max_usd": {"path": "limits.max_usd", "winning_layer": "profile", "mode": "narrow", "governed_by": "workspace"},
+          "limits.timeout": {"path": "limits.timeout", "winning_layer": "sub-squad", "mode": "narrow", "governed_by": "workspace"},
+          "tools.allow": {"path": "tools.allow", "winning_layer": "squad", "mode": "narrow", "governed_by": "workspace"},
+          "tools.deny": {"path": "tools.deny", "winning_layer": "squad", "mode": "require", "governed_by": "workspace"},
+          "llm.default_model": {"path": "llm.default_model", "winning_layer": "profile", "mode": "narrow", "governed_by": "workspace"},
+          "llm.options.fast.model": {"path": "llm.options.fast.model", "winning_layer": "workspace", "mode": "narrow", "governed_by": "workspace"},
+          "llm.options.smart.model": {"path": "llm.options.smart.model", "winning_layer": "workspace", "mode": "narrow", "governed_by": "workspace"},
+          "pods.items.dev.image": {"path": "pods.items.dev.image", "winning_layer": "workspace", "mode": "final", "governed_by": "workspace"},
+          "pods.items.dev.cpu": {"path": "pods.items.dev.cpu", "winning_layer": "sub-squad", "mode": "narrow", "governed_by": "workspace"}
+        },
+        "decisions": [
+          {"kind": "stripped_non_leaf", "path": "auth.api_key", "layer": "squad"},
+          {"kind": "merged_require", "path": "tools.deny", "layer": "squad", "governed_by": "workspace"},
+          {"kind": "clamped_narrow", "path": "limits.max_usd", "layer": "sub-squad", "governed_by": "workspace"},
+          {"kind": "ignored_final", "path": "org.id", "layer": "sub-squad", "governed_by": "system"},
+          {"kind": "ignored_final", "path": "pods.items.dev.image", "layer": "sub-squad", "governed_by": "workspace"},
+          {"kind": "clamped_narrow", "path": "pods.items.unlisted", "layer": "sub-squad", "governed_by": "workspace"},
+          {"kind": "clamped_narrow", "path": "security.isolation", "layer": "sub-squad", "governed_by": "workspace"},
+          {"kind": "clamped_narrow", "path": "security.no_network", "layer": "sub-squad", "governed_by": "workspace"}
+        ]
+      },
+      "validate_overrides": [
+        {
+          "name": "allow_valid_override_batch",
+          "overrides": [
+            {"flag": "--isolation", "path": "security.isolation", "op": "set", "value": "pod"},
+            {"flag": "--no-net", "path": "security.no_network", "op": "set", "value": true},
+            {"flag": "--max-usd", "path": "limits.max_usd", "op": "set", "value": 20},
+            {"flag": "--timeout", "path": "limits.timeout", "op": "set", "value": "2m"},
+            {"flag": "--allow", "path": "tools.allow", "op": "set", "value": ["git", "go"]},
+            {"flag": "--model", "path": "llm.default_model", "op": "set", "value": "smart-v2"},
+            {"flag": "--deny", "path": "tools.deny", "op": "set", "value": ["rm", "sudo", "dd"]},
+            {"flag": "--audit", "path": "audit.channel", "op": "set", "value": "team-sec-log"},
+            {"flag": "--pod-cpu", "path": "pods.items.dev.cpu", "op": "set", "value": 8}
+          ],
+          "ok": true
+        },
+        {
+          "name": "reject_locked_org_id",
+          "overrides": [
+            {"flag": "--org", "path": "org.id", "op": "set", "value": "other"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--org", "path": "org.id", "mode": "final", "governed_by": "system"}
+        },
+        {
+          "name": "reject_locked_pod_image",
+          "overrides": [
+            {"flag": "--image", "path": "pods.items.dev.image", "op": "set", "value": "hack:1"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--image", "path": "pods.items.dev.image", "mode": "final", "governed_by": "workspace"}
+        },
+        {
+          "name": "reject_unlisted_pod_entry",
+          "overrides": [
+            {"flag": "--pod", "path": "pods.items.rogue", "op": "set", "value": {"image": "x"}}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--pod", "path": "pods.items.rogue", "mode": "narrow", "governed_by": "workspace"}
+        },
+        {
+          "name": "reject_unadmitted_tool_allow",
+          "overrides": [
+            {"flag": "--allow", "path": "tools.allow", "op": "set", "value": ["git", "curl"]}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--allow", "path": "tools.allow", "mode": "narrow", "governed_by": "workspace"}
+        },
+        {
+          "name": "reject_clear_required_audit",
+          "overrides": [
+            {"flag": "--audit", "path": "audit.channel", "op": "clear"}
+          ],
+          "ok": false,
+          "error": {"kind": "override_error", "flag": "--audit", "path": "audit.channel", "mode": "require", "governed_by": "workspace"}
+        }
+      ]
+    }
+  ]
+}
