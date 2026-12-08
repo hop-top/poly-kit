@@ -82,6 +82,7 @@ test-parity-breaker go/core/breaker $RS
 test-parity-bus go/runtime/bus $RS
 test-parity-bus-network sdk/tests/cross-lang/bus-network/gonode $RS
 test-parity-config go/core/config $RS
+test-parity-cascade go/core/config/cascade
 test-parity-retry go/core/util $RS
 test-parity-completion go/console/cli/completion $RS
 test-parity-completion-spec go/console/cli/completionspec $RS
