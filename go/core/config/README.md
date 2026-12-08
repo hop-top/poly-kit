@@ -6,7 +6,9 @@ How a kit-built CLI loads one typed config struct from layered files, env
 and `-c key=value` overrides, writes values back with the right YAML type,
 and hot-reloads on a signal. Where the files resolve is `go/core/xdg`; the
 `config path | paths` subcommands are `go/console/cli/config`; a typed
-schema with wizard, completion and validation is [`pkl/`](pkl/README.md).
+schema with wizard, completion and validation is [`pkl/`](pkl/README.md);
+schema-agnostic monotonic multi-layer governance (`default | final | narrow | require`)
+is [`cascade/`](cascade/README.md).
 
 ## Use it when
 
@@ -18,6 +20,7 @@ schema with wizard, completion and validation is [`pkl/`](pkl/README.md).
 - a tool already shipped its own user file (old dir, or another name like `config.json`) → `Options.LegacyUserConfigPaths: []string{config.LegacyDotConfigPath(tool, "config.json")}`; `Options.OnLegacyConfig` for a notice; `config.PathsForToolWithLegacy` for `config paths`
 - show where a value came from → `config.LoadWithOrigins(&cfg, opts, keys...)`
 - load into a `map[string]any` with nested maps merging across layers → `Options.DeepMergeMaps: true`
+- enforce monotonic multi-layer locks, narrowing, requirements, provenance and override checks → [`cascade/`](cascade/README.md)
 - hot reload → `config.New(&cfg, opts, config.WithReloadPublisher(pub))`, read via `Snapshot()`, `go r.WatchSignal(ctx, syscall.SIGHUP)`
 
 ## Quick start
@@ -53,6 +56,7 @@ err = config.Load(&cfg, config.Options{
 
 ## Neighbours
 
+- [`cascade/`](cascade/README.md): monotonic 4-operator cascade lattice, provenance, and fail-closed override checks.
 - [`pkl/`](pkl/README.md): PKL schema, onboarding wizard, completion, value validation.
 - `go/core/xdg`: base directories the config paths resolve under.
 - `go/console/cli`: owns the global `-c` / `--config` flag.
