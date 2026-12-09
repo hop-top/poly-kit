@@ -429,3 +429,33 @@ fn wal_retry_does_not_sleep_when_uncontended() {
         "uncontended open slept: {elapsed:?}"
     );
 }
+
+/// A map with a gap applies every version, in ascending order.
+#[test]
+fn migrate_applies_sparse_versions() {
+    let db = open(Options::new(":memory:")).unwrap();
+    let mut m = BTreeMap::new();
+    m.insert(1, "CREATE TABLE ran (v INTEGER)".to_string());
+    m.insert(2, "INSERT INTO ran VALUES (2)".to_string());
+    m.insert(5, "INSERT INTO ran VALUES (5)".to_string());
+    m.insert(9, "INSERT INTO ran VALUES (9)".to_string());
+
+    migrate(&db, "schema_versions", &m).unwrap();
+
+    let ran: Vec<i64> = db
+        .prepare("SELECT v FROM ran ORDER BY rowid")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(ran, vec![2, 5, 9]);
+    let recorded: Vec<i64> = db
+        .prepare("SELECT version FROM schema_versions ORDER BY version")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(recorded, vec![1, 2, 5, 9]);
+}
