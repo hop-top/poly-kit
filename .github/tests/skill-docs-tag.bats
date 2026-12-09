@@ -490,7 +490,26 @@ manifest_version() {
     esac
 }
 
-# assert_tag_exists <port>: the tag line printed for the manifest version is a tag here.
+# released_version <port>: the manifest version once it is tagged; on a release
+# branch, where the manifest is bumped before the tag is cut, the newest tag of
+# the port instead.
+released_version() {
+    v="$(manifest_version "$1")"
+    case $1 in
+        go) prefix=kit ;;
+        *) prefix="kit-$1" ;;
+    esac
+    git -C "$ROOT" rev-parse --git-dir > /dev/null 2>&1 || { printf '%s\n' "$v"; return; }
+    if [ -n "$(git -C "$ROOT" tag -l "$prefix/v$v")" ]; then
+        printf '%s\n' "$v"
+        return
+    fi
+    latest="$(git -C "$ROOT" -c versionsort.suffix=-alpha -c versionsort.suffix=-beta -c versionsort.suffix=-rc \
+        tag -l "$prefix/v*" --sort=-v:refname | head -n 1)"
+    if [ -n "$latest" ]; then printf '%s\n' "${latest#"$prefix"/v}"; else printf '%s\n' "$v"; fi
+}
+
+# assert_tag_exists <port>: the tag line printed for the released version is a tag here.
 assert_tag_exists() {
     git -C "$ROOT" rev-parse --git-dir > /dev/null 2>&1 || skip "not a git checkout: no tags to compare"
     [ -n "$(git -C "$ROOT" tag -l | head -n 1)" ] || skip "this checkout has no tags (fetch with --tags)"
@@ -499,8 +518,8 @@ assert_tag_exists() {
     [ "$(git -C "$ROOT" tag -l "$tag")" = "$tag" ]
 }
 
-@test "go: the tag printed for the manifest version exists in git tag -l" {
-    v="$(manifest_version go)"
+@test "go: the tag printed for the released version exists in git tag -l" {
+    v="$(released_version go)"
     [ -n "$v" ]
     go_project "require hop.top/kit v$v"
     # the file proxy serves the fixture versions only; serve this one too
@@ -511,8 +530,8 @@ assert_tag_exists() {
     assert_tag_exists go
 }
 
-@test "ts: the tag printed for the manifest version exists in git tag -l" {
-    v="$(manifest_version ts)"
+@test "ts: the tag printed for the released version exists in git tag -l" {
+    v="$(released_version ts)"
     [ -n "$v" ]
     ts_project "$v"
     docs_tag ts
@@ -520,8 +539,8 @@ assert_tag_exists() {
     assert_tag_exists ts
 }
 
-@test "py: the tag printed for the manifest version exists in git tag -l" {
-    v="$(manifest_version py)"
+@test "py: the tag printed for the released version exists in git tag -l" {
+    v="$(released_version py)"
     [ -n "$v" ]
     py_project "$(printf '%s' "$v" | sed -e 's/-alpha\./a/' -e 's/-beta\./b/' -e 's/-rc\./rc/')"
     docs_tag py
@@ -529,8 +548,8 @@ assert_tag_exists() {
     assert_tag_exists py
 }
 
-@test "rs: the tag printed for the manifest version exists in git tag -l" {
-    v="$(manifest_version rs)"
+@test "rs: the tag printed for the released version exists in git tag -l" {
+    v="$(released_version rs)"
     [ -n "$v" ]
     rs_project
     stub_cargo "registry+https://github.com/rust-lang/crates.io-index#hop-top-kit@$v"
@@ -539,8 +558,8 @@ assert_tag_exists() {
     assert_tag_exists rs
 }
 
-@test "php: the tag printed for the manifest version exists in git tag -l" {
-    v="$(manifest_version php)"
+@test "php: the tag printed for the released version exists in git tag -l" {
+    v="$(released_version php)"
     [ -n "$v" ]
     php_project "v$v"
     docs_tag php
