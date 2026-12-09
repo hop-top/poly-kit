@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 
 	"github.com/spf13/cobra"
 	kitcli "hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/ps"
 )
 
 func listCmd() *cobra.Command {
@@ -90,14 +90,5 @@ func readAndCheckPID(path string) (int, bool) {
 		return 0, false
 	}
 
-	proc, err := os.FindProcess(pid)
-	if err != nil {
-		return pid, false
-	}
-
-	// Signal 0 checks existence without sending a signal.
-	if err := proc.Signal(syscall.Signal(0)); err != nil {
-		return pid, false
-	}
-	return pid, true
+	return pid, ps.IsAlive(pid)
 }
