@@ -77,6 +77,10 @@ type Inputs struct {
 
 	Mode Mode // populated by caller from detect.Detect
 
+	// ModuleDerived is true when Module was synthesized from owner/name
+	// because an augment run found no go.mod to read it from.
+	ModuleDerived bool
+
 	// Vars carries the union of built-in vars and resolved manifest
 	// variables. Used to drive template rendering downstream.
 	Vars map[string]any
@@ -90,6 +94,10 @@ type FlagSet struct {
 	Name    *string
 	Module  *string
 	License *string
+	// ModuleDir, when set (augment modes), is the project directory whose
+	// go.mod `module` line supplies the module path unless --module or
+	// KIT_MODULE is given. Empty for bootstrap.
+	ModuleDir string
 	// Author is the repeatable --author flag value list. Empty/nil means
 	// the user didn't pass --author at all and the default copyright
 	// block should be synthesized downstream. Each value may contain
@@ -299,6 +307,11 @@ func Gather(
 
 	// Module default: github.com/<owner>/<name> when both pieces are known.
 	in.Module = resolveScalar("module", flags.Module, "", "")
+	if in.Module == "" && flags.ModuleDir != "" {
+		if mod, err := readGoModule(flags.ModuleDir); err == nil {
+			in.Module = mod
+		}
+	}
 	if in.Module == "" && in.Name != "" {
 		owner := in.Org
 		if owner == "" {
@@ -307,6 +320,7 @@ func Gather(
 		}
 		if owner != "" {
 			in.Module = fmt.Sprintf("github.com/%s/%s", owner, in.Name)
+			in.ModuleDerived = flags.ModuleDir != ""
 		}
 	}
 

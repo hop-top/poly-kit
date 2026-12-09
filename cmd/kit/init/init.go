@@ -210,6 +210,10 @@ func InitCmd(root *cli.Root) *cobra.Command {
 			)
 			applyReleasePleaseFlags(cmd, flagset)
 
+			if mode == ModeAugment || mode == ModeHopAugment {
+				flagset.ModuleDir = cwd
+			}
+
 			// 5. Wizard only spins up for interactive (non-yes) runs.
 			var wizard Wizarder
 			if !yesFlag {
