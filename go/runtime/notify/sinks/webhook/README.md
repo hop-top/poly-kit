@@ -49,6 +49,8 @@ withRetry := notify.NewRetrySink(
   it as terminal.
 - Non-2xx: error carries the status code and up to 512 bytes of the
   response body.
+- Transport and request-build errors never embed the URL (it may carry a
+  token); the underlying cause stays reachable via `errors.Is`/`As`.
 - `WithHTTPClient` makes `WithTimeout` a no-op; `WithBreaker` still
   wraps `c.Transport`. Default client timeout 5s.
 - Default template: whole `bus.Event` as `application/json`, the

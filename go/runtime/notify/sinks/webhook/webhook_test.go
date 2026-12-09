@@ -289,3 +289,37 @@ func TestDrain_BadURLReturnsError(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "webhook")
 }
+
+func TestDrain_ErrorsOmitURL(t *testing.T) {
+	t.Parallel()
+
+	const token = "T0KEN/SECRET?key=hunter2"
+	closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	base := closed.URL
+	closed.Close() // connection refused
+
+	cases := map[string]string{
+		"transport": base + "/hooks/" + token,
+		"build":     "http://example.invalid/hooks/" + token + "\x7f",
+	}
+	for name, u := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			err := webhooksink.New(u).Drain(context.Background(), newEvent())
+			require.Error(t, err)
+			for _, leak := range []string{"T0KEN", "hunter2", "/hooks/"} {
+				assert.NotContains(t, err.Error(), leak)
+			}
+		})
+	}
+
+	t.Run("cause preserved", func(t *testing.T) {
+		t.Parallel()
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		err := webhooksink.New(base + "/hooks/" + token).Drain(ctx, newEvent())
+		require.Error(t, err)
+		assert.ErrorIs(t, err, context.Canceled)
+		assert.NotContains(t, err.Error(), "T0KEN")
+	})
+}
