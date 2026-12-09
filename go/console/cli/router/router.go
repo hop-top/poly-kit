@@ -31,6 +31,8 @@ func Cmd() *cobra.Command {
 		start.Annotations = make(map[string]string)
 	}
 	start.Annotations[cmdmeta.KeySelfHosting] = "true"
+	// Relays the server process's own stdout.
+	start.Annotations[cmdmeta.KeyRawOutput] = "true"
 	cmd.AddCommand(
 		start,
 		stopCmd(),

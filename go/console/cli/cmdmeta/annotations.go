@@ -46,6 +46,11 @@ const (
 	// binary — and so must only ever run from the local CLI, never
 	// from inside a served invocation.
 	KeySelfHosting = "kit/self-hosting"
+	// KeyRawOutput ("true") declares that the command's stdout is
+	// intentionally not a rendered document: an interactive session, a
+	// stream, a child process's passthrough, or a raw artifact such as
+	// a generated script. The unrendered-output guard skips it.
+	KeyRawOutput = "kit/raw-output"
 	// KeyReserved marks a command, and everything under it, as kit's
 	// own management surface: management-only on every served
 	// surface, wherever it is mounted. A kit factory that builds a
@@ -114,6 +119,11 @@ func IsRetryable(cmd *cobra.Command) bool {
 // IsSelfHosting reports whether kit/self-hosting is "true" on cmd.
 func IsSelfHosting(cmd *cobra.Command) bool {
 	return ReadBool(cmd, KeySelfHosting)
+}
+
+// IsRawOutput reports whether kit/raw-output is "true" on cmd.
+func IsRawOutput(cmd *cobra.Command) bool {
+	return ReadBool(cmd, KeyRawOutput)
 }
 
 // SetReserved marks cmd, and so its whole subtree, as kit-reserved

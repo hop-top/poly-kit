@@ -105,7 +105,7 @@ func Dispatch(cmd *cobra.Command, v *viper.Viper, data any) error {
 func resolveWriter(cmd *cobra.Command, v *viper.Viper) (io.Writer, func(), error) {
 	path, _ := lookupStringFlag(cmd, v, flagOutput)
 	if path == "" || path == stdoutSentinel {
-		return cmd.OutOrStdout(), nil, nil
+		return Rendered(cmd.OutOrStdout()), nil, nil
 	}
 	return openOutputFile(path)
 }

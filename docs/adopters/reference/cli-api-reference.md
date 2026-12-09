@@ -77,6 +77,7 @@ type Config struct {
     EnforceValidate       bool // Layer-A pre-flight at Execute; default true
     DisableValidate       bool // explicit opt-out
     ValidationFailureMode ValidationFailureMode
+    StrictOutput          bool // fail commands that print unrendered output under --format json|yaml|csv
 }
 ```
 
@@ -86,6 +87,10 @@ hop.top/kit/go/console/cli.Config` is the complete list.
 `cli.New` sets `EnforceValidate` to true whenever `DisableValidate` is
 false, so setting `EnforceValidate: false` on its own has no effect —
 use `DisableValidate: true` to opt out.
+
+`StrictOutput` (or `KIT_STRICT_OUTPUT=1`) escalates the
+unrendered-output guard from a stderr diagnostic to a `USAGE` failure;
+see [Unrendered-output guard](output.md#unrendered-output-guard).
 
 #### Disable
 

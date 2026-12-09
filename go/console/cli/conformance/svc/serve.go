@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 	"hop.top/kit/go/conformance/svc"
 	"hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/cli/cmdmeta"
 	"hop.top/kit/go/console/output"
 	"hop.top/kit/go/transport/api"
 )
@@ -37,6 +38,8 @@ func serveCmd() *cobra.Command {
 	cmd.Flags().Int("soft-cap-mb", 8, "Cassette soft cap in megabytes (informational)")
 	cli.SetSideEffect(cmd, cli.SideEffectWrite)
 	cli.SetIdempotency(cmd, cli.IdempotencyNo)
+	// Server log lines, not a result document.
+	cmd.Annotations[cmdmeta.KeyRawOutput] = "true"
 	return cmd
 }
 

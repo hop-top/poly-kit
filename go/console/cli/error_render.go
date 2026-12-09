@@ -189,7 +189,7 @@ func (r *Root) wrapRunESubtree(cmd *cobra.Command) {
 			// only because we want the error envelope to wrap them;
 			// in practice a flag-shape rejection short-circuits before
 			// any meaningful adopter work runs.
-			adopter := wrapFlagValidatorRunE(cmd.RunE, r.flagValidators)
+			adopter := r.wrapOutputGuard(wrapFlagValidatorRunE(cmd.RunE, r.flagValidators))
 			inner := wrapIdempotencyRunE(wrapRunE(adopter), r.IdemStore)
 			inner = wrapDeprecationRunE(inner)
 			cmd.RunE = r.wrapPolicyRunE(cmd, inner)

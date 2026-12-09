@@ -205,6 +205,12 @@ type Config struct {
 	// above; the two are wired so cli.New only flips EnforceValidate
 	// when DisableValidate is false.
 	DisableValidate bool
+	// StrictOutput turns the unrendered-output guard from a stderr
+	// diagnostic into a failure: a command that writes bytes to its
+	// stdout under a structured --format without going through the
+	// output renderer exits USAGE (2) after the diagnostic. KIT_STRICT_OUTPUT
+	// enables the same. See output_guard.go.
+	StrictOutput bool
 	// ValidationFailureMode picks how Execute() reports a
 	// validation failure. Zero value is ValidationFailureExit
 	// (stderr + os.Exit(int(ExitUsage))=2 — current shipped

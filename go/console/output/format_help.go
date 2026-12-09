@@ -83,6 +83,7 @@ func FormatOptions(r *Registry, key string) ([]OptionRow, error) {
 // options. Reuses output.Render(table) so the help itself respects the
 // output package's rendering pipeline.
 func RenderFormatHelp(w io.Writer, r *Registry, format string) error {
+	w = Rendered(w)
 	if r == nil {
 		r = Default
 	}

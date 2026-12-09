@@ -15,6 +15,7 @@ Neighbours).
 - you need a custom or replaced formatter → `output.Default.Override(f)` or `output.NewRegistry()` + `output.WithRegistry(r)`
 - a command streams and must not take `-o` → `output.RegisterFlagsWith(cmd, v, output.DisableOutputFlag())`
 - you render a themed table on a TTY → `output.Render(w, output.Table, rows, output.WithTableStyle(root.TableStyle()))`
+- a command prints non-rendered bytes under `--format json` → the root reports it; opt out with `kit/raw-output` ([guard](../../../docs/adopters/reference/output.md#unrendered-output-guard))
 - you return a failure with an exit code → `output.NotFoundError(msg)` or `output.WrapError(err, code, exit)`
 
 ## Quick start

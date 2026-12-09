@@ -139,6 +139,7 @@ var stderrWriter io.Writer = os.Stderr
 // declared default should call Default.Lookup(format) and invoke
 // Formatter.Render directly with Options.
 func Render(w io.Writer, format Format, v any, opts ...RenderOption) error {
+	w = Rendered(w)
 	f, ok := Default.Lookup(format)
 	if !ok {
 		return fmt.Errorf("unknown output format %q (valid: %s)",

@@ -307,6 +307,43 @@ error via `Retaining` so `errors.Is` survives that path too. `Retaining`
 copies rather than mutates, so returning a shared package-level envelope
 from `AsCLIError` stays safe.
 
+## Unrendered-output guard
+
+Rendering is opt-in per command, so a command can accept `--format json`
+and still print prose. The root command's RunE middleware reports it.
+
+When a command runs under a structured `--format` (`json`, `yaml`,
+`csv`, or any other registered formatter; not `table`, `text`, `human`)
+its stdout writer is wrapped. `output.Dispatch`, `output.Render` and
+`output.RenderFormatHelp` write past the wrapper (`output.Rendered`),
+so only bytes that bypassed the renderer are counted. If any were:
+
+- default: one line on stderr naming the command path; stdout and the
+  exit code are untouched.
+- strict: the same diagnostic, rendered as the standard error envelope
+  (`USAGE`, exit 2), and the command fails. A command that already
+  failed keeps its own error.
+
+A command that writes nothing to stdout is skipped. Human formats are
+never wrapped, so the guard costs nothing there. Output is passed
+through as written, never buffered.
+
+| Control | Where |
+|---------|-------|
+| `KIT_STRICT_OUTPUT=1` (`true`, `yes`, `on`) | environment, any kit tool |
+| `cli.Config{StrictOutput: true}` | adopter, when building the root |
+| `kit/raw-output: "true"` (`cmdmeta.KeyRawOutput`) | per command: stdout is intentionally not a rendered document (interactive, streaming, child-process passthrough, raw artifact such as a generated script) |
+
+Exempt without a marker: cobra's `help` and `completion` commands;
+help and version output never reach RunE.
+
+Caught: writes through `cmd.OutOrStdout()` of the running command
+(`fmt.Fprintf(cmd.OutOrStdout(), ...)`, `cmd.OutOrStdout().Write`).
+Not caught: writes to `os.Stdout` (`fmt.Println`, a child process
+wired to `os.Stdout`), writes to another command's writer
+(`cmd.Root().OutOrStdout()`), output sent to an `--output` file, and a
+format selected only by an `--output` extension.
+
 ## Related pages
 
 - [`cli-api-reference.md`](cli-api-reference.md): the CLI factory that registers the output flags and wraps handler errors
