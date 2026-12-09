@@ -244,6 +244,7 @@ func runAugment(ctx context.Context, deps Deps, in Inputs, cwd string) (Summary,
 		Result:         result,
 		Shared:         &sharedSum,
 		ManagedWarning: managedWarning,
+		ModuleNote:     moduleNote(in),
 		TLCSkipped:     tlcSkipped,
 		PrePrHook:      preprResult,
 		Workflows:      workflowActions,
@@ -325,4 +326,13 @@ func readGoModule(dir string) (string, error) {
 		return "", fmt.Errorf("augment: scan go.mod: %w", err)
 	}
 	return "", nil
+}
+
+// moduleNote explains a derived module path: no go.mod supplied one, so
+// the path was built from owner and name and may not match the project.
+func moduleNote(in Inputs) string {
+	if !in.ModuleDerived || in.Module == "" {
+		return ""
+	}
+	return fmt.Sprintf("no go.mod found; module path %q derived from owner and name (pass --module to override)", in.Module)
 }

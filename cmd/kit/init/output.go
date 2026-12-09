@@ -42,6 +42,7 @@ type Summary struct {
 
 	Shared         *SharedSummary `json:"shared,omitempty"`
 	ManagedWarning string         `json:"managed_warning,omitempty"`
+	ModuleNote     string         `json:"module_note,omitempty"`
 
 	PrePrHook    *PrePrResult      `json:"prepr_hook,omitempty"`
 	Workflows    []WorkflowAction  `json:"workflows,omitempty"`
@@ -119,6 +120,11 @@ func WriteHuman(w io.Writer, s Summary) error {
 			if _, err := fmt.Fprintf(w, "  %s\n", p); err != nil {
 				return err
 			}
+		}
+	}
+	if s.ModuleNote != "" {
+		if _, err := fmt.Fprintf(w, "\nNote: %s\n", s.ModuleNote); err != nil {
+			return err
 		}
 	}
 	if s.ManagedWarning != "" {
