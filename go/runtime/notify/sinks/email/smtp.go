@@ -28,6 +28,7 @@ type smtpMailer struct {
 	from   string // default From when Message.From is empty
 	tlsCfg *tls.Config
 	dialer *net.Dialer // overridable for tests; nil → default with timeout
+	dial   func(ctx context.Context, network, addr string) (net.Conn, error)
 }
 
 // smtpOpts is the option bag mutated by SMTPOption closures.
@@ -37,6 +38,7 @@ type smtpOpts struct {
 	from   string
 	tlsCfg *tls.Config
 	dialer *net.Dialer
+	dial   func(ctx context.Context, network, addr string) (net.Conn, error)
 }
 
 // SMTPOption configures NewSMTPMailer.
@@ -77,6 +79,15 @@ func WithSMTPDialer(d *net.Dialer) SMTPOption {
 	return func(o *smtpOpts) { o.dialer = d }
 }
 
+// WithSMTPDialFunc overrides how the TCP connection is opened, for
+// callers that route egress through their own dialer (proxy, tunnel,
+// netpolicy-aware dialer). It takes precedence over WithSMTPDialer.
+// The function is still wrapped by netpolicy.GuardDial, so --offline
+// refusals apply to it too.
+func WithSMTPDialFunc(dial func(ctx context.Context, network, addr string) (net.Conn, error)) SMTPOption {
+	return func(o *smtpOpts) { o.dial = dial }
+}
+
 // NewSMTPMailer returns a Mailer that dials host:port lazily on every
 // Send. No connection pooling. When WithSMTPTLS is set, the mailer
 // runs the standard STARTTLS handshake before authenticating.
@@ -93,6 +104,7 @@ func NewSMTPMailer(host string, port int, options ...SMTPOption) Mailer {
 		from:   o.from,
 		tlsCfg: o.tlsCfg,
 		dialer: o.dialer,
+		dial:   o.dial,
 	}
 	// Resolve PLAIN-auth holder lazily so we can stamp the host.
 	if h, ok := m.auth.(plainAuthHolder); ok {
@@ -121,7 +133,9 @@ func (plainAuthHolder) Next(_ []byte, _ bool) ([]byte, error) {
 
 // Send dials the configured host:port, optionally negotiates
 // STARTTLS, authenticates, and submits the rendered Message. Honors
-// ctx cancellation/deadline through the dialer.
+// ctx cancellation and deadline to the whole conversation: the dial,
+// the greeting, STARTTLS, AUTH, and every command and reply. A stalled
+// server fails the send at the deadline; ctx.Err() stays matchable.
 func (m *smtpMailer) Send(ctx context.Context, msg Message) error {
 	from := msg.From
 	if from == "" {
@@ -147,7 +161,11 @@ func (m *smtpMailer) Send(ctx context.Context, msg Message) error {
 	// the dial function here, at the one place the socket is opened.
 	// WithSMTPDialer keeps taking a *net.Dialer; the injected dialer is
 	// still honored, just no longer able to bypass --offline.
-	conn, err := netpolicy.GuardDial(dialer.DialContext)(ctx, "tcp", addr)
+	dial := m.dial
+	if dial == nil {
+		dial = dialer.DialContext
+	}
+	conn, err := netpolicy.GuardDial(dial)(ctx, "tcp", addr)
 	if err != nil {
 		// Both sentinels stay matchable: callers already branch on
 		// ErrSMTPDial, and an --offline refusal must remain reachable
@@ -155,10 +173,38 @@ func (m *smtpMailer) Send(ctx context.Context, msg Message) error {
 		return fmt.Errorf("%w: %w", ErrSMTPDial, err)
 	}
 
+	// net/smtp has no context support: bound every read and write on the
+	// socket by ctx. A deadline applies directly; a cancel without one
+	// expires the socket at once. The deadline survives STARTTLS because
+	// the TLS conn wraps this one.
+	if dl, ok := ctx.Deadline(); ok {
+		_ = conn.SetDeadline(dl)
+	}
+	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Unix(1, 0)) })
+	defer stop()
+	// ctxErr keeps ctx.Err() matchable when the deadline surfaces as an
+	// i/o timeout from the socket.
+	ctxErr := func(err error) error {
+		if err == nil {
+			return nil
+		}
+		cerr := ctx.Err()
+		if cerr == nil {
+			// The socket deadline can fire a hair before ctx's own timer.
+			if dl, ok := ctx.Deadline(); ok && !time.Now().Before(dl) {
+				cerr = context.DeadlineExceeded
+			}
+		}
+		if cerr != nil && !errors.Is(err, cerr) {
+			return fmt.Errorf("%w: %w", cerr, err)
+		}
+		return err
+	}
+
 	c, err := smtp.NewClient(conn, m.host)
 	if err != nil {
 		_ = conn.Close()
-		return fmt.Errorf("emailsink: smtp client: %w", err)
+		return ctxErr(fmt.Errorf("emailsink: smtp client: %w", err))
 	}
 	defer func() { _ = c.Close() }()
 
@@ -172,40 +218,40 @@ func (m *smtpMailer) Send(ctx context.Context, msg Message) error {
 			cfg = &tls.Config{ServerName: m.host}
 		}
 		if err := c.StartTLS(cfg); err != nil {
-			return fmt.Errorf("emailsink: starttls: %w", err)
+			return ctxErr(fmt.Errorf("emailsink: starttls: %w", err))
 		}
 	}
 
 	if m.auth != nil {
 		if ok, _ := c.Extension("AUTH"); ok {
 			if err := c.Auth(m.auth); err != nil {
-				return fmt.Errorf("emailsink: auth: %w", err)
+				return ctxErr(fmt.Errorf("emailsink: auth: %w", err))
 			}
 		}
 	}
 
 	if err := c.Mail(from); err != nil {
-		return fmt.Errorf("emailsink: MAIL FROM: %w", err)
+		return ctxErr(fmt.Errorf("emailsink: MAIL FROM: %w", err))
 	}
 	for _, to := range msg.To {
 		if err := c.Rcpt(to); err != nil {
-			return fmt.Errorf("emailsink: RCPT TO %q: %w", to, err)
+			return ctxErr(fmt.Errorf("emailsink: RCPT TO %q: %w", to, err))
 		}
 	}
 
 	w, err := c.Data()
 	if err != nil {
-		return fmt.Errorf("emailsink: DATA: %w", err)
+		return ctxErr(fmt.Errorf("emailsink: DATA: %w", err))
 	}
 	if _, err := w.Write(buildRFC822(from, msg)); err != nil {
 		_ = w.Close()
-		return fmt.Errorf("emailsink: write body: %w", err)
+		return ctxErr(fmt.Errorf("emailsink: write body: %w", err))
 	}
 	if err := w.Close(); err != nil {
-		return fmt.Errorf("emailsink: close body: %w", err)
+		return ctxErr(fmt.Errorf("emailsink: close body: %w", err))
 	}
 
-	return c.Quit()
+	return ctxErr(c.Quit())
 }
 
 // buildRFC822 assembles a minimal RFC 822 message: From, To, Subject,

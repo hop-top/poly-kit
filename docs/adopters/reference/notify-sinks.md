@@ -160,6 +160,7 @@ Dials lazily on every `Send`: no connection pooling, by design
 | `WithSMTPFrom(addr)` | none | Default From when `Message.From` is empty. |
 | `WithSMTPTLSConfig(cfg)` | `&tls.Config{ServerName: host}` | Override TLS config used by STARTTLS. |
 | `WithSMTPDialer(d)` | `&net.Dialer{Timeout: 30s}` | Override the underlying TCP dialer. Tests use this for deterministic deadlines. |
+| `WithSMTPDialFunc(f)` | the dialer's `DialContext` | Custom dial function (proxy, tunnel); wins over `WithSMTPDialer`. Still wrapped by `netpolicy.GuardDial`. |
 
 ### Templates
 
