@@ -516,6 +516,9 @@ $ kit alias add ds "deploy staging"
 ALIAS  TARGET
 ds     deploy staging
 
+$ kit alias add ds "deploy staging" --format json
+{"alias":"ds","target":"deploy staging","action":"added"}
+
 $ kit alias list
 ALIAS  TARGET
 d      deploy
