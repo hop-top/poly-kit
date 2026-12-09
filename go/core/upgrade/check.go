@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"runtime"
 	"strings"
 
 	msemver "github.com/Masterminds/semver/v3"
@@ -80,7 +79,10 @@ func fetchGitHub(ctx context.Context, cfg Config) (*releaseInfo, error) {
 	}
 
 	version := strings.TrimPrefix(rel.TagName, "v")
-	assetURL := selectAsset(rel.Assets)
+	assetURL, err := selectAsset(rel.Assets, cfg.BinaryName)
+	if err != nil {
+		return nil, err
+	}
 	checksumURL := selectChecksumAsset(rel.Assets)
 
 	notes := rel.Body
@@ -89,40 +91,6 @@ func fetchGitHub(ctx context.Context, cfg Config) (*releaseInfo, error) {
 	}
 
 	return &releaseInfo{Version: version, URL: assetURL, ChecksumURL: checksumURL, Notes: notes}, nil
-}
-
-// selectAsset picks the best asset for current OS/arch.
-func selectAsset(assets []ghAsset) string {
-	goos := runtime.GOOS
-	goarch := runtime.GOARCH
-
-	archAlias := map[string][]string{
-		"amd64": {"amd64", "x86_64"},
-		"arm64": {"arm64", "aarch64"},
-	}
-
-	aliases := archAlias[goarch]
-	if aliases == nil {
-		aliases = []string{goarch}
-	}
-
-	for _, a := range assets {
-		name := strings.ToLower(a.Name)
-		if !strings.Contains(name, goos) {
-			continue
-		}
-		for _, arch := range aliases {
-			if strings.Contains(name, arch) {
-				return a.BrowserDownloadURL
-			}
-		}
-	}
-	for _, a := range assets {
-		if strings.Contains(strings.ToLower(a.Name), goos) {
-			return a.BrowserDownloadURL
-		}
-	}
-	return ""
 }
 
 // selectChecksumAsset picks the checksums file from release assets.
@@ -338,9 +306,13 @@ func fetchGitHubList(ctx context.Context, cfg Config) (*releaseInfo, error) {
 	if len(notes) > 1000 {
 		notes = notes[:1000] + "…"
 	}
+	assetURL, err := selectAsset(bestRel.Assets, cfg.BinaryName)
+	if err != nil {
+		return nil, err
+	}
 	return &releaseInfo{
 		Version:     best.String(),
-		URL:         selectAsset(bestRel.Assets),
+		URL:         assetURL,
 		ChecksumURL: selectChecksumAsset(bestRel.Assets),
 		Notes:       notes,
 		Tag:         bestRel.TagName,
