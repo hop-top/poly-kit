@@ -10,12 +10,13 @@ import (
 
 	"github.com/spf13/cobra"
 	kitcli "hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/ps"
 )
 
 // waitForExit polls the process until it is no longer running, up to 10s.
-func waitForExit(proc *os.Process) {
+func waitForExit(pid int) {
 	for i := 0; i < 20; i++ {
-		if err := proc.Signal(syscall.Signal(0)); err != nil {
+		if !ps.IsAlive(pid) {
 			return // process gone
 		}
 		time.Sleep(500 * time.Millisecond)
@@ -44,7 +45,7 @@ With no argument, the "default" slug is used.`,
 				return fmt.Errorf("find process %d: %w", pid, err)
 			}
 			if kitcli.IsDryRun(cmd) {
-				return planStop(cmd, proc, pid, pidFile)
+				return planStop(cmd, pid, pidFile)
 			}
 
 			if err := proc.Signal(syscall.SIGTERM); err != nil {
@@ -59,7 +60,7 @@ With no argument, the "default" slug is used.`,
 			)
 
 			// Wait for process to exit before removing PID file.
-			waitForExit(proc)
+			waitForExit(pid)
 
 			if pidFile != "" {
 				_ = os.Remove(pidFile)
@@ -76,9 +77,9 @@ With no argument, the "default" slug is used.`,
 
 // planStop is router stop under --dry-run: the process must be there
 // to signal, as for the real stop, and is left running.
-func planStop(cmd *cobra.Command, proc *os.Process, pid int, pidFile string) error {
-	if err := proc.Signal(syscall.Signal(0)); err != nil {
-		return fmt.Errorf("process %d: %w", pid, err)
+func planStop(cmd *cobra.Command, pid int, pidFile string) error {
+	if !ps.IsAlive(pid) {
+		return fmt.Errorf("process %d: not running", pid)
 	}
 	plan := kitcli.Plan{
 		Args: map[string]any{"pid": pid},
