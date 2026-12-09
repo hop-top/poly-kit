@@ -18,8 +18,10 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"time"
 
 	"hop.top/kit/go/core/breaker"
@@ -189,6 +191,8 @@ func New(url string, options ...Option) bus.Sink {
 // URL. Non-2xx responses produce an error containing the status code
 // and up to 512 bytes of the response body for diagnostics.
 //
+// Errors never embed the configured URL: it may carry a secret token.
+//
 // Errors from client.Do (transport failure, breaker short-circuit,
 // context deadline) are returned wrapped with %w so errors.Is keeps
 // working — in particular errors.Is(err, breaker.ErrBrokenCircuit)
@@ -205,7 +209,7 @@ func (s *Sink) Drain(ctx context.Context, e bus.Event) error {
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.url, bytes.NewReader(body))
 	if err != nil {
-		return fmt.Errorf("webhook: build request: %w", err)
+		return fmt.Errorf("webhook: build request: %w", stripURL(err))
 	}
 	req.Header.Set("Content-Type", contentType)
 	for k, vs := range s.headers {
@@ -219,7 +223,7 @@ func (s *Sink) Drain(ctx context.Context, e bus.Event) error {
 		// breaker.ErrBrokenCircuit (and other transport errors) come
 		// through here. We wrap with %w so errors.Is still detects
 		// the sentinel for RetrySink's open-circuit-is-terminal rule.
-		return fmt.Errorf("webhook: post: %w", err)
+		return fmt.Errorf("webhook: post: %w", stripURL(err))
 	}
 	defer resp.Body.Close()
 
@@ -230,6 +234,18 @@ func (s *Sink) Drain(ctx context.Context, e bus.Event) error {
 		return fmt.Errorf("webhook: http %d: %s", resp.StatusCode, bytes.TrimSpace(preview))
 	}
 	return nil
+}
+
+// stripURL drops the request URL from err. net/http wraps transport and
+// parse failures in *url.Error, whose message carries the full URL; the
+// path or query of a webhook URL usually holds the secret token. The
+// underlying cause is kept so errors.Is and errors.As still see it.
+func stripURL(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) && ue.Err != nil {
+		return ue.Err
+	}
+	return err
 }
 
 // Close is a no-op. The sink does not own the http.Client (callers
