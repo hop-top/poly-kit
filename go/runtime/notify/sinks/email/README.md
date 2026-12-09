@@ -46,9 +46,11 @@ ops := emailsink.New(
   breaker.WrapCtx(Mailer.Send)`.
 - `breaker.ErrBrokenCircuit` comes back unwrapped (`errors.Is` works);
   `RetrySink` treats it as terminal.
-- `SMTPMailer` dials lazily on every `Send`, no pooling, honours
-  `ctx` cancellation through the dialer (default `net.Dialer`
-  timeout 30s). `WithSMTPTLS(true)` is STARTTLS and errors when the
+- `SMTPMailer` dials lazily on every `Send`, no pooling, bounds
+  the whole conversation (dial, greeting, STARTTLS, AUTH, every command)
+  by `ctx` deadline and cancellation; a stalled server fails the send at
+  the deadline with `ctx.Err()` matchable (default dial timeout 30s).
+  `WithSMTPDialFunc` swaps in a custom dial; `netpolicy` still guards it. `WithSMTPTLS(true)` is STARTTLS and errors when the
   server does not advertise it.
 - `TextTemplate` parse errors fail at construction;
   `LiteralTemplate` ignores the event.
