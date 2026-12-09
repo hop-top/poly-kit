@@ -16,6 +16,11 @@ import (
 	"hop.top/kit/go/console/output"
 )
 
+// showRow is what `show` renders, so the result honors --format.
+type showRow struct {
+	Line string `table:"Line" json:"line" yaml:"line"`
+}
+
 func main() {
 	r := cli.New(cli.Config{
 		Name:            "flagerrtool",
@@ -74,8 +79,9 @@ func main() {
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			name, _ := cmd.Flags().GetString("name")
-			fmt.Fprintf(cmd.OutOrStdout(), "SHOW name=%s dryrun=%v\n", name, cli.IsDryRun(cmd))
-			return nil
+			return output.Dispatch(cmd, r.Viper, []showRow{{
+				Line: fmt.Sprintf("SHOW name=%s dryrun=%v", name, cli.IsDryRun(cmd)),
+			}})
 		},
 	}
 	show.Flags().String("name", "", "Thing name")
