@@ -41,7 +41,7 @@ fmt.Println(ok, steps[0].Suggest, "/", steps[0].Reason)
   leaf is what lets `hop.top/kit/go/ai/cmdreflect` and transports reflect
   a command tree without the `transport/api → cmdreflect → cli` cycle.
 - Boolean markers (`top-level-verb`, `hierarchical`, `passthrough`,
-  `retryable`, `self-hosting`, `reserved`) read true only when the value
+  `retryable`, `self-hosting`, `raw-output`, `reserved`) read true only when the value
   is the string `"true"`. Nil command or nil annotation map reads false.
 - `kit/reserved` is a tree property: `InReservedTree` is true for the
   marked command and everything under it, wherever it is mounted. A kit

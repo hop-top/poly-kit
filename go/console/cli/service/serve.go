@@ -236,6 +236,8 @@ func annotateServeRunner(cmd *cobra.Command) {
 	cli.SetSideEffect(cmd, cli.SideEffectWriteShared)
 	cli.SetIdempotency(cmd, cli.IdempotencyNo)
 	setAnnotationTrue(cmd, cmdmeta.KeySelfHosting)
+	// The server's own log and request lines, not a result document.
+	setAnnotationTrue(cmd, cmdmeta.KeyRawOutput)
 }
 
 // serveAliasCmd builds the hidden root `serve`, the deprecated spelling
