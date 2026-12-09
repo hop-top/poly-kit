@@ -1,7 +1,6 @@
 package config
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -9,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
-	"gopkg.in/yaml.v3"
 
 	kitcli "hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/output"
 )
 
 // formatText is the default human-readable format -- one path per line
@@ -151,11 +150,9 @@ func renderOne(w io.Writer, p ResolvedPath, format string) error {
 		_, err := fmt.Fprintln(w, p.Path)
 		return err
 	case formatJSON:
-		enc := json.NewEncoder(w)
-		enc.SetIndent("", "  ")
-		return enc.Encode(p)
+		return output.Render(w, output.JSON, p)
 	case formatYAML:
-		return yaml.NewEncoder(w).Encode(p)
+		return output.Render(w, output.YAML, p)
 	}
 	return fmt.Errorf("unknown format %q", format)
 }
@@ -172,20 +169,18 @@ func renderMany(w io.Writer, chain []ResolvedPath, format string) error {
 		}
 		return nil
 	case formatJSON:
-		enc := json.NewEncoder(w)
-		enc.SetIndent("", "  ")
 		// Preserve the empty-array shape rather than emitting `null`
 		// when chain is nil, so JSON consumers can iterate
 		// unconditionally.
 		if chain == nil {
 			chain = []ResolvedPath{}
 		}
-		return enc.Encode(chain)
+		return output.Render(w, output.JSON, chain)
 	case formatYAML:
 		if chain == nil {
 			chain = []ResolvedPath{}
 		}
-		return yaml.NewEncoder(w).Encode(chain)
+		return output.Render(w, output.YAML, chain)
 	}
 	return fmt.Errorf("unknown format %q", format)
 }
