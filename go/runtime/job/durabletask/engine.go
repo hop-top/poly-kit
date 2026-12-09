@@ -133,6 +133,12 @@ func (e *Engine) Enqueue(
 
 // Claim atomically claims the next available job from a queue.
 // Priority ascending, then created_at ascending (FIFO within priority).
+//
+// The claim is a single conditional UPDATE that re-checks status, so it
+// is atomic across processes sharing one database file: exactly one
+// claimant moves a given job from pending to active. A claimant that
+// loses the race for its candidate moves on to the next pending job;
+// it returns (nil, nil) when none is left, the same as an empty queue.
 func (e *Engine) Claim(
 	ctx context.Context, queue, workerID string,
 ) (*job.Job, error) {
@@ -142,58 +148,60 @@ func (e *Engine) Claim(
 	now := e.nowFunc()
 	nowNano := now.UnixNano()
 
-	row := e.db.QueryRowContext(ctx,
-		`SELECT id FROM jobs
-		 WHERE queue = ? AND status = ?
-		   AND (scheduled_at IS NULL OR scheduled_at <= ?)
-		   AND (next_run_at  IS NULL OR next_run_at  <= ?)
-		 ORDER BY priority ASC, created_at ASC
-		 LIMIT 1`,
-		queue, string(job.StatusPending), nowNano, nowNano,
-	)
-
-	var id string
-	if err := row.Scan(&id); err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
+	for {
+		var id string
+		err := e.db.QueryRowContext(ctx,
+			`SELECT id FROM jobs
+			 WHERE queue = ? AND status = ?
+			   AND (scheduled_at IS NULL OR scheduled_at <= ?)
+			   AND (next_run_at  IS NULL OR next_run_at  <= ?)
+			 ORDER BY priority ASC, created_at ASC
+			 LIMIT 1`,
+			queue, string(job.StatusPending), nowNano, nowNano,
+		).Scan(&id)
+		if err != nil {
+			if err == sql.ErrNoRows {
+				return nil, nil
+			}
+			return nil, fmt.Errorf("durabletask: scan claim: %w", err)
 		}
-		return nil, fmt.Errorf("durabletask: scan claim: %w", err)
+
+		if err := e.sm.Transition(ctx,
+			domain.State(job.StatusPending),
+			domain.State(job.StatusActive),
+			false,
+		); err != nil {
+			return nil, err
+		}
+
+		// Per-job claim TTL from the row; fall back to engine-wide TTL.
+		claimTTL := e.jobClaimTTL(ctx, id)
+		exp := now.Add(claimTTL)
+
+		// The status predicate makes this the claim point: another
+		// process that claimed id since the SELECT leaves zero rows.
+		var won string
+		err = e.db.QueryRowContext(ctx,
+			`UPDATE jobs SET
+				status = ?, claimed_by = ?, claimed_at = ?,
+				started_at = ?, expires_at = ?,
+				attempts = attempts + 1, updated_at = ?
+			 WHERE id = ? AND status = ?
+			 RETURNING id`,
+			string(job.StatusActive), workerID, nowNano,
+			nowNano, exp.UnixNano(),
+			nowNano, id, string(job.StatusPending),
+		).Scan(&won)
+		if err == sql.ErrNoRows {
+			continue // lost the race for id; try the next candidate
+		}
+		if err != nil {
+			return nil, fmt.Errorf("durabletask: update claim: %w", err)
+		}
+
+		e.emit(ctx, job.TopicClaimed, id, "")
+		return e.getUnlocked(ctx, id)
 	}
-
-	// Load full job to validate transition.
-	j, err := e.getUnlocked(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := e.sm.Transition(ctx,
-		domain.State(j.Status),
-		domain.State(job.StatusActive),
-		false,
-	); err != nil {
-		return nil, err
-	}
-
-	// Use per-job claim TTL from the row; fall back to engine-wide TTL.
-	claimTTL := e.jobClaimTTL(ctx, id)
-	exp := now.Add(claimTTL)
-
-	_, err = e.db.ExecContext(ctx,
-		`UPDATE jobs SET
-			status = ?, claimed_by = ?, claimed_at = ?,
-			started_at = ?, expires_at = ?,
-			attempts = attempts + 1, updated_at = ?
-		 WHERE id = ?`,
-		string(job.StatusActive), workerID, nowNano,
-		nowNano, exp.UnixNano(),
-		nowNano, id,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("durabletask: update claim: %w", err)
-	}
-
-	e.emit(ctx, job.TopicClaimed, id, "")
-	return e.getUnlocked(ctx, id)
 }
 
 // Complete marks a job as succeeded.
