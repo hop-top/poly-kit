@@ -40,6 +40,7 @@ pub fn principal(id: &str, role: &str, source: &str) -> Principal {
         id: id.into(),
         role: role.into(),
         source: source.into(),
+        err: None,
     }
 }
 

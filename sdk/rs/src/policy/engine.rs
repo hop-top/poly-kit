@@ -22,7 +22,15 @@ pub struct Principal {
     pub role: String,
     /// How the role was resolved: `"ctx"`, `"env"` or `"none"`.
     pub source: String,
+    /// A failed resolution (e.g. a membership lookup error). `Some`
+    /// makes the engine deny every veto-able topic with
+    /// [`REASON_PRINCIPAL_RESOLUTION`], whatever the rules say.
+    pub err: Option<String>,
 }
+
+/// The `PolicyDeniedError::policy_name` of a denial that comes from a
+/// failed principal resolution rather than a configured rule.
+pub const REASON_PRINCIPAL_RESOLUTION: &str = "kit.principal-resolution";
 
 /// Request attributes carried on the [`Context`] and exposed as
 /// `context`. Go's `ContextAttrsKey` map.
@@ -87,11 +95,11 @@ pub struct ViolationPayload {
     pub message: String,
 }
 
-/// The principal from `ctx` (see [`with_principal`]), else from the
-/// environment: `KIT_POLICY_ROLE` for the role, `USER` for the id, with
-/// source `"env"` when either is set and `"none"` when neither is.
-/// wasm32 has no environment: there it is `"none"`. A principal found
-/// on `ctx` with no source gets `"ctx"`.
+/// The principal from `ctx` (see [`with_principal`]); without one an
+/// anonymous principal (source `"none"`, no id, no role). The process
+/// environment never grants a role; opt in with
+/// [`EngineBuilder::env_principal`]. A principal found on `ctx` with
+/// no source gets `"ctx"`.
 pub fn default_principal_resolver(ctx: &Context) -> Principal {
     if let Some(p) = ctx.value::<Principal>() {
         let mut p = p.clone();
@@ -100,28 +108,31 @@ pub fn default_principal_resolver(ctx: &Context) -> Principal {
         }
         return p;
     }
+    Principal {
+        source: "none".to_string(),
+        ..Principal::default()
+    }
+}
+
+/// [`default_principal_resolver`] plus the env fallback: `KIT_POLICY_ROLE`
+/// for the role, `USER` for the id, source `"env"`. wasm32 has no
+/// environment: there it is the default resolver.
+fn env_principal_resolver(ctx: &Context) -> Principal {
+    let p = default_principal_resolver(ctx);
     #[cfg(not(target_arch = "wasm32"))]
-    {
+    if p.source == "none" {
         let role = std::env::var("KIT_POLICY_ROLE").unwrap_or_default();
         let id = std::env::var("USER").unwrap_or_default();
-        let source = if role.is_empty() && id.is_empty() {
-            "none"
-        } else {
-            "env"
-        };
-        Principal {
-            id,
-            role,
-            source: source.to_string(),
+        if !role.is_empty() || !id.is_empty() {
+            return Principal {
+                id,
+                role,
+                source: "env".to_string(),
+                err: None,
+            };
         }
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        Principal {
-            source: "none".to_string(),
-            ..Principal::default()
-        }
-    }
+    p
 }
 
 /// Configures an [`Engine`]. Go's `EngineOption`s, as methods.
@@ -131,6 +142,8 @@ pub struct EngineBuilder {
     stage_res: Option<StageResolver>,
     scope_res: Option<ScopeResolver>,
     violate_out: Option<Arc<dyn ViolationPublisher>>,
+    env_principal: bool,
+    server_mode: bool,
 }
 
 impl Default for EngineBuilder {
@@ -141,6 +154,8 @@ impl Default for EngineBuilder {
             stage_res: None,
             scope_res: None,
             violate_out: None,
+            env_principal: false,
+            server_mode: false,
         }
     }
 }
@@ -166,6 +181,26 @@ impl EngineBuilder {
         f: impl Fn(&Context) -> Principal + Send + Sync + 'static,
     ) -> Self {
         self.princ = Arc::new(f);
+        self
+    }
+
+    /// Opts in to the environment principal: with none on the context,
+    /// the role is `KIT_POLICY_ROLE` and the id `USER` (source `"env"`).
+    /// Off by default: any process can set its own environment.
+    /// [`build`](Self::build) refuses it with [`server_mode`](Self::server_mode).
+    /// Go's `WithEnvPrincipal`.
+    pub fn env_principal(mut self) -> Self {
+        self.env_principal = true;
+        self.princ = Arc::new(env_principal_resolver);
+        self
+    }
+
+    /// Declares the host serves callers other than the process owner:
+    /// the environment is then not an identity source, and
+    /// [`build`](Self::build) fails when combined with
+    /// [`env_principal`](Self::env_principal). Go's `WithServerMode`.
+    pub fn server_mode(mut self) -> Self {
+        self.server_mode = true;
         self
     }
 
@@ -204,6 +239,11 @@ impl EngineBuilder {
     /// Compiles every rule in `cfg`. A compile error surfaces here, not
     /// at the first event. Go's `NewEngine`.
     pub fn build(self, cfg: &Config) -> Result<Engine, Error> {
+        if self.env_principal && self.server_mode {
+            return Err(Error::new(
+                "policy: env principal refused in server mode (resolve the principal from the request and pass it via with_principal or principal_resolver)",
+            ));
+        }
         let Some(mut eval) = self.eval else {
             return Err(Error::new(
                 "policy: no evaluator configured (use EngineBuilder::cel or EngineBuilder::evaluator)",
@@ -262,6 +302,20 @@ impl Engine {
     /// [`ViolationPublisher`] is wired, [`TOPIC_STAGE_VIOLATED`] is
     /// published before the error returns.
     pub fn decide(&self, topic: &str, mut activation: Activation) -> Result<(), PolicyDeniedError> {
+        if VETO_TOPICS.contains(&topic) {
+            if let Some(perr) = activation
+                .get("principal")
+                .and_then(|p| p.get("error"))
+                .and_then(Json::as_str)
+            {
+                return Err(PolicyDeniedError {
+                    policy_name: REASON_PRINCIPAL_RESOLUTION.to_string(),
+                    topic: topic.to_string(),
+                    message: format!("principal resolution failed: {perr}"),
+                    decision: Decision::Deny,
+                });
+            }
+        }
         self.populate_stage_binding(&mut activation);
 
         let mut first_deny: Option<(PolicyDeniedError, bool)> = None;

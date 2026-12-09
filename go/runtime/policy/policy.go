@@ -139,6 +139,9 @@ type Engine struct {
 	stageRes   StageResolver
 	scopeRes   ScopeResolver
 	violateOut ViolationPublisher
+
+	envPrincipal bool
+	serverMode   bool
 }
 
 // StageResolver returns the stage map binding (matches the stage.yaml
@@ -168,8 +171,10 @@ type ViolationPublisher interface {
 
 // PrincipalResolver returns the principal for the given context. The
 // subscriber wiring calls this per event; the host tool can stuff a
-// principal into ctx (or return one from env/static config). Default
-// resolver checks ContextPrincipalKey on ctx then KIT_POLICY_ROLE env.
+// principal into ctx (or return one from its auth layer). The default
+// resolver reads ContextPrincipalKey on ctx only. A resolver that
+// cannot determine the principal (failed lookup) sets Principal.Err:
+// the engine then denies every gated topic.
 type PrincipalResolver func(ctx context.Context) Principal
 
 // Principal is the actor exposed to CEL via the 'principal' binding.
@@ -177,7 +182,16 @@ type Principal struct {
 	ID     string
 	Role   string
 	Source string // "ctx" | "env" | "none" — how role was resolved
+	// Err reports a failed resolution (e.g. membership lookup error).
+	// Non-nil makes the engine deny gated topics with
+	// ReasonPrincipalResolution, whatever the rules say.
+	Err error
 }
+
+// ReasonPrincipalResolution is the PolicyDeniedError.PolicyName used
+// when a denial comes from a failed principal resolution rather than
+// a configured rule.
+const ReasonPrincipalResolution = "kit.principal-resolution"
 
 // EngineOption configures an Engine.
 type EngineOption func(*Engine)
@@ -192,6 +206,26 @@ func WithEvaluator(ev Evaluator) EngineOption {
 // WithPrincipalResolver overrides the default principal resolver.
 func WithPrincipalResolver(p PrincipalResolver) EngineOption {
 	return func(e *Engine) { e.princ = p }
+}
+
+// WithEnvPrincipal opts in to the environment principal: when ctx
+// carries none, role comes from KIT_POLICY_ROLE and id from $USER
+// (Source "env"). Off by default because any process can set its own
+// environment, so an env role is a self-asserted claim. NewEngine
+// refuses it together with WithServerMode.
+func WithEnvPrincipal() EngineOption {
+	return func(e *Engine) {
+		e.envPrincipal = true
+		e.princ = envPrincipalResolver
+	}
+}
+
+// WithServerMode declares that the host serves requests for callers
+// other than the process owner. Caller-controlled inputs such as the
+// environment are then not an identity source: NewEngine returns an
+// error when combined with WithEnvPrincipal.
+func WithServerMode() EngineOption {
+	return func(e *Engine) { e.serverMode = true }
 }
 
 // WithStageResolver wires a function that returns the `stage` CEL
@@ -230,6 +264,9 @@ func NewEngine(cfg *Config, opts ...EngineOption) (*Engine, error) {
 	for _, o := range opts {
 		o(e)
 	}
+	if e.envPrincipal && e.serverMode {
+		return nil, errors.New("policy: env principal refused in server mode (resolve the principal from the request and pass it via ContextPrincipalKey or WithPrincipalResolver)")
+	}
 	if e.eval == nil {
 		return nil, errors.New("policy: no evaluator configured (use withcel.New or pass policy.WithEvaluator)")
 	}
@@ -261,6 +298,17 @@ func (e *Engine) Decide(topic string, activation map[string]any) error {
 	// reference it see the scope's current state. Skipped when no
 	// resolver is wired (the default empty map keeps non-stage CEL
 	// expressions cheap).
+	if perr := principalError(activation); perr != "" {
+		if _, gated := allowedTopics[topic]; gated {
+			return &PolicyDeniedError{
+				PolicyName: ReasonPrincipalResolution,
+				Topic:      topic,
+				Message:    "principal resolution failed: " + perr,
+				Decision:   DecisionDeny,
+			}
+		}
+	}
+
 	e.populateStageBinding(topic, activation)
 
 	var firstDeny *PolicyDeniedError
@@ -412,4 +460,27 @@ type ViolationPayload struct {
 	Entity    string `json:"entity,omitempty"`
 	Principal string `json:"principal,omitempty"`
 	Message   string `json:"message,omitempty"`
+}
+
+// principalError returns the resolution failure recorded on the
+// activation's principal binding, "" when resolution succeeded.
+func principalError(activation map[string]any) string {
+	pr, ok := activation["principal"].(map[string]any)
+	if !ok {
+		return ""
+	}
+	s, _ := pr["error"].(string)
+	return s
+}
+
+// resolvePrincipal calls the resolver, converting a panic into a
+// failed resolution so a crashing lookup denies instead of unwinding
+// into (or around) the veto path.
+func (e *Engine) resolvePrincipal(ctx context.Context) (p Principal) {
+	defer func() {
+		if r := recover(); r != nil {
+			p = Principal{Source: "none", Err: fmt.Errorf("resolver panic: %v", r)}
+		}
+	}()
+	return e.princ(ctx)
 }

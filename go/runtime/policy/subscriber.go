@@ -57,21 +57,29 @@ func (e *Engine) OnEntityChange(ctx context.Context, ev bus.Event) error {
 
 // activation builds the CEL input map from event + context.
 func (e *Engine) activation(ctx context.Context, ev bus.Event) (map[string]any, error) {
-	princ := e.princ(ctx)
+	princ := e.resolvePrincipal(ctx)
 	pload := payloadAsMap(ev.Payload)
 	resource := resourceFromPayload(ev.Payload, pload)
 	entity := entityFromPayload(ev.Payload, pload)
 	cm := contextAttrsFromCtx(ctx)
+	pm := map[string]any{
+		"id":     princ.ID,
+		"role":   princ.Role,
+		"source": princ.Source,
+	}
+	if princ.Err != nil {
+		msg := princ.Err.Error()
+		if msg == "" {
+			msg = "unknown error"
+		}
+		pm["error"] = msg
+	}
 	return map[string]any{
-		"principal": map[string]any{
-			"id":     princ.ID,
-			"role":   princ.Role,
-			"source": princ.Source,
-		},
-		"resource": resource,
-		"entity":   entity,
-		"context":  cm,
-		"payload":  pload,
+		"principal": pm,
+		"resource":  resource,
+		"entity":    entity,
+		"context":   cm,
+		"payload":   pload,
 	}, nil
 }
 
