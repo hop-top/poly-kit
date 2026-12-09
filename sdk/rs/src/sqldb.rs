@@ -488,8 +488,10 @@ pub fn must_open(opts: Options) -> Connection {
 ///
 /// Applied versions are tracked in a table named by `table`. Migrations
 /// run in ascending version order; already-applied versions are skipped,
-/// making repeat calls idempotent. Each migration and its bookkeeping row
-/// commit in a single transaction.
+/// making repeat calls idempotent. Versions need not be contiguous. Each
+/// migration and its bookkeeping row commit in a single transaction that
+/// takes the write lock before it checks whether the version is applied, so
+/// processes migrating one file at once run each version exactly once.
 ///
 /// # Errors
 ///
@@ -511,38 +513,60 @@ pub fn migrate(
     .map_err(SqlDbError::CreateMigrationsTable)?;
 
     for (&version, statement) in migrations {
-        let exists: i64 = conn
-            .query_row(
-                &format!("SELECT COUNT(*) FROM {table} WHERE version = ?1"),
-                [version],
-                |row| row.get(0),
-            )
-            .map_err(|source| SqlDbError::CheckVersion { version, source })?;
-        if exists > 0 {
-            continue;
-        }
-
-        conn.execute_batch("BEGIN")
-            .map_err(|source| SqlDbError::Migrate { version, source })?;
-
-        if let Err(source) = conn.execute_batch(statement) {
-            let _ = conn.execute_batch("ROLLBACK");
-            return Err(SqlDbError::Migrate { version, source });
-        }
-
-        if let Err(source) = conn.execute(
-            &format!("INSERT INTO {table} (version, applied_at) VALUES (?1, datetime('now'))"),
-            [version],
-        ) {
-            let _ = conn.execute_batch("ROLLBACK");
-            return Err(SqlDbError::Record { version, source });
-        }
-
-        conn.execute_batch("COMMIT")
-            .map_err(|source| SqlDbError::Commit { version, source })?;
+        apply_version(conn, table, version, statement)?;
     }
 
     Ok(())
+}
+
+/// Applies one migration under `BEGIN IMMEDIATE`. The write lock comes
+/// first, so the already-applied check and the migration's own statements
+/// run with no other process able to commit in between: of several
+/// processes migrating one file, each version runs in exactly one, and the
+/// rest wait, find the row and skip it. The row and the migration commit
+/// together.
+fn apply_version(
+    conn: &Connection,
+    table: &str,
+    version: i64,
+    statement: &str,
+) -> Result<(), SqlDbError> {
+    conn.execute_batch("BEGIN IMMEDIATE")
+        .map_err(|source| SqlDbError::Migrate { version, source })?;
+
+    let exists: i64 = match conn.query_row(
+        &format!("SELECT COUNT(*) FROM {table} WHERE version = ?1"),
+        [version],
+        |row| row.get(0),
+    ) {
+        Ok(n) => n,
+        Err(source) => {
+            let _ = conn.execute_batch("ROLLBACK");
+            return Err(SqlDbError::CheckVersion { version, source });
+        }
+    };
+    if exists > 0 {
+        let _ = conn.execute_batch("ROLLBACK");
+        return Ok(());
+    }
+
+    if let Err(source) = conn.execute_batch(statement) {
+        let _ = conn.execute_batch("ROLLBACK");
+        return Err(SqlDbError::Migrate { version, source });
+    }
+
+    if let Err(source) = conn.execute(
+        &format!("INSERT INTO {table} (version, applied_at) VALUES (?1, datetime('now'))"),
+        [version],
+    ) {
+        let _ = conn.execute_batch("ROLLBACK");
+        return Err(SqlDbError::Record { version, source });
+    }
+
+    conn.execute_batch("COMMIT").map_err(|source| {
+        let _ = conn.execute_batch("ROLLBACK");
+        SqlDbError::Commit { version, source }
+    })
 }
 
 #[cfg(test)]
