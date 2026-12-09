@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -271,7 +272,12 @@ func MustOpen(opts Options) *sql.DB {
 // Migrate applies numbered migrations to the database. It tracks applied
 // versions in a table named by the table parameter. Each migration is
 // keyed by version number and executed in ascending order. Already-applied
-// versions are skipped (idempotent).
+// versions are skipped (idempotent). Versions need not be contiguous: a
+// map holding 1, 2 and 5 applies all three, in that order.
+//
+// Each version commits with its record in one transaction that takes the
+// write lock before it checks whether the version is applied, so processes
+// migrating one file at once run each version exactly once.
 //
 // Migrations are setup, like Open's: they run on one connection whose
 // busy_timeout is raised to at least DefaultBusyTimeout for the duration,
@@ -303,44 +309,57 @@ func Migrate(db *sql.DB, table string, migrations map[int]string) error {
 		return fmt.Errorf("sqldb: create migrations table: %w", err)
 	}
 
-	for v := 1; v <= len(migrations); v++ {
-		m, ok := migrations[v]
-		if !ok {
-			continue
-		}
-
-		var exists int
-		row := conn.QueryRowContext(ctx,
-			fmt.Sprintf("SELECT COUNT(*) FROM %s WHERE version = ?", table),
-			v,
-		)
-		if err := row.Scan(&exists); err != nil {
-			return fmt.Errorf("sqldb: check version %d: %w", v, err)
-		}
-		if exists > 0 {
-			continue
-		}
-
-		tx, err := conn.BeginTx(ctx, nil)
-		if err != nil {
-			return fmt.Errorf("sqldb: begin tx v%d: %w", v, err)
-		}
-		if _, err := tx.ExecContext(ctx, m); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("sqldb: migrate v%d: %w", v, err)
-		}
-		if _, err := tx.ExecContext(ctx,
-			fmt.Sprintf("INSERT INTO %s (version, applied_at) VALUES (?, datetime('now'))", table),
-			v,
-		); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("sqldb: record v%d: %w", v, err)
-		}
-		if err := tx.Commit(); err != nil {
-			return fmt.Errorf("sqldb: commit v%d: %w", v, err)
+	versions := make([]int, 0, len(migrations))
+	for v := range migrations {
+		versions = append(versions, v)
+	}
+	slices.Sort(versions)
+	for _, v := range versions {
+		if err := applyVersion(ctx, conn, table, v, migrations[v]); err != nil {
+			return err
 		}
 	}
 
+	return nil
+}
+
+// applyVersion applies one migration under BEGIN IMMEDIATE. The write
+// lock comes first, so the check for an already-applied version and the
+// version's own statements run with no other process able to commit in
+// between: of several processes migrating one file, each version runs in
+// exactly one, and the rest wait, find the row, and skip it. The row and
+// the migration commit together.
+func applyVersion(ctx context.Context, conn *sql.Conn, table string, v int, stmt string) error {
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return fmt.Errorf("sqldb: begin tx v%d: %w", v, err)
+	}
+	rollback := func() { _, _ = conn.ExecContext(context.WithoutCancel(ctx), "ROLLBACK") }
+
+	var exists int
+	if err := conn.QueryRowContext(ctx,
+		fmt.Sprintf("SELECT COUNT(*) FROM %s WHERE version = ?", table), v,
+	).Scan(&exists); err != nil {
+		rollback()
+		return fmt.Errorf("sqldb: check version %d: %w", v, err)
+	}
+	if exists > 0 {
+		rollback()
+		return nil
+	}
+	if _, err := conn.ExecContext(ctx, stmt); err != nil {
+		rollback()
+		return fmt.Errorf("sqldb: migrate v%d: %w", v, err)
+	}
+	if _, err := conn.ExecContext(ctx,
+		fmt.Sprintf("INSERT INTO %s (version, applied_at) VALUES (?, datetime('now'))", table), v,
+	); err != nil {
+		rollback()
+		return fmt.Errorf("sqldb: record v%d: %w", v, err)
+	}
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		rollback()
+		return fmt.Errorf("sqldb: commit v%d: %w", v, err)
+	}
 	return nil
 }
 
