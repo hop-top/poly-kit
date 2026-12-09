@@ -26,7 +26,11 @@ const OTHER_TOPIC: &str = r#"policies:
 "#;
 
 fn event() -> Event {
-    Event::new("kit.runtime.entity.pre_validated", "test", serde_json::json!({}))
+    Event::new(
+        "kit.runtime.entity.pre_validated",
+        "test",
+        serde_json::json!({}),
+    )
 }
 
 #[test]
@@ -52,8 +56,18 @@ fn fail_closed() {
     assert!(eng.on_event(&Context::background(), &event()).is_ok());
 
     // Opt-in refused in server mode, either order.
-    assert!(Engine::builder().cel().env_principal().server_mode().build(&cfg).is_err());
-    assert!(Engine::builder().cel().server_mode().env_principal().build(&cfg).is_err());
+    assert!(Engine::builder()
+        .cel()
+        .env_principal()
+        .server_mode()
+        .build(&cfg)
+        .is_err());
+    assert!(Engine::builder()
+        .cel()
+        .server_mode()
+        .env_principal()
+        .build(&cfg)
+        .is_err());
     assert!(Engine::builder().cel().server_mode().build(&cfg).is_ok());
 
     // A resolution error denies even when no rule matches the topic.
