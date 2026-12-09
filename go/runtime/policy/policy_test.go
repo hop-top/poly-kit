@@ -324,15 +324,6 @@ func TestDefaultPrincipalResolver_FromCtx(t *testing.T) {
 	assert.Equal(t, want, got)
 }
 
-func TestDefaultPrincipalResolver_FromEnv(t *testing.T) {
-	t.Setenv("KIT_POLICY_ROLE", "lead")
-	t.Setenv("USER", "alice")
-	got := policy.DefaultPrincipalResolver(context.Background())
-	assert.Equal(t, "alice", got.ID)
-	assert.Equal(t, "lead", got.Role)
-	assert.Equal(t, "env", got.Source)
-}
-
 func TestDefaultPrincipalResolver_Empty(t *testing.T) {
 	t.Setenv("KIT_POLICY_ROLE", "")
 	t.Setenv("USER", "")

@@ -127,11 +127,13 @@ func parseEffect(s, field, name string) (Effect, error) {
 	}
 }
 
-// DefaultPrincipalResolver picks principal from ctx → KIT_POLICY_ROLE
-// env → empty. ID falls back to $USER then empty. Source records the
-// resolution path.
+// DefaultPrincipalResolver returns the principal carried on ctx under
+// ContextPrincipalKey, with Source "ctx" when the host left it empty.
+// Without one it returns an anonymous principal (Source "none", no ID,
+// no role): the process environment never grants a role. Hosts that
+// want KIT_POLICY_ROLE / $USER opt in explicitly with WithEnvPrincipal.
 //
-// Aps profile lookup is out of scope here — kit cannot import aps
+// Aps profile lookup is out of scope here: kit cannot import aps
 // (layering). Hosts that integrate with aps install their own
 // resolver via WithPrincipalResolver.
 func DefaultPrincipalResolver(ctx context.Context) Principal {
@@ -143,14 +145,22 @@ func DefaultPrincipalResolver(ctx context.Context) Principal {
 			return p
 		}
 	}
+	return Principal{Source: "none"}
+}
+
+// envPrincipalResolver is DefaultPrincipalResolver plus the env
+// fallback: KIT_POLICY_ROLE for the role, $USER for the id, recorded
+// as Source "env". Reachable only through WithEnvPrincipal so the
+// server-mode refusal cannot be bypassed.
+func envPrincipalResolver(ctx context.Context) Principal {
+	p := DefaultPrincipalResolver(ctx)
+	if p.Source != "none" {
+		return p
+	}
 	role := os.Getenv("KIT_POLICY_ROLE")
 	id := os.Getenv("USER")
-	source := "none"
-	switch {
-	case role != "":
-		source = "env"
-	case id != "":
-		source = "env"
+	if role == "" && id == "" {
+		return p
 	}
-	return Principal{ID: id, Role: role, Source: source}
+	return Principal{ID: id, Role: role, Source: "env"}
 }

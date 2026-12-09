@@ -169,10 +169,12 @@ impl Engine {
         let entity = entity_from_payload(entity_payload.as_ref(), &pload);
 
         let mut act = Activation::new();
-        act.insert(
-            "principal".into(),
-            serde_json::json!({"id": princ.id, "role": princ.role, "source": princ.source}),
-        );
+        let mut pm = serde_json::json!({"id": princ.id, "role": princ.role, "source": princ.source});
+        if let Some(err) = &princ.err {
+            let msg = if err.is_empty() { "unknown error" } else { err };
+            pm["error"] = Json::String(msg.to_string());
+        }
+        act.insert("principal".into(), pm);
         act.insert("resource".into(), Json::Object(resource));
         act.insert("entity".into(), Json::Object(entity));
         act.insert("context".into(), Json::Object(context_attrs(ctx)));

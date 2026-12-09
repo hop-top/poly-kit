@@ -82,7 +82,7 @@ pub use config::{
 pub use engine::{
     default_principal_resolver, with_context_attrs, with_principal, ContextAttrs, Engine,
     EngineBuilder, Principal, PrincipalResolver, ScopeResolver, StageResolver, ViolationPayload,
-    ViolationPublisher,
+    ViolationPublisher, REASON_PRINCIPAL_RESOLUTION,
 };
 pub use error::{is_policy_denied, Error, PolicyDeniedError};
 pub use eval::{Activation, CelEvaluator, EvalError, Evaluator};
