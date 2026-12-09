@@ -45,7 +45,7 @@ func TestSelectAsset(t *testing.T) {
 		{Name: "mytool_darwin_arm64.tar.gz", BrowserDownloadURL: "http://darwin-arm64"},
 		{Name: "mytool_darwin_amd64.tar.gz", BrowserDownloadURL: "http://darwin-amd64"},
 	}
-	got := selectAsset(assets)
+	got, _ := selectAsset(assets, "")
 	if got == "" {
 		t.Error("selectAsset returned empty string")
 	}
