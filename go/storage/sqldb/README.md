@@ -28,3 +28,6 @@ switch on one connection under 5000 ms, closes it, and returns a pool
 whose every connection carries `BusyTimeout`, so ordinary statements keep
 the caller's bound. `Migrate` is setup too: it runs on one pooled
 connection whose timeout it raises to at least 5000 ms, then restores.
+Migration versions need not be contiguous; they apply in ascending order.
+Each version takes the write lock before checking whether it is applied, so
+processes migrating one file at once run each version exactly once.
