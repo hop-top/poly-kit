@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -252,6 +253,40 @@ func TestAliasCmd_Delete(t *testing.T) {
 
 	_, ok := store.Get("d")
 	assert.False(t, ok)
+}
+
+// aliasDoc decodes the one document alias add/delete render.
+type aliasDoc struct {
+	Alias  string `json:"alias"`
+	Target string `json:"target"`
+	Action string `json:"action"`
+}
+
+func runAliasJSON(t *testing.T, store *alias.Store, args ...string) aliasDoc {
+	t.Helper()
+	r := root()
+	r.Cmd.AddCommand(r.AliasCmd(store))
+	var buf bytes.Buffer
+	r.Cmd.SetOut(&buf)
+	r.Cmd.SetArgs(append(args, "--format", "json"))
+	require.NoError(t, r.Execute(t.Context()))
+	var doc aliasDoc
+	require.NoError(t, json.Unmarshal(buf.Bytes(), &doc), "stdout: %q", buf.String())
+	return doc
+}
+
+func TestAliasCmd_AddJSON(t *testing.T) {
+	store := alias.NewStore(filepath.Join(t.TempDir(), "aliases.yaml"))
+	doc := runAliasJSON(t, store, "alias", "add", "d", "deploy", "prod")
+	assert.Equal(t, aliasDoc{Alias: "d", Target: "deploy prod", Action: "added"}, doc)
+}
+
+func TestAliasCmd_DeleteJSON(t *testing.T) {
+	store := alias.NewStore(filepath.Join(t.TempDir(), "aliases.yaml"))
+	require.NoError(t, store.Set("d", "deploy"))
+	require.NoError(t, store.Save())
+	doc := runAliasJSON(t, store, "alias", "delete", "d")
+	assert.Equal(t, aliasDoc{Alias: "d", Target: "deploy", Action: "deleted"}, doc)
 }
 
 // TestAliasCmd_DeleteRemoveAlias verifies the legacy "remove" verb
