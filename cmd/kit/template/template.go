@@ -38,7 +38,7 @@ type row struct {
 	KitVersion  string `json:"kit_version" yaml:"kit_version" table:"Kit_Version,priority=7"`
 }
 
-func listCmd(_ *cli.Root) *cobra.Command {
+func listCmd(root *cli.Root) *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "list",
@@ -65,19 +65,22 @@ func listCmd(_ *cli.Root) *cobra.Command {
 				rows = append(rows, row{Name: n, Description: m.Description, KitVersion: m.KitVersion})
 			}
 
+			if f := cli.ActiveFormat(cmd, root.Viper); f != output.Table {
+				return output.Dispatch(cmd, root.Viper, rows)
+			}
 			if asJSON {
 				return json.NewEncoder(cmd.OutOrStdout()).Encode(rows)
 			}
 			return output.Render(cmd.OutOrStdout(), output.Table, rows)
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output as JSON")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output as JSON (same as --format json)")
 	cli.SetSideEffect(cmd, cli.SideEffectRead)
 	cli.SetIdempotency(cmd, cli.IdempotencyYes)
 	return cmd
 }
 
-func showCmd(_ *cli.Root) *cobra.Command {
+func showCmd(root *cli.Root) *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "show <name>",
@@ -104,13 +107,16 @@ func showCmd(_ *cli.Root) *cobra.Command {
 				return err
 			}
 
+			if f := cli.ActiveFormat(cmd, root.Viper); f != output.Table {
+				return output.Dispatch(cmd, root.Viper, m)
+			}
 			if asJSON {
 				return json.NewEncoder(cmd.OutOrStdout()).Encode(m)
 			}
 			return renderManifest(cmd.OutOrStdout(), m)
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output as JSON")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output as JSON (same as --format json)")
 	cli.SetSideEffect(cmd, cli.SideEffectRead)
 	cli.SetIdempotency(cmd, cli.IdempotencyYes)
 	return cmd

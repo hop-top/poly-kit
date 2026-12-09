@@ -257,7 +257,7 @@ mode:
 | `env`    | `KIT_TELEMETRY_CONSENT` was set in the environment.                    |
 | `config` | A default was applied (non-TTY auto-deny, or seeded config).           |
 
-`--format json` and `--format yaml` are available for scripting.
+`--format json` and `--format yaml` are available for scripting, on `status` and on the write verbs (`enable`, `disable`, `reset`), which render the consent now in effect and the `action` taken.
 
 ## See also
 

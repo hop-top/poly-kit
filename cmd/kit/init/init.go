@@ -25,6 +25,12 @@ import (
 	tmpl "hop.top/kit/internal/template"
 )
 
+// newPromptWizard returns the interactive wizard. Prompts are not
+// results: they go to stderr so stdout carries only the summary.
+func newPromptWizard() Wizarder {
+	return NewTTYWizard(os.Stdin, os.Stderr)
+}
+
 // InitCmd builds the `kit init` cobra command.
 //
 // root may be nil. Tests and downstream callers that drive the cobra
@@ -207,7 +213,7 @@ func InitCmd(root *cli.Root) *cobra.Command {
 			// 5. Wizard only spins up for interactive (non-yes) runs.
 			var wizard Wizarder
 			if !yesFlag {
-				wizard = NewTTYWizard(os.Stdin, os.Stdout)
+				wizard = newPromptWizard()
 			}
 
 			inputs, err := Gather(ctx, args, flagset, manifest, defaults, wizard)

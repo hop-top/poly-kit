@@ -20,6 +20,7 @@ import (
 	"github.com/spf13/cobra"
 	"hop.top/kit/go/console/cli"
 	kitlog "hop.top/kit/go/console/log"
+	"hop.top/kit/go/console/output"
 	"hop.top/kit/go/runtime/sideeffect"
 	"hop.top/kit/go/runtime/sideeffect/dryrun"
 	"hop.top/kit/go/runtime/sideeffect/real"
@@ -33,6 +34,16 @@ type symlinkOpts struct {
 	name   string
 	dir    string
 	force  bool
+}
+
+// symlinkResult is the document `kit symlink` renders under a
+// structured --format: the link, what it points at, and which branch
+// installLink took (created, unchanged or replaced).
+type symlinkResult struct {
+	Link   string `json:"link"              yaml:"link"`
+	Target string `json:"target"            yaml:"target"`
+	Result string `json:"result"            yaml:"result"`
+	DryRun bool   `json:"dry_run,omitempty" yaml:"dry_run,omitempty"`
 }
 
 // symlinkCmd builds the `kit symlink` subcommand.
@@ -97,6 +108,14 @@ link or shim with a different target is refused unless --force.`,
 			}
 
 			out := cmd.OutOrStdout()
+			if cli.ActiveFormat(cmd, root.Viper) != output.Table {
+				return output.Dispatch(cmd, root.Viper, symlinkResult{
+					Link:   linkPath,
+					Target: opts.target,
+					Result: result.String(),
+					DryRun: sideeffect.IsDryRun(cmd.Context()),
+				})
+			}
 			switch result {
 			case linkResultCreated:
 				fmt.Fprintf(out, "linked %s -> %s\n", linkPath, opts.target)
