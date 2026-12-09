@@ -2,7 +2,7 @@
 
 ## What it answers
 
-A `job.Service` on SQLite: one `jobs` table, atomic FIFO claim, priority ordering, backoff scheduling, stale-claim release. No server, pure Go. Wrong package when several worker hosts share one queue (use a server-backed engine: `temporal`, `hatchet`, `restate`).
+A `job.Service` on SQLite: one `jobs` table, atomic FIFO claim (one winner per job across processes sharing the file), priority ordering, backoff scheduling, stale-claim release. No server, pure Go. Wrong package when several worker hosts share one queue (use a server-backed engine: `temporal`, `hatchet`, `restate`).
 
 ## Use it when
 
