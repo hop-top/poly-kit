@@ -15,15 +15,6 @@ type aliasEntry struct {
 	Target string `table:"TARGET" json:"target" yaml:"target"`
 }
 
-// aliasChange is the document alias add and delete render: the entry
-// affected, as aliasEntry names its fields, plus the action taken. The
-// action stays out of the table, so human output is the entry alone.
-type aliasChange struct {
-	Alias  string `table:"ALIAS"  json:"alias"  yaml:"alias"`
-	Target string `table:"TARGET" json:"target" yaml:"target"`
-	Action string `json:"action" yaml:"action"`
-}
-
 // aliasSchemaVersion versions the aliasEntry shape the alias commands
 // render: a list of entries for the listings, the one entry affected
 // for add and delete.
@@ -162,11 +153,11 @@ func (r *Root) aliasAddCmd(store *alias.Store) *cobra.Command {
 			if err := store.Save(); err != nil {
 				return err
 			}
-			return output.Dispatch(cmd, r.Viper, aliasChange{Alias: name, Target: target, Action: "added"})
+			return output.Dispatch(cmd, r.Viper, aliasEntry{Alias: name, Target: target})
 		},
 	}
 	SetSideEffect(cmd, SideEffectWriteLocal)
-	_ = SetOutputSchema(cmd, OutputSchema{Type: &aliasChange{}, Version: aliasSchemaVersion})
+	_ = SetOutputSchema(cmd, OutputSchema{Type: &aliasEntry{}, Version: aliasSchemaVersion})
 	return cmd
 }
 
@@ -201,10 +192,10 @@ func (r *Root) aliasRemoveCmd(store *alias.Store) *cobra.Command {
 			if err := store.Save(); err != nil {
 				return err
 			}
-			return output.Dispatch(cmd, r.Viper, aliasChange{Alias: name, Target: target, Action: "deleted"})
+			return output.Dispatch(cmd, r.Viper, aliasEntry{Alias: name, Target: target})
 		},
 	}
 	SetSideEffect(cmd, SideEffectWriteLocal)
-	_ = SetOutputSchema(cmd, OutputSchema{Type: &aliasChange{}, Version: aliasSchemaVersion})
+	_ = SetOutputSchema(cmd, OutputSchema{Type: &aliasEntry{}, Version: aliasSchemaVersion})
 	return cmd
 }

@@ -255,11 +255,11 @@ func TestAliasCmd_Delete(t *testing.T) {
 	assert.False(t, ok)
 }
 
-// aliasDoc decodes the one document alias add/delete render.
+// aliasDoc decodes the one entry document alias add/delete render,
+// the shape contracts/cli-root-v1 pins.
 type aliasDoc struct {
 	Alias  string `json:"alias"`
 	Target string `json:"target"`
-	Action string `json:"action"`
 }
 
 func runAliasJSON(t *testing.T, store *alias.Store, args ...string) aliasDoc {
@@ -278,7 +278,7 @@ func runAliasJSON(t *testing.T, store *alias.Store, args ...string) aliasDoc {
 func TestAliasCmd_AddJSON(t *testing.T) {
 	store := alias.NewStore(filepath.Join(t.TempDir(), "aliases.yaml"))
 	doc := runAliasJSON(t, store, "alias", "add", "d", "deploy", "prod")
-	assert.Equal(t, aliasDoc{Alias: "d", Target: "deploy prod", Action: "added"}, doc)
+	assert.Equal(t, aliasDoc{Alias: "d", Target: "deploy prod"}, doc)
 }
 
 func TestAliasCmd_DeleteJSON(t *testing.T) {
@@ -286,7 +286,7 @@ func TestAliasCmd_DeleteJSON(t *testing.T) {
 	require.NoError(t, store.Set("d", "deploy"))
 	require.NoError(t, store.Save())
 	doc := runAliasJSON(t, store, "alias", "delete", "d")
-	assert.Equal(t, aliasDoc{Alias: "d", Target: "deploy", Action: "deleted"}, doc)
+	assert.Equal(t, aliasDoc{Alias: "d", Target: "deploy"}, doc)
 }
 
 // TestAliasCmd_DeleteRemoveAlias verifies the legacy "remove" verb
