@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	celgo "cel.dev/cel-go/cel"
+	"cel.dev/cel-go/ext"
 )
 
 // Evaluator compiles + evaluates CEL boolean expressions against the
@@ -35,6 +36,7 @@ func New() (*Evaluator, error) {
 		celgo.Variable("payload", celgo.MapType(celgo.StringType, celgo.DynType)),
 		celgo.Variable("stage", celgo.MapType(celgo.StringType, celgo.DynType)),
 		celgo.Variable("entity", celgo.MapType(celgo.StringType, celgo.DynType)),
+		ext.Lists(),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("policy/cel: env: %w", err)
