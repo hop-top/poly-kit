@@ -38,7 +38,7 @@ func listCmd(_ Config) *cobra.Command {
 			sort.SliceStable(rows, func(i, j int) bool {
 				return rows[i].Scope < rows[j].Scope
 			})
-			format := viper.GetString("format")
+			format := kitcli.ActiveFormat(cmd, viper.GetViper())
 			if format == "" {
 				format = output.Table
 			}

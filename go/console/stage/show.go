@@ -40,7 +40,7 @@ When the scope has no stage set, prints "stage: active (default)".`,
 			if err != nil {
 				return err
 			}
-			format := viper.GetString("format")
+			format := kitcli.ActiveFormat(cmd, viper.GetViper())
 			if format == "" {
 				format = output.Table
 			}

@@ -13,6 +13,11 @@ import (
 // flag default, else table), so a command that renders one format
 // itself and hands the rest to Dispatch makes the choice Dispatch
 // would.
+//
+// This is the one accessor for the resolved format. --format is bound
+// to the root's viper, so reading viper.GetString("format") from the
+// global viper returns nothing under a kit root; always go through
+// ActiveFormat. v may be nil or any viper: the flag on cmd wins.
 func ActiveFormat(cmd *cobra.Command, v *viper.Viper) output.Format {
 	pf := formatFlagOf(cmd)
 	switch {

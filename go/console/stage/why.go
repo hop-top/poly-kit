@@ -52,7 +52,7 @@ only, so it works without a bus connection.`,
 				Stage: string(st.Stage),
 				Rules: rules,
 			}
-			format := viper.GetString("format")
+			format := kitcli.ActiveFormat(cmd, viper.GetViper())
 			if format == "" {
 				format = output.Table
 			}
