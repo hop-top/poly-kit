@@ -97,6 +97,26 @@ func runMint(cmd *cobra.Command, _ []string) error {
 			Message: fmt.Sprintf("mint: %v", err), ExitCode: 1}
 	}
 
+	if cli.ActiveFormat(cmd, viper.GetViper()) != output.Table {
+		// The list row for the new claim, plus the secret token (once,
+		// as in the table output) and the action taken.
+		doc := mintRow{
+			TokenID:   claim.TokenID,
+			TokenSHA:  hex.EncodeToString(claim.TokenSHA256),
+			Tenant:    claim.Tenant,
+			Scopes:    claim.Scopes,
+			TierMax:   claim.TierMax,
+			Status:    "active",
+			CreatedAt: claim.CreatedAt.Format(time.RFC3339),
+			Token:     token,
+			Action:    "minted",
+		}
+		if !claim.ExpiresAt.IsZero() {
+			doc.ExpiresAt = claim.ExpiresAt.Format(time.RFC3339)
+		}
+		return output.Dispatch(cmd, viper.GetViper(), doc)
+	}
+
 	fmt.Fprintln(cmd.OutOrStdout(), "Token (copy now — it cannot be recovered):")
 	fmt.Fprintln(cmd.OutOrStdout(), "")
 	fmt.Fprintln(cmd.OutOrStdout(), "  "+token)
@@ -122,6 +142,31 @@ type claimRow struct {
 	TierMax   int      `table:"TIER_MAX"     json:"tier_max"     yaml:"tier_max"`
 	Status    string   `table:"STATUS"       json:"status"       yaml:"status"`
 	CreatedAt string   `table:"CREATED_AT"   json:"created_at"   yaml:"created_at"`
+}
+
+// mintRow is the document `token mint` renders under a structured
+// --format: the claimRow columns of the new claim, the token itself
+// (shown once, as in the table output), its expiry when set, and the
+// action.
+type mintRow struct {
+	TokenID   string   `json:"token_id"             yaml:"token_id"`
+	TokenSHA  string   `json:"token_sha256"         yaml:"token_sha256"`
+	Tenant    string   `json:"tenant"               yaml:"tenant"`
+	Scopes    []string `json:"scopes"               yaml:"scopes"`
+	TierMax   int      `json:"tier_max"             yaml:"tier_max"`
+	Status    string   `json:"status"               yaml:"status"`
+	CreatedAt string   `json:"created_at"           yaml:"created_at"`
+	ExpiresAt string   `json:"expires_at,omitempty" yaml:"expires_at,omitempty"`
+	Token     string   `json:"token"                yaml:"token"`
+	Action    string   `json:"action"               yaml:"action"`
+}
+
+// revokeRow is the document `token revoke` renders under a structured
+// --format.
+type revokeRow struct {
+	TokenID string `json:"token_id" yaml:"token_id"`
+	Status  string `json:"status"   yaml:"status"`
+	Action  string `json:"action"   yaml:"action"`
 }
 
 func listCmd() *cobra.Command {
@@ -215,6 +260,10 @@ func runRevoke(cmd *cobra.Command, args []string) error {
 	if err := store.Revoke(cmd.Context(), id); err != nil {
 		return &output.Error{Code: svc.CodeSvcInternal,
 			Message: fmt.Sprintf("revoke: %v", err), ExitCode: 1}
+	}
+	if cli.ActiveFormat(cmd, viper.GetViper()) != output.Table {
+		return output.Dispatch(cmd, viper.GetViper(),
+			revokeRow{TokenID: id, Status: "revoked", Action: "revoked"})
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "revoked %s\n", id)
 	return nil

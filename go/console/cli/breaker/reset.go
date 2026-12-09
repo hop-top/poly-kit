@@ -4,7 +4,9 @@ import (
 	"errors"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 	kitcli "hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/output"
 
 	bpkg "hop.top/kit/go/core/breaker"
 )
@@ -31,7 +33,15 @@ func resetCmd() *cobra.Command {
 				if kitcli.IsDryRun(cmd) {
 					return planReset(cmd, bpkg.List())
 				}
+				bs := bpkg.List()
 				bpkg.ResetAll()
+				if structured(cmd) {
+					rows := make([]resetRow, 0, len(bs))
+					for _, b := range bs {
+						rows = append(rows, newResetRow(b))
+					}
+					return output.Dispatch(cmd, viper.GetViper(), rows)
+				}
 				cmd.Println("reset all breakers")
 				return nil
 			case len(args) == 1:
@@ -43,6 +53,9 @@ func resetCmd() *cobra.Command {
 					return planReset(cmd, []bpkg.Breaker{b})
 				}
 				b.Reset()
+				if structured(cmd) {
+					return output.Dispatch(cmd, viper.GetViper(), newResetRow(b))
+				}
 				cmd.Printf("reset breaker %q\n", b.Name())
 				return nil
 			default:
@@ -55,6 +68,28 @@ func resetCmd() *cobra.Command {
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWrite)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyYes)
 	return cmd
+}
+
+// resetRow is one breaker after reset: the list row for it, plus the
+// action taken.
+type resetRow struct {
+	Name       string `table:"NAME"   json:"name"        yaml:"name"`
+	State      string `table:"STATE"  json:"state"       yaml:"state"`
+	Trips      uint64 `table:"TRIPS"  json:"trips"       yaml:"trips"`
+	LastReason string `table:"REASON" json:"last_reason" yaml:"last_reason"`
+	Action     string `table:"-"      json:"action"      yaml:"action"`
+}
+
+func newResetRow(b bpkg.Breaker) resetRow {
+	s := b.Stats()
+	return resetRow{Name: b.Name(), State: b.State().String(), Trips: s.Trips,
+		LastReason: s.LastTripReason, Action: "reset"}
+}
+
+// structured reports whether the active --format asks for a document
+// rather than the human line.
+func structured(cmd *cobra.Command) bool {
+	return kitcli.ActiveFormat(cmd, viper.GetViper()) != output.Table
 }
 
 // planReset is breaker reset under --dry-run: one effect per breaker

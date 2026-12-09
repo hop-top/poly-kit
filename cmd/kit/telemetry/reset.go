@@ -74,12 +74,20 @@ also applies; both gates compose.`,
 						Detail: "rotate the anonymous installation id"},
 				}})
 			}
-			return runReset(
-				cmd.Context(),
-				cmd.InOrStdin(),
-				cmd.OutOrStdout(),
-				yes,
-			)
+			if !structuredFormat(cmd) {
+				return runReset(
+					cmd.Context(),
+					cmd.InOrStdin(),
+					cmd.OutOrStdout(),
+					yes,
+				)
+			}
+			// The prompt goes to stderr so stdout holds the document alone.
+			doc, err := applyReset(cmd.Context(), cmd.InOrStdin(), cmd.ErrOrStderr(), yes)
+			if err != nil {
+				return err
+			}
+			return renderChange(cmd, doc)
 		},
 	}
 	cmd.Flags().BoolVar(&yes, "yes", false,
@@ -106,18 +114,32 @@ also applies; both gates compose.`,
 // Rotate retries from scratch. We surface the Rotate error verbatim
 // so the operator can diagnose the underlying I/O issue.
 func runReset(ctx context.Context, stdin io.Reader, stdout io.Writer, autoConfirm bool) error {
+	doc, err := applyReset(ctx, stdin, stdout, autoConfirm)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(stdout,
+		"Telemetry reset complete.\n  Consent: cleared (state=unknown)\n  Install ID: rotated to %s\n  Next interactive run will re-prompt.\n",
+		doc.Identity.InstallationID,
+	)
+	return nil
+}
+
+// applyReset runs steps 1-3 of runReset, prompting on prompt, and
+// returns the cleared consent and the new identity.
+func applyReset(ctx context.Context, stdin io.Reader, prompt io.Writer, autoConfirm bool) (consentChange, error) {
 	if !autoConfirm {
-		if !confirmReset(stdin, stdout) {
-			return fmt.Errorf("reset aborted")
+		if !confirmReset(stdin, prompt) {
+			return consentChange{}, fmt.Errorf("reset aborted")
 		}
 	}
 
 	store, err := consent.NewFileStore()
 	if err != nil {
-		return fmt.Errorf("reset: open consent store: %w", err)
+		return consentChange{}, fmt.Errorf("reset: open consent store: %w", err)
 	}
 	if err := store.Clear(ctx); err != nil {
-		return fmt.Errorf("reset: clear consent: %w", err)
+		return consentChange{}, fmt.Errorf("reset: clear consent: %w", err)
 	}
 
 	newID, err := runtimetel.Rotate()
@@ -126,14 +148,16 @@ func runReset(ctx context.Context, stdin io.Reader, stdout io.Writer, autoConfir
 		// untouched. The error message names the partial state so the
 		// operator knows what to expect on the next `kit telemetry
 		// status` read and that a re-run is safe.
-		return fmt.Errorf("reset: rotate install_id (consent already cleared; safe to re-run): %w", err)
+		return consentChange{}, fmt.Errorf("reset: rotate install_id (consent already cleared; safe to re-run): %w", err)
 	}
 
-	fmt.Fprintf(stdout,
-		"Telemetry reset complete.\n  Consent: cleared (state=unknown)\n  Install ID: rotated to %s\n  Next interactive run will re-prompt.\n",
-		newID,
-	)
-	return nil
+	identity := identityInfo()
+	identity.InstallationID = newID
+	return consentChange{
+		Consent:  consentInfo(consent.Decision{State: consent.StateUnknown}),
+		Identity: &identity,
+		Action:   "reset",
+	}, nil
 }
 
 // confirmReset renders the y/N prompt and reads one line from stdin.

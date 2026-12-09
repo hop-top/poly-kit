@@ -53,20 +53,42 @@ override the write, so we surface the conflict instead.`,
 			"kit/idempotent":  "yes",
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return runEnable(cmd.Context(), cmd.OutOrStdout(), cli.IsDryRun(cmd))
+			if !structuredFormat(cmd) {
+				return runEnable(cmd.Context(), cmd.OutOrStdout(), cli.IsDryRun(cmd))
+			}
+			doc, err := applyEnable(cmd.Context(), cli.IsDryRun(cmd))
+			if err != nil {
+				return err
+			}
+			return renderChange(cmd, doc)
 		},
 	}
 }
 
-// runEnable is the testable core. dryRun=true short-circuits before any
-// store mutation so the env-block precedence check still runs but the
-// "would write" path produces no side effects.
+// runEnable is the table-format path: applyEnable, then the prose
+// confirmation. dryRun=true short-circuits before any store mutation
+// so the env-block precedence check still runs but the "would write"
+// path produces no side effects.
 func runEnable(ctx context.Context, stdout io.Writer, dryRun bool) error {
+	if _, err := applyEnable(ctx, dryRun); err != nil {
+		return err
+	}
+	if dryRun {
+		_, _ = fmt.Fprintln(stdout, "dry-run: would persist consent state=granted source=flag")
+		return nil
+	}
+	_, _ = fmt.Fprintln(stdout, "Telemetry enabled. Run `kit telemetry status` to verify.")
+	return nil
+}
+
+// applyEnable persists the granted decision (unless dryRun) and
+// returns the decision written, or the one that would be.
+func applyEnable(ctx context.Context, dryRun bool) (consentChange, error) {
 	// 1. Env kill switches FIRST. Writing a granted state that the
 	//    resolver would immediately mask is worse than a clear refusal:
 	//    the operator would think they opted in and quietly emit nothing.
 	if envName, blocked := consentEnvBlocked(); blocked {
-		return fmt.Errorf("telemetry enable refused: %s blocks consent grants. Unset it and re-run", envName)
+		return consentChange{}, fmt.Errorf("telemetry enable refused: %s blocks consent grants. Unset it and re-run", envName)
 	}
 
 	d := consent.Decision{
@@ -75,22 +97,19 @@ func runEnable(ctx context.Context, stdout io.Writer, dryRun bool) error {
 		PromptVersion:  PromptVersion,
 		DecisionSource: consent.SourceFlag,
 	}
-
+	change := consentChange{Consent: consentInfo(d), Action: "enable", DryRun: dryRun}
 	if dryRun {
-		_, _ = fmt.Fprintln(stdout, "dry-run: would persist consent state=granted source=flag")
-		return nil
+		return change, nil
 	}
 
 	store, err := consent.NewFileStore()
 	if err != nil {
-		return fmt.Errorf("enable: open consent store: %w", err)
+		return change, fmt.Errorf("enable: open consent store: %w", err)
 	}
 	if err := store.Set(ctx, d); err != nil {
-		return fmt.Errorf("enable: persist decision: %w", err)
+		return change, fmt.Errorf("enable: persist decision: %w", err)
 	}
-
-	_, _ = fmt.Fprintln(stdout, "Telemetry enabled. Run `kit telemetry status` to verify.")
-	return nil
+	return change, nil
 }
 
 // consentEnvBlocked returns (envName, true) when the current env would

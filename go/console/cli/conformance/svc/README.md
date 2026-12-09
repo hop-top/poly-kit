@@ -42,7 +42,10 @@ if errors.As(err, &cliErr) {
 - `service start` prints one JSON line on stdout at startup: `port`, `pid`,
   `version`, `scenarios_loaded`; shuts down on context cancel with a 30s grace
 - `token mint` prints the plaintext token once; `token list` shows
-  `token_id`, sha256 prefix and scopes, never plaintext
+  `token_id`, sha256 prefix and scopes, never plaintext; under
+  `--format json|yaml` `token mint` renders one document (the claim's
+  list columns, `expires_at` when set, `token`, `action`) and
+  `token revoke` renders `token_id`, `status`, `action`
 - Exit codes: 2 missing required flag, 1 store, judges config or listen failure
 - All leaves are exempt from Layer-A validation; `service start` is annotated
   side effect `write`, idempotent `no`

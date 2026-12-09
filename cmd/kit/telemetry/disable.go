@@ -44,33 +44,52 @@ denial on top of them is harmless and survives env changes.`,
 			"kit/idempotent":  "yes",
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return runDisable(cmd.Context(), cmd.OutOrStdout(), cli.IsDryRun(cmd))
+			if !structuredFormat(cmd) {
+				return runDisable(cmd.Context(), cmd.OutOrStdout(), cli.IsDryRun(cmd))
+			}
+			doc, err := applyDisable(cmd.Context(), cli.IsDryRun(cmd))
+			if err != nil {
+				return err
+			}
+			return renderChange(cmd, doc)
 		},
 	}
 }
 
-// runDisable is the testable core. dryRun=true skips the store write.
+// runDisable is the table-format path: applyDisable, then the prose
+// confirmation. dryRun=true skips the store write.
 func runDisable(ctx context.Context, stdout io.Writer, dryRun bool) error {
+	if _, err := applyDisable(ctx, dryRun); err != nil {
+		return err
+	}
+	if dryRun {
+		_, _ = fmt.Fprintln(stdout, "dry-run: would persist consent state=denied source=flag")
+		return nil
+	}
+	_, _ = fmt.Fprintln(stdout, "Telemetry disabled. Run `kit telemetry status` to verify.")
+	return nil
+}
+
+// applyDisable persists the denied decision (unless dryRun) and
+// returns the decision written, or the one that would be.
+func applyDisable(ctx context.Context, dryRun bool) (consentChange, error) {
 	d := consent.Decision{
 		State:          consent.StateDenied,
 		DecidedAt:      time.Now().UTC(),
 		PromptVersion:  PromptVersion,
 		DecisionSource: consent.SourceFlag,
 	}
-
+	change := consentChange{Consent: consentInfo(d), Action: "disable", DryRun: dryRun}
 	if dryRun {
-		_, _ = fmt.Fprintln(stdout, "dry-run: would persist consent state=denied source=flag")
-		return nil
+		return change, nil
 	}
 
 	store, err := consent.NewFileStore()
 	if err != nil {
-		return fmt.Errorf("disable: open consent store: %w", err)
+		return change, fmt.Errorf("disable: open consent store: %w", err)
 	}
 	if err := store.Set(ctx, d); err != nil {
-		return fmt.Errorf("disable: persist decision: %w", err)
+		return change, fmt.Errorf("disable: persist decision: %w", err)
 	}
-
-	_, _ = fmt.Fprintln(stdout, "Telemetry disabled. Run `kit telemetry status` to verify.")
-	return nil
+	return change, nil
 }

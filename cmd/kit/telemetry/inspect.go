@@ -115,12 +115,13 @@ Flags:
 Output:
   When the spool is empty (the common case for a healthy adopter),
   inspect prints an informational message and exits 0 — the empty
-  state IS the audit result.
+  state IS the audit result. Under --format json or yaml the message
+  goes to stderr and stdout stays empty (a valid, empty JSONL stream).
 
 Format:
-  Always JSONL. The kit-wide --format flag is ignored: each event is
-  an arbitrary JSON object whose schema depends on its Kind, which
-  does not tabularize well. JSON consumers can parse line-by-line.`,
+  Always JSONL. The kit-wide --format flag does not reshape it: each
+  event is an arbitrary JSON object whose schema depends on its Kind,
+  which does not tabularize well. JSON consumers can parse line-by-line.`,
 		Args: cobra.NoArgs,
 		Annotations: map[string]string{
 			"kit/side-effect": "read",
@@ -134,7 +135,13 @@ Format:
 			if n <= 0 {
 				n = inspectDefaultN
 			}
-			return runInspect(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), n)
+			// Under a structured --format the empty-state notice goes
+			// to stderr: stdout stays a (possibly empty) JSONL stream.
+			notice := cmd.OutOrStdout()
+			if structuredFormat(cmd) {
+				notice = cmd.ErrOrStderr()
+			}
+			return inspectTo(cmd.Context(), cmd.OutOrStdout(), notice, cmd.ErrOrStderr(), n)
 		},
 	}
 	c.Flags().IntVar(&lastN, "last", 0,
@@ -162,6 +169,12 @@ Format:
 //     v1 emits in the order it walked: newest first. Tests assert
 //     this contract.
 func runInspect(ctx context.Context, stdout, stderr io.Writer, n int) error {
+	return inspectTo(ctx, stdout, stdout, stderr, n)
+}
+
+// inspectTo is runInspect with the empty-state notice routed to
+// notice, so a structured --format keeps stdout free of prose.
+func inspectTo(ctx context.Context, stdout, notice, stderr io.Writer, n int) error {
 	spoolDir, err := inspectSpoolDirPath()
 	if err != nil {
 		return fmt.Errorf("inspect: resolve spool dir: %w", err)
@@ -172,7 +185,7 @@ func runInspect(ctx context.Context, stdout, stderr io.Writer, n int) error {
 		return fmt.Errorf("inspect: list spool: %w", err)
 	}
 	if len(files) == 0 {
-		_, _ = fmt.Fprintln(stdout,
+		_, _ = fmt.Fprintln(notice,
 			"No spooled telemetry events. The sink is flushing successfully "+
 				"or telemetry is disabled.")
 		return nil
@@ -183,7 +196,7 @@ func runInspect(ctx context.Context, stdout, stderr io.Writer, n int) error {
 		return fmt.Errorf("inspect: read events: %w", err)
 	}
 	if len(events) == 0 {
-		_, _ = fmt.Fprintln(stdout,
+		_, _ = fmt.Fprintln(notice,
 			"Spool directory exists but contains no readable events.")
 		return nil
 	}
