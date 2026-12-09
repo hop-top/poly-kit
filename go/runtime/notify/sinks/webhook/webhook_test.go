@@ -317,7 +317,7 @@ func TestDrain_ErrorsOmitURL(t *testing.T) {
 		t.Parallel()
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		err := webhooksink.New(base + "/hooks/" + token).Drain(ctx, newEvent())
+		err := webhooksink.New(base+"/hooks/"+token).Drain(ctx, newEvent())
 		require.Error(t, err)
 		assert.ErrorIs(t, err, context.Canceled)
 		assert.NotContains(t, err.Error(), "T0KEN")

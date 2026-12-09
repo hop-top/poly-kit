@@ -38,7 +38,7 @@ func stallServer(t *testing.T, greet bool) (host string, port int) {
 	return "127.0.0.1", a.Port
 }
 
-func sendWithin(t *testing.T, m emailsink.Mailer, ctx context.Context, limit time.Duration) (error, time.Duration) {
+func sendWithin(t *testing.T, m emailsink.Mailer, ctx context.Context, limit time.Duration) (time.Duration, error) {
 	t.Helper()
 	msg := emailsink.Message{From: "a@b.io", To: []string{"c@d.io"}, Subject: "x", Body: "y"}
 	start := time.Now()
@@ -46,10 +46,10 @@ func sendWithin(t *testing.T, m emailsink.Mailer, ctx context.Context, limit tim
 	go func() { res <- m.Send(ctx, msg) }()
 	select {
 	case err := <-res:
-		return err, time.Since(start)
+		return time.Since(start), err
 	case <-time.After(limit):
 		t.Fatalf("Send still blocked after %v: ctx deadline not applied to the conversation", limit)
-		return nil, 0
+		return 0, nil
 	}
 }
 
@@ -62,7 +62,7 @@ func TestSMTPMailer_StalledServer_ReturnsAtDeadline(t *testing.T) {
 			m := emailsink.NewSMTPMailer(host, port)
 			ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 			defer cancel()
-			err, took := sendWithin(t, m, ctx, 5*time.Second)
+			took, err := sendWithin(t, m, ctx, 5*time.Second)
 			if err == nil {
 				t.Fatal("expected error from stalled server")
 			}
@@ -82,7 +82,7 @@ func TestSMTPMailer_CancelWithoutDeadline_Unblocks(t *testing.T) {
 	m := emailsink.NewSMTPMailer(host, port)
 	ctx, cancel := context.WithCancel(t.Context())
 	time.AfterFunc(200*time.Millisecond, cancel)
-	err, _ := sendWithin(t, m, ctx, 5*time.Second)
+	_, err := sendWithin(t, m, ctx, 5*time.Second)
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v; want errors.Is(Canceled)", err)
 	}
