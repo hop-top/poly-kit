@@ -39,6 +39,10 @@ return output.Dispatch(cmd, v, data)
   `CONSENT_REFUSED` 7 and `PREREQUISITE` 70. Constructor table and
   `errors.Is` semantics:
   [Errors](../../../docs/adopters/reference/output.md#errors).
+- The resolved format has one accessor for commands that branch on it:
+  `cli.ActiveFormat(cmd, v)`. `--format` is bound to the root's viper,
+  not the global one, so `viper.GetString("format")` returns nothing
+  under a kit root; `ActiveFormat` reads the flag off `cmd` first.
 - The cross-runtime fixtures in `sdk/tests/cross-lang/` compare column
   order re-parsed from each runtime's output, never raw bytes.
 

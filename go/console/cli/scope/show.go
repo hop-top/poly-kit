@@ -44,7 +44,7 @@ func showCmd() *cobra.Command {
 				Rules: rulesToRows(pol.Rules()),
 			}
 
-			format := viper.GetString("format")
+			format := kitcli.ActiveFormat(cmd, viper.GetViper())
 			if format == "" {
 				format = output.Table
 			}

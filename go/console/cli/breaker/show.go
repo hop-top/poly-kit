@@ -52,7 +52,7 @@ func showCmd() *cobra.Command {
 				Counters:       counters,
 			}
 
-			format := viper.GetString("format")
+			format := kitcli.ActiveFormat(cmd, viper.GetViper())
 			if format == "" || format == output.Table {
 				cmd.Printf("NAME:    %s\n", out.Name)
 				cmd.Printf("STATE:   %s\n", out.State)
