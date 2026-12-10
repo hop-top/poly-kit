@@ -2,6 +2,8 @@
 
 ## [0.5.0-beta.21](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.20...kit/v0.5.0-beta.21) (2026-12-10)
 
+The hop-top team is happy to announce Kit 0.5.0-beta.21. This release includes new features and bug fixes.
+
 
 ### ⚠ BREAKING CHANGES
 
@@ -74,6 +76,8 @@
 * **upgrade:** match binary name when selecting release asset ([f446499](https://github.com/hop-top/poly-kit/commit/f4464991906b807adda9492c2ef40cca059589de))
 * **upgrade:** structured result for upgrade command under --format json|yaml ([efbe09b](https://github.com/hop-top/poly-kit/commit/efbe09b197d7c40ab55da2478681828a61a1fe20))
 * **uxp:** rename run/resume --config to --cli-config ([b0c484e](https://github.com/hop-top/poly-kit/commit/b0c484ef4fdba36dee862055a2e11f6e836817b1))
+
+Full diff: [kit/v0.5.0-beta.20...kit/v0.5.0-beta.21](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.20...kit/v0.5.0-beta.21)
 
 ## [0.5.0-beta.20](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.19...kit/v0.5.0-beta.20) (2026-12-05)
 
