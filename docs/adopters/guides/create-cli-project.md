@@ -87,7 +87,7 @@ rulesets (no force-push or deletion on the default branch, `main` and
 `release/*`; pull request with code-owner review; Conventional Commits
 subjects) are applied from `hop-top/.github`. Private repos are skipped
 with a warning that prints the command to run once the repo is public.
-See [`templates/README.md`](../../../templates/README.md#branch-rulesets).
+See [`templates/branch-rulesets.md`](../../../templates/branch-rulesets.md).
 
 ### TS, Python or Rust scaffolds
 
