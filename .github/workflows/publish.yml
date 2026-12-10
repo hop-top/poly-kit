@@ -127,6 +127,40 @@ jobs:
           echo "::error::hop-top-kit ${version} did not build from the registry"
           exit 1
 
+  # Proves the released kit builds a project generated from its own cli-go
+  # template: the template at the tag pins the release it ships in, so the
+  # generated project must resolve and build against that release from the
+  # module proxy. The proxy can trail the tag push, so wait for it first.
+  # `kit/v` holds the `/` boundary like the goreleaser gate above.
+  template-pin-smoke:
+    needs: publish
+    if: startsWith(github.ref_name, 'kit/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Wait for the release on the module proxy
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="v${TAG#kit/v}"
+          for attempt in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://proxy.golang.org/hop.top/kit/@v/${version}.info")
+            [ "$code" = 200 ] && exit 0
+            echo "attempt ${attempt}: proxy answered ${code}; retrying in 30s"
+            sleep 30
+          done
+          echo "::error::hop.top/kit ${version} is not on the module proxy"
+          exit 1
+      - run: make check-template-builds-pin
+
   # Proves the skills a component ships reached its mirror: the shared
   # workflow above splits the component directory and pushes it, and
   # nothing else here would notice if a skill stopped arriving. For the

@@ -1,20 +1,43 @@
 #!/usr/bin/env bash
 #
 # check-template-builds.sh — build a project generated from the cli-go
-# template against the kit release the template pins.
+# template, in one of two modes.
 #
-# The template may only import kit API that exists in that release: the
-# generated project resolves hop.top/kit from the module proxy, with no
-# replace to this tree. `make check-template-kit-pin` holds the pin fresh;
-# this holds the template compatible with it.
+#   --source (default)  against this tree's own kit source: the generated
+#                       go.mod gets `replace hop.top/kit => <repo root>`,
+#                       as the cmd/kit/init e2e tests do.
+#   --pin               against the kit release the template pins, resolved
+#                       from the module proxy with no replace.
 #
-# The release PR bumps the pin to the release it is cutting, which the
-# proxy does not serve until the tag is pushed. Until then there is nothing
-# to resolve against and the check skips (exit 0, notice on stderr).
+# Why two modes. A kit release PR bumps the template's pin to the release
+# it cuts (release-please extra-files: templates/cli-go/ and its
+# internal/template/builtins/ copy), so a released kit vX always embeds a
+# template pinned to vX and consistent with it. The pin lags the source
+# only on the development branch between releases, so a template change
+# that uses new kit API cannot build against the old pin there. Every
+# change is therefore checked in --source mode: the template must build
+# against the kit it ships with. --pin runs where the pin is meaningful:
+# on the release PR and after the release is published (the publish
+# workflow), where it proves the published tag builds from the proxy.
 #
-# Usage: scripts/check-template-builds.sh
+# --pin skips (exit 0, notice on stderr) while the pin is a release the
+# proxy does not serve yet, as on the release PR before its tag is pushed.
+#
+# `make check-template-kit-pin` holds the pin fresh; this holds the
+# template compatible with the kit it ships with.
+#
+# Usage: scripts/check-template-builds.sh [--source | --pin]
 # Env:   PROXY (default https://proxy.golang.org)
 set -euo pipefail
+
+mode=source
+case "${1:-}" in
+  "" | --source) mode=source ;;
+  --pin) mode=pin ;;
+  *)
+    echo "usage: check-template-builds.sh [--source | --pin]" >&2
+    exit 2 ;;
+esac
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 proxy="${PROXY:-https://proxy.golang.org}"
@@ -26,16 +49,18 @@ if [ "$(printf '%s\n' "$pin" | grep -c .)" -ne 1 ]; then
   exit 1
 fi
 
-code="$(curl -s -o /dev/null -w '%{http_code}' "$proxy/hop.top/kit/@v/$pin.info")"
-case "$code" in
-  200) ;;
-  404 | 410)
-    echo "check-template-builds: skip: kit $pin is not on $proxy yet (release in flight)" >&2
-    exit 0 ;;
-  *)
-    echo "check-template-builds: $proxy answered $code for kit $pin" >&2
-    exit 1 ;;
-esac
+if [ "$mode" = pin ]; then
+  code="$(curl -s -o /dev/null -w '%{http_code}' "$proxy/hop.top/kit/@v/$pin.info")"
+  case "$code" in
+    200) ;;
+    404 | 410)
+      echo "check-template-builds: skip: kit $pin is not on $proxy yet (release in flight)" >&2
+      exit 0 ;;
+    *)
+      echo "check-template-builds: $proxy answered $code for kit $pin" >&2
+      exit 1 ;;
+  esac
+fi
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -67,12 +92,19 @@ gomodcache="$(go env GOMODCACHE)"
 
 cd "$tmp/out/demo"
 if grep -q '^[[:space:]]*replace\b' go.mod; then
-  echo "check-template-builds: generated go.mod carries a replace; it must build against the pin" >&2
+  echo "check-template-builds: generated go.mod carries a replace; the template must not ship one" >&2
   exit 1
+fi
+if [ "$mode" = source ]; then
+  go mod edit -replace "hop.top/kit=$root"
 fi
 
 export GOWORK=off GOFLAGS=-mod=mod GOMODCACHE="$gomodcache" GOPROXY="$proxy,direct"
 go mod tidy
 go build ./...
 go vet ./...
-echo "check-template-builds: generated project builds against kit $pin"
+if [ "$mode" = source ]; then
+  echo "check-template-builds: generated project builds against the kit source in $root"
+else
+  echo "check-template-builds: generated project builds against kit $pin"
+fi
