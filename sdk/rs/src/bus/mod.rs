@@ -16,9 +16,11 @@
 //!
 //! The Go package's `NetworkAdapter` (WebSocket peer relay,
 //! reconnect/backoff, star topology, auth handshake) is `network`,
-//! behind the `bus-network` feature; its stream semantics are not yet
-//! ported. The SQLite-backed adapter stays out. The plan and feature
-//! layout live in `docs/contributors/architecture/rust-bus-parity.md`.
+//! behind the `bus-network` feature, as a stream dialer too (resume,
+//! remote subscribe, outbox); a stream acceptor and acknowledged
+//! publishes are not ported. The SQLite-backed adapter stays out. The
+//! plan and feature layout live in
+//! `docs/contributors/architecture/rust-bus-parity.md`.
 //!
 //! See [`mem`] for sync dispatch, [`SharedBus`] for threads, draining
 //! close and re-entrancy, and [`async_dispatch`] for async subscribe,
@@ -68,7 +70,7 @@ pub mod sink;
 pub mod stream;
 pub mod topic;
 
-pub use adapter::{async_handler, Adapter, AsyncHandler, MemoryAdapter};
+pub use adapter::{async_handler, Adapter, AsyncHandler, MemoryAdapter, Observer};
 pub use async_dispatch::{MaybeSend, Spawn, Task, DEFAULT_MAX_ASYNC};
 pub use builder::{parse_topic, prefixed_topic_of, topic_of, TopicBuilder};
 pub use cloudevents::{CloudEvent, CloudEventError, FrameFormat};

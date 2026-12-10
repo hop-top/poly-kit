@@ -13,7 +13,7 @@
 
 use std::sync::Arc;
 
-use super::adapter::{Adapter, AsyncHandler};
+use super::adapter::{Adapter, AsyncHandler, Observer};
 use super::async_dispatch::Spawn;
 use super::context::Context;
 use super::event::Event;
@@ -99,6 +99,9 @@ impl Adapter for TeeBus {
     }
     fn unsubscribe(&self, id: SubscriptionId) -> bool {
         self.bus.unsubscribe(id)
+    }
+    fn observe_published(&self, observer: Observer) -> Option<SubscriptionId> {
+        self.bus.observe_published(observer)
     }
     /// Closes the wrapped bus, then every sink. Returns the bus error if
     /// any, else the first sink error; every sink is closed regardless.

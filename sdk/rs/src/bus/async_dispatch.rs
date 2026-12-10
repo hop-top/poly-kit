@@ -91,6 +91,7 @@ use super::event::Event;
 use super::mem::BusError;
 use super::mem::SubscriptionId;
 use super::shared::{Inner, Kind, SharedBus, Sub};
+use super::stream::{DeliveryMarker, StreamClient};
 
 /// The pool size when none is configured, or zero is: Go's
 /// `defaultMaxAsync`.
@@ -277,6 +278,17 @@ impl SharedBus {
     /// Launches the async handlers of one publish, in order, once its
     /// sync phase is over.
     pub(super) fn launch(&self, ctx: &Context, event: &Event, subs: Vec<Arc<Sub>>) {
+        // A delivery from a network link marks its context so a sync
+        // handler cannot wait on a reply only the link's reader could
+        // read. Async handlers run off that reader: they get the context
+        // without the marker, so their requests go through.
+        let cleared;
+        let ctx = if ctx.value::<DeliveryMarker>().is_some() {
+            cleared = StreamClient::clear_delivery(ctx);
+            &cleared
+        } else {
+            ctx
+        };
         for s in subs {
             let Kind::Async(spawner, handler) = &s.kind else {
                 continue;

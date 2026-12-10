@@ -24,7 +24,7 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use super::adapter::{async_handler, Adapter, AsyncHandler};
+use super::adapter::{async_handler, Adapter, AsyncHandler, Observer};
 use super::async_dispatch::{MaybeSend, Spawn};
 use super::context::Context;
 use super::event::Event;
@@ -156,6 +156,9 @@ impl Adapter for DynBus {
     }
     fn unsubscribe(&self, id: SubscriptionId) -> bool {
         self.0.unsubscribe(id)
+    }
+    fn observe_published(&self, observer: Observer) -> Option<SubscriptionId> {
+        self.0.observe_published(observer)
     }
     fn close(&self, ctx: &Context) -> Result<(), BusError> {
         self.0.close(ctx)
@@ -322,6 +325,9 @@ impl Adapter for NetworkedBus {
     fn unsubscribe(&self, id: SubscriptionId) -> bool {
         self.bus.unsubscribe(id)
     }
+    fn observe_published(&self, observer: Observer) -> Option<SubscriptionId> {
+        self.bus.observe_published(observer)
+    }
     fn close(&self, ctx: &Context) -> Result<(), BusError> {
         // Go ignores the network's close error; this one never fails.
         let _ = self.network.close();
@@ -361,6 +367,9 @@ impl Adapter for AdapterLayer {
     }
     fn unsubscribe(&self, id: SubscriptionId) -> bool {
         self.adapter.unsubscribe(id)
+    }
+    fn observe_published(&self, observer: Observer) -> Option<SubscriptionId> {
+        self.adapter.observe_published(observer)
     }
     fn close(&self, ctx: &Context) -> Result<(), BusError> {
         self.adapter.close(ctx)
