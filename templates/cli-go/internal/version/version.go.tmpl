@@ -1,6 +1,10 @@
 package version
 
-import "fmt"
+import (
+	"fmt"
+
+	"hop.top/kit/go/console/cli"
+)
 
 var (
 	ver    = "dev"
@@ -11,6 +15,6 @@ var (
 func Version() string {
 	return fmt.Sprintf(
 		"%s (commit=%s, built=%s)",
-		ver, commit, date,
+		cli.BuildVersion(ver), commit, date,
 	)
 }
