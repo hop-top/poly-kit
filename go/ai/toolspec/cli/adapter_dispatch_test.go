@@ -39,7 +39,7 @@ func runSpecWithOpts(
 	args ...string,
 ) (stdout, stderr string, err error) {
 	t.Helper()
-	require.NoError(t, speccli.RegisterSpecCommand(r, opts...))
+	require.NoError(t, speccli.RegisterSpecCommand(r, "1.0", opts...))
 
 	var outBuf, errBuf bytes.Buffer
 	r.Cmd.SetOut(&outBuf)
@@ -201,14 +201,14 @@ func TestAdapterDispatch_WithDefaultFormat(t *testing.T) {
 func TestRegisterSpecCommand_CleanRegistrationReturnsNoError(t *testing.T) {
 	r := fixtureRoot(t)
 	addLeaf(r.Cmd, "list", "list", kitcli.SideEffectRead, kitcli.IdempotencyYes)
-	require.NoError(t, speccli.RegisterSpecCommand(r))
+	require.NoError(t, speccli.RegisterSpecCommand(r, "1.0"))
 }
 
 func TestRegisterSpecCommand_CollisionWithBuiltinReturnsError(t *testing.T) {
 	r := fixtureRoot(t)
 	addLeaf(r.Cmd, "list", "list", kitcli.SideEffectRead, kitcli.IdempotencyYes)
 
-	err := speccli.RegisterSpecCommand(r,
+	err := speccli.RegisterSpecCommand(r, "1.0",
 		speccli.WithFormatAdapter(collidingAdapter{name: "kit-manifest"}))
 	require.Error(t, err, "WithFormatAdapter colliding with kit-manifest must surface")
 	assert.Contains(t, err.Error(), "kit-manifest",

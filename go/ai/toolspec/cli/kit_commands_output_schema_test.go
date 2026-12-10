@@ -62,7 +62,7 @@ func kitCommandTree(t *testing.T) *kitcli.Root {
 		r.AliasCmd(alias.NewStore(filepath.Join(dir, "aliases.yaml"))),
 		r.AliasesCmd(),
 	)
-	if err := speccli.RegisterSpecCommand(r); err != nil {
+	if err := speccli.RegisterSpecCommand(r, "1.0"); err != nil {
 		t.Fatalf("RegisterSpecCommand: %v", err)
 	}
 	return r

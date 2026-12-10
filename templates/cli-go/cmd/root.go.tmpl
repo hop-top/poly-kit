@@ -76,7 +76,7 @@ func newRoot() *cli.Root {
 	// coverage`, which lists every command that declares no
 	// kit/side-effect. `spec coverage --min 100` in CI keeps it at 100%.
 	// Registration order does not matter: both walk the tree when run.
-	if err := speccli.RegisterSpecCommand(r); err != nil {
+	if err := speccli.RegisterSpecCommand(r, "1.0"); err != nil {
 		panic(err)
 	}
 	serveDefaults(r)

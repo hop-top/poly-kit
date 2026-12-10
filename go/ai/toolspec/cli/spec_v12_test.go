@@ -43,7 +43,7 @@ func TestSpecV12_FlagRequiredChoicesArgVariadic(t *testing.T) {
 	leaf.Flags().String("label", "", "Free-form label")
 	r.Cmd.AddCommand(leaf)
 	r.WithCommandFlagEnum("attach", "mode", "fast", "safe")
-	require.NoError(t, speccli.RegisterSpecCommand(r))
+	require.NoError(t, speccli.RegisterSpecCommand(r, "1.0"))
 	// Prepare is the half of Execute that stamps the enum onto the
 	// flag; the spec then reads what a live run reads.
 	require.NoError(t, r.Prepare())

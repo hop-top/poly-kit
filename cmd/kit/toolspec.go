@@ -65,9 +65,9 @@ func toolspecCmd(root *kitcli.Root) *cobra.Command {
 			return enc.Encode(map[string]string{"schema_version": schema})
 		}
 
-		manifest := speccli.EmitManifest(root)
+		manifest := speccli.EmitManifest(root, schema)
 		if includeDeprecated {
-			manifest = speccli.BuildManifest(root, true)
+			manifest = speccli.BuildManifest(root, schema, true)
 		}
 		return enc.Encode(manifest)
 	}

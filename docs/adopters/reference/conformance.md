@@ -131,7 +131,7 @@ in companion packages:
 
 | 12-factor # | Factor | Wave-1 surface | How to satisfy |
 |-------------|--------|----------------|----------------|
-| 1 | Discovery | `<tool> spec --format json` | `cli.RegisterSpecCommand(root)` (the spec subcommand self-annotates) |
+| 1 | Discovery | `<tool> spec --format json` | `cli.RegisterSpecCommand(root, "1.0")` (the spec subcommand self-annotates) |
 | 2 | Versioning | `--api-version` filter + `kit/since`, `kit/min-api-version` | `cli.SetSinceVersion`, `cli.SetMinAPIVersion` |
 | 3 | Provenance | `go/runtime/provenance/` (out of scope here) | see `go/runtime/provenance/` |
 | 4 | Schema | `kit/output-schema` + `kit/output-schema-version` | `cli.SetOutputSchema(cmd, cli.OutputSchema{Type: &T{}, Version: "1.0"})` |
