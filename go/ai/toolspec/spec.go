@@ -1,5 +1,7 @@
 package toolspec
 
+import "github.com/invopop/jsonschema"
+
 // SafetyLevel classifies how risky a command invocation is.
 type SafetyLevel string
 
@@ -318,6 +320,20 @@ func (r RawJSON) MarshalJSON() ([]byte, error) {
 		return []byte("null"), nil
 	}
 	return []byte(r), nil
+}
+
+// JSONSchema describes RawJSON as what it marshals to: an embedded
+// JSON Schema document, so an object or a boolean. Without it,
+// reflection sees a []byte and declares a base64 string, which
+// rejects every manifest that carries an output_schema.
+func (RawJSON) JSONSchema() *jsonschema.Schema {
+	return &jsonschema.Schema{
+		Description: "Embedded JSON Schema document (object or boolean).",
+		OneOf: []*jsonschema.Schema{
+			{Type: "object"},
+			{Type: "boolean"},
+		},
+	}
 }
 
 // UnmarshalJSON stores the input bytes verbatim, also mirroring
