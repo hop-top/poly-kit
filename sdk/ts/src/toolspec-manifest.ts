@@ -102,11 +102,48 @@ export interface ManifestCommand {
   hidden?: boolean;
 }
 
+/** Where a curated entry came from (Go toolspec.Provenance). */
+export interface ManifestProvenance {
+  source?: string;
+  retrieved_at?: string;
+  confidence?: number;
+}
+
+/** A known error output and its fix (Go toolspec.ErrorPattern). */
+export interface ManifestErrorPattern {
+  pattern: string;
+  fix: string;
+  source?: string;
+  cause?: string;
+  fixes?: string[];
+  confidence?: number;
+  provenance?: ManifestProvenance;
+}
+
+/** A canonical multi-step sequence (Go toolspec.Workflow). */
+export interface ManifestWorkflow {
+  name: string;
+  steps: string[];
+  after?: Record<string, string[]>;
+  provenance?: ManifestProvenance;
+}
+
+/** How an agent discovers tool state (Go toolspec.StateIntrospection). */
+export interface ManifestStateIntrospection {
+  config_commands?: string[];
+  env_vars?: string[];
+  auth_commands?: string[];
+}
+
 export interface Manifest {
   tool: string;
   version: string;
   schema_version: string;
   commands: ManifestCommand[];
+  /** Curation, carried verbatim; omitted when the tool curated nothing. */
+  error_patterns?: ManifestErrorPattern[];
+  workflows?: ManifestWorkflow[];
+  state_introspection?: ManifestStateIntrospection;
 }
 
 export interface BuildManifestOptions {
@@ -119,6 +156,12 @@ export interface BuildManifestOptions {
    * cobra adds to the executing command, as a live Go run lists.
    */
   invokedCommand?: CommanderCommand;
+  /** Known error patterns (Go WithErrorPatterns). */
+  errorPatterns?: ManifestErrorPattern[];
+  /** Canonical workflows (Go WithWorkflows). */
+  workflows?: ManifestWorkflow[];
+  /** State discovery hints (Go WithStateIntrospection). */
+  stateIntrospection?: ManifestStateIntrospection;
 }
 
 // --- Annotation reading (Go cmdreflect / cmdmeta) ---
@@ -359,7 +402,18 @@ export function buildManifest(
       manifestCommand(cmd, path, isHidden(cmd, parent), reserved, cmd === opts.invokedCommand),
     );
   });
+  if (opts.errorPatterns?.length) m.error_patterns = opts.errorPatterns.map((e) => ({ ...e }));
+  if (opts.workflows?.length) m.workflows = opts.workflows.map(copyWorkflow);
+  if (opts.stateIntrospection) m.state_introspection = { ...opts.stateIntrospection };
   return m;
+}
+
+/** Copy a workflow, ordering `after` keys as Go sorts map keys. */
+function copyWorkflow(w: ManifestWorkflow): ManifestWorkflow {
+  if (!w.after) return { ...w };
+  const after: Record<string, string[]> = {};
+  for (const k of Object.keys(w.after).sort()) after[k] = w.after[k]!;
+  return { ...w, after };
 }
 
 /**

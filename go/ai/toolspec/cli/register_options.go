@@ -236,8 +236,8 @@ func WithStateIntrospection(s *toolspec.StateIntrospection) RegisterOption {
 
 // curatedToolSpec applies the registerConfig's curation fields to a
 // freshly-walked ToolSpec. Adapters that need the curated tree
-// (MCP, future OpenAPI) consume the result; the leaf-only Manifest
-// emitter today ignores curation (curation is tree-level).
+// (MCP, future OpenAPI) consume the result; the kit-manifest adapter
+// carries curation onto the Manifest as top-level fields.
 func (cfg *registerConfig) curatedToolSpec(spec *toolspec.ToolSpec) *toolspec.ToolSpec {
 	if spec == nil {
 		return nil

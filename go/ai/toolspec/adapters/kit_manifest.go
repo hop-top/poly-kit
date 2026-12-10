@@ -87,7 +87,7 @@ func (kitManifestAdapter) ContentType() string { return "application/json" }
 //
 //   - If the caller threaded a pre-built toolspec.Manifest via
 //     CustomKeyKitManifestPrebuilt (kit's own spec subcommand does
-//     this), use it verbatim. This preserves the
+//     this), use it, adding the spec's curation. This preserves the
 //     cobra-annotation-derived fields that don't survive the
 //     ToolSpec projection (kit/since, kit/flag-since, long, output
 //     schema, examples, next steps, dry-run, hidden, reserved).
@@ -109,6 +109,7 @@ func (a kitManifestAdapter) Render(w io.Writer, spec *toolspec.ToolSpec, opts ..
 	var manifest toolspec.Manifest
 	if pre, ok := cfg.Custom[CustomKeyKitManifestPrebuilt].(toolspec.Manifest); ok {
 		manifest = pre
+		applyManifestCuration(&manifest, spec)
 	} else {
 		manifest = buildManifestFromSpec(spec, cfg)
 	}
@@ -137,7 +138,25 @@ func buildManifestFromSpec(spec *toolspec.ToolSpec, cfg *RenderConfig) toolspec.
 	for _, c := range spec.Commands {
 		appendManifestLeaves(&m.Commands, []string{spec.Name}, c, cfg)
 	}
+	applyManifestCuration(&m, spec)
 	return m
+}
+
+// applyManifestCuration copies the spec's curation (error patterns,
+// workflows, state introspection) onto m as top-level fields. It
+// fills only the fields m does not already carry, so a pre-built
+// manifest that curated its own keeps them.
+func applyManifestCuration(m *toolspec.Manifest, spec *toolspec.ToolSpec) {
+	if len(m.ErrorPatterns) == 0 && len(spec.ErrorPatterns) > 0 {
+		m.ErrorPatterns = append([]toolspec.ErrorPattern(nil), spec.ErrorPatterns...)
+	}
+	if len(m.Workflows) == 0 && len(spec.Workflows) > 0 {
+		m.Workflows = append([]toolspec.Workflow(nil), spec.Workflows...)
+	}
+	if m.StateIntrospection == nil && spec.StateIntrospection != nil {
+		si := *spec.StateIntrospection
+		m.StateIntrospection = &si
+	}
 }
 
 // appendManifestLeaves walks one toolspec.Command + its descendants

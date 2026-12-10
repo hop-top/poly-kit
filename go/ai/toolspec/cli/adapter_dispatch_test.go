@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 
 	"hop.top/kit/go/ai/toolspec"
 	"hop.top/kit/go/ai/toolspec/adapters"
@@ -216,4 +217,68 @@ func TestRegisterSpecCommand_CollisionWithBuiltinReturnsError(t *testing.T) {
 
 	// The subcommand still mounted so the binary remains usable.
 	assert.NotNil(t, r.Cmd.Commands(), "spec subcommand still mounts despite collision")
+}
+
+// --- Curation reaches the default manifest -----------------------
+
+func curationOpts() []speccli.RegisterOption {
+	return []speccli.RegisterOption{
+		speccli.WithErrorPatterns([]toolspec.ErrorPattern{
+			{Pattern: "boom", Fix: "duck", Cause: "gravity"},
+		}),
+		speccli.WithWorkflows([]toolspec.Workflow{
+			{Name: "ship", Steps: []string{"build", "push"}},
+		}),
+		speccli.WithStateIntrospection(&toolspec.StateIntrospection{
+			ConfigCommands: []string{"fixturetool config"},
+			EnvVars:        []string{"FIXTURE_HOME"},
+		}),
+	}
+}
+
+func TestAdapterDispatch_KitManifestCarriesCuration(t *testing.T) {
+	for _, args := range [][]string{nil, {"--format", "json"}, {"--format", "kit-manifest"}} {
+		r := fixtureRoot(t)
+		addLeaf(r.Cmd, "list", "list", kitcli.SideEffectRead, kitcli.IdempotencyYes)
+		stdout, stderr, err := runSpecWithOpts(t, r, curationOpts(), args...)
+		require.NoError(t, err, "stderr=%q", stderr)
+
+		var got toolspec.Manifest
+		require.NoError(t, json.Unmarshal([]byte(stdout), &got), "stdout=%q", stdout)
+		require.Len(t, got.ErrorPatterns, 1)
+		assert.Equal(t, "boom", got.ErrorPatterns[0].Pattern)
+		assert.Equal(t, "gravity", got.ErrorPatterns[0].Cause)
+		require.Len(t, got.Workflows, 1)
+		assert.Equal(t, []string{"build", "push"}, got.Workflows[0].Steps)
+		require.NotNil(t, got.StateIntrospection)
+		assert.Equal(t, []string{"FIXTURE_HOME"}, got.StateIntrospection.EnvVars)
+	}
+}
+
+func TestAdapterDispatch_KitManifestCurationYAML(t *testing.T) {
+	r := fixtureRoot(t)
+	addLeaf(r.Cmd, "list", "list", kitcli.SideEffectRead, kitcli.IdempotencyYes)
+	stdout, stderr, err := runSpecWithOpts(t, r, curationOpts(), "--format", "yaml")
+	require.NoError(t, err, "stderr=%q", stderr)
+
+	var got toolspec.Manifest
+	require.NoError(t, yaml.Unmarshal([]byte(stdout), &got), "stdout=%q", stdout)
+	require.Len(t, got.ErrorPatterns, 1)
+	assert.Equal(t, "boom", got.ErrorPatterns[0].Pattern)
+	require.Len(t, got.Workflows, 1)
+	assert.Equal(t, "ship", got.Workflows[0].Name)
+	require.NotNil(t, got.StateIntrospection)
+	assert.Equal(t, []string{"FIXTURE_HOME"}, got.StateIntrospection.EnvVars)
+}
+
+func TestAdapterDispatch_KitManifestUncuratedOmitsFields(t *testing.T) {
+	r := fixtureRoot(t)
+	addLeaf(r.Cmd, "list", "list", kitcli.SideEffectRead, kitcli.IdempotencyYes)
+	stdout, stderr, err := runSpecWithOpts(t, r, nil)
+	require.NoError(t, err, "stderr=%q", stderr)
+	var got map[string]any
+	require.NoError(t, json.Unmarshal([]byte(stdout), &got))
+	for _, k := range []string{"error_patterns", "workflows", "state_introspection"} {
+		assert.NotContains(t, got, k)
+	}
 }

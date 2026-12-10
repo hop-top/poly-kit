@@ -169,8 +169,13 @@ cli.RegisterSpecCommand(root, "1.0",
 ```
 
 Curation surfaces in the broader `ToolSpec` shape consumed by
-adapters that want it (e.g. MCP renderer); the leaf-flat
-kit-manifest format ignores curation.
+adapters that want it (e.g. MCP renderer), and the kit-manifest
+output (`<tool> spec`, json and yaml) carries it verbatim as the
+top-level `error_patterns`, `workflows` and `state_introspection`
+fields, each omitted when not curated. Callers of `BuildManifest` /
+`EmitManifest` get no curation (there is no registration to read it
+from) and may set those exported `toolspec.Manifest` fields
+themselves.
 
 ## Optional: register additional format adapters
 

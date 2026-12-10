@@ -982,9 +982,11 @@ source.
   commands.
 - `spec coverage [--min N]` reports annotation coverage and exits 4
   below `N`.
-- The `mcp` format and Go's curation options (`WithErrorPatterns`,
-  `WithWorkflows`, `WithStateIntrospection`, extra adapters) are not
-  ported.
+- Curation is passed as `registerSpecCommand` options
+  (`errorPatterns`, `workflows`, `stateIntrospection`, wire-shaped
+  snake_case entries) and emitted as top-level manifest fields, as
+  Go's `WithErrorPatterns`, `WithWorkflows`, `WithStateIntrospection`
+  do. The `mcp` format and extra adapters are not ported.
 - The program's `-v, --version` (commander `.version()`, which
   `createCLI` sets) still answers `tool --version`; a literal
   `--version` whose executing command is `spec` is forwarded to spec

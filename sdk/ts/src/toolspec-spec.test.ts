@@ -240,6 +240,43 @@ describe("spec coverage", () => {
   });
 });
 
+describe("spec curation", () => {
+  function curatedProgram(): Command {
+    const { program, tree } = fixtureProgram();
+    program.option("--format <fmt>", "output format", "table");
+    registerSpecCommand(program, "1.0", {
+      reserved: tree.reserved,
+      errorPatterns: [{ pattern: "boom", fix: "duck", cause: "gravity" }],
+      workflows: [{ name: "ship", steps: ["build", "push"], after: { b: ["x"], a: ["y"] } }],
+      stateIntrospection: { env_vars: ["FIXTURE_HOME"] },
+    });
+    return program;
+  }
+
+  it("emits curation as top-level json fields", async () => {
+    for (const args of [["spec"], ["spec", "--format", "json"]]) {
+      const doc = JSON.parse((await run(curatedProgram(), args)).out);
+      expect(doc.error_patterns).toEqual([{ pattern: "boom", fix: "duck", cause: "gravity" }]);
+      expect(Object.keys(doc.workflows[0].after)).toEqual(["a", "b"]);
+      expect(doc.state_introspection).toEqual({ env_vars: ["FIXTURE_HOME"] });
+    }
+  });
+
+  it("emits curation in yaml", async () => {
+    const doc = yaml.load((await run(curatedProgram(), ["spec", "--format", "yaml"])).out) as Record<string, unknown>;
+    expect(doc.error_patterns).toHaveLength(1);
+    expect(doc.workflows).toHaveLength(1);
+    expect(doc.state_introspection).toEqual({ env_vars: ["FIXTURE_HOME"] });
+  });
+
+  it("omits the fields when nothing is curated", async () => {
+    const doc = JSON.parse((await run(specProgram(), ["spec"])).out);
+    for (const k of ["error_patterns", "workflows", "state_introspection"]) {
+      expect(doc).not.toHaveProperty(k);
+    }
+  });
+});
+
 describe("goFormat0", () => {
   it("rounds half to even like Go's %.0f", () => {
     expect([0.5, 1.5, 2.5, 3.5, 66.666, 80, 0].map(goFormat0)).toEqual([
