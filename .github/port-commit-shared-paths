@@ -1,0 +1,8 @@
+# Files a user-facing port commit (feat/fix/perf scoped rs, ts, py, php)
+# may touch although the Go kit release owns them; read by
+# scripts/lint-port-commits.sh. One path or directory prefix per line.
+#
+# Empty on purpose: release-please files a commit under the Go package as
+# soon as it touches one file the Go package owns, so an entry here lets
+# that commit into the Go kit release notes. List a path only when that
+# is acceptable, with the reason beside it.

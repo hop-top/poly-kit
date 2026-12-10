@@ -1,7 +1,7 @@
 .PHONY: api audit-php build builtins-sync check check-go-version check-mirror-sync check-template-sources clients \
 	clients-php clients-rs clients-test clients-ts job-integration-hatchet job-integration-restate \
 	job-integration-temporal job-test lint lint-all lint-config lint-docs lint-go lint-links lint-lock-php \
-	check-rs-features check-toolchain-parity lint-actions-pinned lint-adr-refs lint-internal-refs lint-lock-py lint-php lint-py lint-readmes lint-rs lint-sdk-paths lint-sdk-paths-all lint-templates lint-ts openapi \
+	check-rs-features check-toolchain-parity lint-actions-pinned lint-adr-refs lint-internal-refs lint-lock-py lint-php lint-port-commits lint-py lint-readmes lint-rs lint-sdk-paths lint-sdk-paths-all lint-templates lint-ts openapi \
 	preflight promote promote-beta promote-rc promote-open-line proto proto-check proto-rs proto-rs-check refresh-pii-rules \
 	refresh-rules refresh-secret-rules setup test test-go test-go-integration test-go-race test-hook test-lint-scripts \
 	completion-regen test-parity test-parity-api test-parity-webhook test-parity-authn test-parity-breaker test-parity-bus test-parity-blob test-parity-bus-network test-parity-cli-root test-parity-completion test-parity-completion-spec test-parity-config test-parity-cascade test-parity-consent test-parity-kv test-parity-oauth-token test-parity-i18n test-parity-llm test-parity-mcp test-parity-netpolicy test-parity-rpc test-parity-redact test-parity-retry test-parity-statemachine test-parity-taxonomy test-parity-typeid test-parity-upgrade test-parity-cli test-parity-engine \
@@ -995,6 +995,14 @@ lint-internal-refs: ## Guard against references to documents and paths outside t
 	@$(LINT_CHANGED) lint-internal-refs --trigger scripts/lint-internal-refs.sh \
 		':(exclude,glob)**/CHANGELOG.md' -- scripts/lint-internal-refs.sh
 
+# A user-facing commit scoped to a port (feat(rs), fix(ts), ...) must stay
+# in the port's own paths: one file the Go package owns puts it in the Go
+# kit's release notes. Measured over the commits of the change (LINT_BASE,
+# see scripts/changed-files.sh), not the working tree, so it is not part of
+# `make lint`; the repo-lint CI job runs it on pull requests.
+lint-port-commits: ## Fail when a port-scoped feat/fix/perf commit touches Go-owned files (commit range)
+	@scripts/lint-port-commits.sh
+
 # Every workflow and composite-action `uses:` is pinned to a full commit
 # SHA, version in a trailing comment; Dependabot keeps them current.
 # Second pass: the workflow templates adopters get (kit init, scaffold.sh,
@@ -1183,7 +1191,8 @@ test-lint-scripts: ## Run bats tests for repo lint and sync scripts
 	bats .github/tests/lint-internal-refs.bats .github/tests/sync-builtins.bats \
 		.github/tests/toolchain-parity.bats .github/tests/lint-actions-pinned.bats \
 		.github/tests/gitignore-hop-copy.bats .github/tests/changed-files.bats \
-		.github/tests/test-scope.bats .github/tests/lint-readmes.bats
+		.github/tests/test-scope.bats .github/tests/lint-readmes.bats \
+		.github/tests/lint-port-commits.bats
 
 # Every *.bats suite in the repo, discovered by git ls-files: the targets
 # above plus the template-script suites (templates/shared and its builtins
