@@ -20,12 +20,14 @@ type Greeting struct {
 }
 
 // version is stamped at build time: -ldflags "-X main.version=$TAG".
+// Unstamped builds (go install ...@vX) fall back to the module version
+// through cli.BuildVersion; the stamp needs a constant initializer.
 var version = "dev"
 
 func newRoot() *cli.Root {
 	root := cli.New(cli.Config{
 		Name:    "greeter",
-		Version: version,
+		Version: cli.BuildVersion(version),
 		Short:   "Greets people",
 	},
 		cli.WithStatus(cli.StatusConfig{}),

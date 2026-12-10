@@ -25,6 +25,10 @@ import (
 	runtimetelemetry "hop.top/kit/go/runtime/telemetry"
 )
 
+// version is stamped at build time: -ldflags "-X main.version=$TAG".
+// Unstamped builds fall back to the module version via cli.BuildVersion.
+var version = "dev"
+
 const disclaimer = `Not affiliated with, endorsed by, or in any way authorized by SpaceX,
 Elon Musk, DOGE, NASA, the FAA, or the Starman mannequin currently past Mars.
 We would, however, accept a sponsorship (https://github.com/sponsors/hop-top).
@@ -33,7 +37,7 @@ Cash, Starlink credits, or a ride on the next Crew Dragon all acceptable.`
 func main() {
 	root := cli.New(cli.Config{
 		Name:             "spaced",
-		Version:          "0.1.0",
+		Version:          cli.BuildVersion(version),
 		Short:            "satirical SpaceX CLI historian — every launch, every RUD, every daemon",
 		Accent:           "#FF5733",
 		Help:             cli.HelpConfig{Disclaimer: disclaimer},
