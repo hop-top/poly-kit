@@ -4,7 +4,7 @@
 > (`sdk/experimental/php`): the URI facade, output formatting rules, the
 > MCP mount over PSR-15 and stdio, the CLI root and delegation gate, offline enforcement and telemetry. The package
 > front page is
-> [`sdk/experimental/php/README.md`](../../../sdk/experimental/php/README.md),
+> [`sdk/experimental/php/README.md`](../README.md),
 > which carries install, the namespace table and the contract.
 
 ## Who this is for
@@ -338,7 +338,7 @@ Leaves are classified from `kit/*` annotations: `kit/side-effect`
 A `kit/auth-required` leaf runs only for a caller the mount's verifier
 established: `new Mount(verifier: fn (Request $r): ?Identity => ...)`.
 An `Authorization` header alone is refused with 401 and
-`WWW-Authenticate: Bearer`. See [Admit authenticated callers](../guides/serve-mcp-from-any-sdk.md#admit-authenticated-callers).
+`WWW-Authenticate: Bearer`. See [Admit authenticated callers](../../../../docs/adopters/guides/serve-mcp-from-any-sdk.md#admit-authenticated-callers).
 
 ### Tool names
 
@@ -433,9 +433,9 @@ unimplemented, matching the Go reference. Pagination, `tasks/*` and
 
 ### Cross-references
 
-- [Serve MCP from any SDK](../guides/serve-mcp-from-any-sdk.md)
+- [Serve MCP from any SDK](../../../../docs/adopters/guides/serve-mcp-from-any-sdk.md)
   — the polyglot adopter guide
-- [Expose your CLI over MCP](../guides/expose-cli-over-mcp.md)
+- [Expose your CLI over MCP](../../../../docs/adopters/guides/expose-cli-over-mcp.md)
   — the Go reference surface, in depth
 
 ## CLI root and delegation gate
@@ -443,7 +443,7 @@ unimplemented, matching the Go reference. Pagination, `tasks/*` and
 `HopTop\Kit\Cli\Root` is a minimal kit-owned CLI root: a command tree, the
 persistent delegation flags and the gate every leaf passes before its handler
 runs. Canonical: `go/console/cli`, pinned by the
-[`cli-root-v1`](../../../contracts/cli-root-v1/README.md) delegation and
+[`cli-root-v1`](../../../../contracts/cli-root-v1/README.md) delegation and
 inference vectors. The argv parser is kit-owned (no new dependency):
 `--flag value`, `--flag=value`, `--` ending options; no short flags.
 

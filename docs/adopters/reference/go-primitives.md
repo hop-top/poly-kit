@@ -484,8 +484,8 @@ code. Nothing is known to diverge today.
 ## Related pages
 
 - [`cli-api-reference.md`](cli-api-reference.md) — the CLI factory in detail
-- [`ts-api-reference.md`](ts-api-reference.md) — TypeScript equivalent
-- [`py-api-reference.md`](py-api-reference.md) — Python equivalent
+- [`ts-api-reference.md`](../../../sdk/ts/docs/ts-api-reference.md) — TypeScript equivalent
+- [`py-api-reference.md`](../../../sdk/py/docs/py-api-reference.md) — Python equivalent
 - [`storage-abstractions.md`](../concepts/storage-abstractions.md) — picking a storage layer
 - [`quickstart.md`](../quickstart.md) — 10 minutes to a working CLI
 - [`contributors/architecture/architecture.md`](../../contributors/architecture/architecture.md) — how kit is built

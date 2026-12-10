@@ -1,7 +1,7 @@
 # TypeScript CLI API Reference
 
 > Reference for `@hop-top/kit/cli`. Mirrors the
-> [Go reference](cli-api-reference.md) — same contract, native
+> [Go reference](../../../docs/adopters/reference/cli-api-reference.md) — same contract, native
 > Commander types.
 
 ## Who this is for
@@ -260,7 +260,7 @@ Subpath imports follow the package's `exports` map (see
 - `@hop-top/kit/completion` — `completionCommand(program)` adds
   `completion bash|zsh|fish|powershell` (cobra's scripts, byte for
   byte); `bindFlag` / `bindArgs` attach completers from
-  `completion-values`. See [Completion API](completion-api.md).
+  `completion-values`. See [Completion API](../../../docs/adopters/reference/completion-api.md).
 - `@hop-top/kit/netpolicy` — enforcement behind the `--offline` global.
   `createCLI` guards `globalThis.fetch`, so a leaf that never consults
   the marker is still refused; loopback stays reachable. Callers that
@@ -270,8 +270,8 @@ Subpath imports follow the package's `exports` map (see
   names method, scheme, host and path only, never query, fragment or
   userinfo.
 - `@hop-top/kit/id` — TypeID primitive (cross-language; see
-  [TypeID primitive](../../announcements/2026-05-typeid-primitive.md)). Source:
-  [`sdk/ts/src/id/`](../../../sdk/ts/src/id/).
+  [TypeID primitive](../../../docs/announcements/2026-05-typeid-primitive.md)). Source:
+  [`sdk/ts/src/id/`](../src/id/).
 - `@hop-top/kit/xdg` — XDG Base Directory paths.
 - `@hop-top/kit/config` — layered config loading (YAML by default)
   (`load(dst, {systemConfigPath, userConfigPath, projectConfigPath,
@@ -282,7 +282,7 @@ Subpath imports follow the package's `exports` map (see
   `Map` and class instances are replaced, never merged into. Go merges only
   struct fields this way: it replaces map entries and `any` values whole and
   fails on a kind mismatch (see
-  [Layer merge rules](config.md#layer-merge-rules)). A file whose aliases
+  [Layer merge rules](../../../docs/adopters/reference/config.md#layer-merge-rules)). A file whose aliases
   expand past Go yaml.v3's budget throws `config: failed to parse <path>:
   document contains excessive aliasing`; one nesting deeper than 100
   collections, counted through aliases, throws `... nesting exceeded
@@ -298,7 +298,7 @@ Subpath imports follow the package's `exports` map (see
   `"concat"`, `"union"` with structural equality) and `arrayPolicyByPath`
   (dotted path to a policy or a `(lower, higher, path)` function; a `*`
   segment matches any one key, and an exact path beats a wildcard). See
-  [Layer merge rules](config.md#layer-merge-rules) for the full precedence.
+  [Layer merge rules](../../../docs/adopters/reference/config.md#layer-merge-rules) for the full precedence.
 - `@hop-top/kit/sqlstore` — embedded SQLite key/value store. Its types
   reference `better-sqlite3`: install `@types/better-sqlite3` (an optional
   peer dependency) or type-checking with `skipLibCheck: false` fails with
@@ -588,7 +588,7 @@ readiness, shutdown, and exit semantics as the same service started by
 the supervisor.
 
 The normative contract is
-[`docs/contracts/serve-lifecycle.md`](../../contracts/serve-lifecycle.md);
+[`docs/contracts/serve-lifecycle.md`](../../../docs/contracts/serve-lifecycle.md);
 this module implements the part of it §"Cross-language parity" makes
 binding on every SDK. Go is the reference implementation.
 
@@ -742,7 +742,7 @@ booleans, so `run` maps `{ "no-x": true }` back to `--no-x` verbatim.
 
 Declared arguments (`.argument('<name>')`, `[note]`, `<files...>`)
 ride in one `args` property, the contract the Go surface publishes
-(see [Positional arguments](../guides/expose-cli-over-mcp.md#positional-arguments)):
+(see [Positional arguments](../../../docs/adopters/guides/expose-cli-over-mcp.md#positional-arguments)):
 an array of strings in declared order, described as
 `Positional arguments in order: name, note?`, with `minItems` the
 number of required arguments and `args` listed in `required` when any
@@ -854,7 +854,7 @@ established: `createMcpHandler(bridge, { verifier })`, where
 `verifier(req)` returns an `McpIdentity`, `null`, or a promise of
 either. An `Authorization` header alone is refused with 401. The
 verified `caller`, `tenant` and `scopes` reach the bridge on
-`inv.meta`. See [Admit authenticated callers](../guides/serve-mcp-from-any-sdk.md#admit-authenticated-callers).
+`inv.meta`. See [Admit authenticated callers](../../../docs/adopters/guides/serve-mcp-from-any-sdk.md#admit-authenticated-callers).
 
 This gate is unrelated to the Factor 10 `safetyGuard` `--force` helper,
 which is a CLI-time TTY check for delegation safety.
@@ -946,9 +946,9 @@ conformant way to not support it.
 
 ### Cross-references
 
-- [Serve MCP from any SDK](../guides/serve-mcp-from-any-sdk.md)
+- [Serve MCP from any SDK](../../../docs/adopters/guides/serve-mcp-from-any-sdk.md)
   — the polyglot adopter guide
-- [Expose your CLI over MCP](../guides/expose-cli-over-mcp.md)
+- [Expose your CLI over MCP](../../../docs/adopters/guides/expose-cli-over-mcp.md)
   — the Go reference surface, in depth
 
 ## Capability manifest (`spec`)
@@ -1112,7 +1112,7 @@ Each emitted event is one NDJSON line with the shape:
 
 The `event` + `attrs` extension is the TS / Py divergence from Go's
 canonical envelope (Go pins a typed `Event` struct). See
-[`sdk/docs/telemetry-event-schema.md`](../../../sdk/docs/telemetry-event-schema.md)
+[`sdk/docs/telemetry-event-schema.md`](../../docs/telemetry-event-schema.md)
 for the cross-language contract.
 
 ### Cross-SDK contract harness
@@ -1148,7 +1148,7 @@ text tokens, then one `{ done: true }`; `outcome()` is defined after it.
 
 ### URIs, keys and llm.yaml
 
-Same as Go ([`llm.md`](llm.md)), pinned by `contracts/llm-v1`
+Same as Go ([`llm.md`](../../../docs/adopters/reference/llm.md)), pinned by `contracts/llm-v1`
 (`parse_uri`, `key_endpoint`):
 
 - `parseURI('scheme://[host:port/]model[?params]')`: the model may be
@@ -1279,7 +1279,7 @@ test `PermissionDeniedError` first to tell them apart.
 Set `Request.streamEvents` and `stream` and `streamWithTools` on the
 anthropic and openai adapters (and `routellm`, through the openai
 adapter) also yield tool-call events and usage snapshots
-(Go [Tool-call and usage events](llm.md#tool-call-and-usage-events)):
+(Go [Tool-call and usage events](../../../docs/adopters/reference/llm.md#tool-call-and-usage-events)):
 
 ```ts
 for await (const tok of llm.streamWithTools({ messages, streamEvents: true }, tools)) {
@@ -1308,7 +1308,7 @@ for await (const tok of llm.streamWithTools({ messages, streamEvents: true }, to
 ### Tool choice
 
 `Request.toolChoice` constrains tool use on `callWithTools` and
-`streamWithTools` (Go [Tool choice](llm.md#tool-choice)):
+`streamWithTools` (Go [Tool choice](../../../docs/adopters/reference/llm.md#tool-choice)):
 
 | `mode` | Anthropic | OpenAI, `routellm` |
 |--------|-----------|--------------------|
@@ -1332,7 +1332,7 @@ nothing ambient: the provider comes from the URI alone (`api_key`,
 `OPENAI_API_KEY`, ...), `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`,
 `ANTHROPIC_WORKSPACE_ID` or `ROUTELLM_*`, and no llm.yaml. Built
 directly, an adapter takes
-`ResolvedConfig.hermetic`. Go: [Hermetic mode](llm.md#hermetic-mode).
+`ResolvedConfig.hermetic`. Go: [Hermetic mode](../../../docs/adopters/reference/llm.md#hermetic-mode).
 
 ```ts
 const llm = createLLM(`anthropic://claude-sonnet-4-5?api_key=${key}`, { hermetic: true });
@@ -1346,7 +1346,7 @@ The TypeScript client publishes no bus events: `onRequest` and
 `thinking`). To forward a call to a bus, log or peer, send the
 metadata-only payload Go publishes on `kit.ai.request.started` and
 `kit.ai.response.received`
-([no content](llm.md#request-and-response-payloads-carry-no-content)):
+([no content](../../../docs/adopters/reference/llm.md#request-and-response-payloads-carry-no-content)):
 
 ```ts
 import { requestStartedPayload, responseReceivedPayload } from '@hop-top/kit/llm';
@@ -1400,7 +1400,7 @@ for (const call of resp.toolCalls) {
   `MediaTooLargeError` past it), and `--offline` applies. Refusals are
   `MediaURLRefusedError`. No switch allows private hosts: read local
   media yourself and pass `inlineSource` or `fileSource`. Same rules as
-  Go: [Media URLs](llm.md#media-urls).
+  Go: [Media URLs](../../../docs/adopters/reference/llm.md#media-urls).
 - Returned calls carry `arguments` parsed (raw text when the provider
   sent invalid JSON).
 - The openai adapter (and `routellm` through it) sends `tool_calls`
@@ -1416,7 +1416,7 @@ for (const call of resp.toolCalls) {
   before.
 
 Go contract and per-provider wire mapping:
-[Returning tool results](llm.md#returning-tool-results).
+[Returning tool results](../../../docs/adopters/reference/llm.md#returning-tool-results).
 
 ### Tool names
 
@@ -1458,8 +1458,8 @@ names.calls(resp.toolCalls) // calls back under the original names
 
 ## Related pages
 
-- [`cli-api-reference.md`](cli-api-reference.md) — Go equivalent
-- [`py-api-reference.md`](py-api-reference.md) — Python equivalent
-- [`cli-parity-guide.md`](../guides/cli-parity-guide.md) — required flags + parity contract
-- [`serve-mcp-from-any-sdk.md`](../guides/serve-mcp-from-any-sdk.md) — MCP hosting across every SDK
-- [`sdk/ts/README.md`](../../../sdk/ts/README.md) — the package README
+- [`cli-api-reference.md`](../../../docs/adopters/reference/cli-api-reference.md) — Go equivalent
+- [`py-api-reference.md`](../../py/docs/py-api-reference.md) — Python equivalent
+- [`cli-parity-guide.md`](../../../docs/adopters/guides/cli-parity-guide.md) — required flags + parity contract
+- [`serve-mcp-from-any-sdk.md`](../../../docs/adopters/guides/serve-mcp-from-any-sdk.md) — MCP hosting across every SDK
+- [`sdk/ts/README.md`](../README.md) — the package README

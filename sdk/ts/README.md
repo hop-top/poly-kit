@@ -69,7 +69,7 @@ upgrade detection), `llm`, `anthropic`, `openai`, `routellm`, `alias`, `uri`
 
 ## See also
 
-- [TypeScript API reference](https://github.com/hop-top/poly-kit/blob/next/docs/adopters/reference/ts-api-reference.md):
+- [TypeScript API reference](https://github.com/hop-top/poly-kit/blob/next/sdk/ts/docs/ts-api-reference.md):
   every module in depth, output formatting rules and worked examples,
   serve lifecycle, the MCP surface, the URI facade, telemetry envelope
   and redactor, LLM adapters and tool calling (`toolCalls` / `toolCallId`)

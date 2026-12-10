@@ -62,5 +62,5 @@ try {
 
 ## See also
 
-- [Offline enforcement](../../../../../docs/adopters/reference/php-sdk.md#offline-enforcement)
-- [Client hardening notes](../../../../../docs/adopters/reference/php-sdk.md#client-hardening-https-sink)
+- [Offline enforcement](../../docs/php-sdk.md#offline-enforcement)
+- [Client hardening notes](../../docs/php-sdk.md#client-hardening-https-sink)

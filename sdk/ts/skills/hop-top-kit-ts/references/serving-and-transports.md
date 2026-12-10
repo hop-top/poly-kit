@@ -2,7 +2,7 @@
 
 Open when running a service lifecycle, serving a command tree over MCP, or calling REST or
 ConnectRPC from TypeScript. Status per capability: [coverage](coverage.md). Depth:
-TypeScript API reference (`docs/adopters/reference/ts-api-reference.md`)
+TypeScript API reference (`sdk/ts/docs/ts-api-reference.md`)
 (sections Serve and MCP surface).
 
 ## This port ships no server

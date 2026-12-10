@@ -4,7 +4,7 @@
 > URI facade, the delegation gate, output formatting rules and worked examples, offline
 > enforcement, the telemetry envelope, LLM messages (content parts,
 > tool-call round trips), and SQLite storage (`sqldb`, `kv`). The package front page is
-> [`sdk/py/README.md`](../../../sdk/py/README.md).
+> [`sdk/py/README.md`](../README.md).
 
 ## Who this is for
 
@@ -150,7 +150,7 @@ Command(
 
 The tool's `inputSchema` gains one `args` property beside the flags, the
 contract the Go surface publishes (see
-[Positional arguments](../guides/expose-cli-over-mcp.md#positional-arguments)):
+[Positional arguments](../../../docs/adopters/guides/expose-cli-over-mcp.md#positional-arguments)):
 an array of strings in declared order, described as
 `Positional arguments in order: name, note?`, with `minItems` the number
 of required arguments and `args` listed in `required` when any is. On
@@ -214,7 +214,7 @@ A `kit/auth-required` leaf runs only for a caller the mount's verifier
 established: `mount_mcp(bridge, verifier=fn)`, where `fn(request)`
 returns an `Identity` or `None`. An `Authorization` header alone is
 refused with 401. The verified `caller`, `tenant` and `scopes` reach the
-bridge on `Invocation.meta`. See [Admit authenticated callers](../guides/serve-mcp-from-any-sdk.md#admit-authenticated-callers).
+bridge on `Invocation.meta`. See [Admit authenticated callers](../../../docs/adopters/guides/serve-mcp-from-any-sdk.md#admit-authenticated-callers).
 
 An unannotated leaf named `delete`, `remove`, `rm`, `destroy`, `purge`
 or `drop` classifies as `destructive-shared` (inferred), so a remote
@@ -305,9 +305,9 @@ unmounted it answers `-32601` with no `extensions` map advertised in
 
 ### Cross-references
 
-- [Serve MCP from any SDK](../guides/serve-mcp-from-any-sdk.md)
+- [Serve MCP from any SDK](../../../docs/adopters/guides/serve-mcp-from-any-sdk.md)
   — the polyglot adopter guide
-- [Expose your CLI over MCP](../guides/expose-cli-over-mcp.md)
+- [Expose your CLI over MCP](../../../docs/adopters/guides/expose-cli-over-mcp.md)
   — the Go reference surface, in depth
 
 ## URI facade
@@ -795,7 +795,7 @@ GET https://api.example.com:8443/v1/models: network disabled by --offline
 The message names the method and the destination as scheme, host, port
 and path only; query, fragment and userinfo never appear, as they may
 carry credentials. See
-[Offline refusals](../guides/cli-parity-guide.md#offline-refusals) for
+[Offline refusals](../../../docs/adopters/guides/cli-parity-guide.md#offline-refusals) for
 the shape every port shares.
 
 Match the refusal by type. `OfflineError` subclasses `OSError`, so an
@@ -874,7 +874,7 @@ is not a second consent gate on diagnostics. Consent and
 
 `hop_top_kit.telemetry` implements the SDK-side cross-language event
 schema in
-[`sdk/docs/telemetry-event-schema.md`](../../../sdk/docs/telemetry-event-schema.md).
+[`sdk/docs/telemetry-event-schema.md`](../../docs/telemetry-event-schema.md).
 Default-denied: nothing is emitted unless the user has both opted in
 (consent file) AND set a non-off `KIT_TELEMETRY_MODE`.
 
@@ -931,7 +931,7 @@ semantics should pass `"command_path"` inside `attrs`.
 ## LLM messages
 
 `hop_top_kit.llm` mirrors the Go `llm` package's data types; the
-[LLM client reference](llm.md) is the source of truth for the contract.
+[LLM client reference](../../../docs/adopters/reference/llm.md) is the source of truth for the contract.
 `llm.Message` carries `role` and `content`, plus three optional fields:
 
 | Field | Role | Meaning |

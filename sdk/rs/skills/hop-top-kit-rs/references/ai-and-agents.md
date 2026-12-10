@@ -1,7 +1,7 @@
 # AI and agents
 
 Open when calling models, routing between them, or grading a CLI. Long form:
-Rust SDK reference (`docs/adopters/reference/rs-sdk.md#feature-notes`).
+Rust SDK reference (`sdk/rs/docs/rs-sdk.md#feature-notes`).
 
 | Need | Feature | Notes |
 |------|---------|-------|

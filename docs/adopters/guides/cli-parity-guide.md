@@ -7,7 +7,7 @@ same contract.
 
 The experimental PHP SDK does not wire the global-flag layer yet (PHP's
 minimal `Root` carries only the delegation flags and `--format`; see the
-[PHP reference](../reference/php-sdk.md#cli-root-and-delegation-gate)),
+[PHP reference](../../../sdk/experimental/php/docs/php-sdk.md#cli-root-and-delegation-gate)),
 and the Rust SDK's `cli` module (feature `cli`) ports the Go root.
 Where a section names them, it says what each port ships today;
 elsewhere "all three languages" means Go, TypeScript and Python.
@@ -63,10 +63,10 @@ offline refusal (Go `ErrHostNotAllowed`, Rust `HostNotAllowedError`). Go
 and Rust ship it; loopback stays exempt.
 
 Per-port detail: [Go](../../../go/core/netpolicy/README.md#contract),
-[TypeScript](../reference/ts-api-reference.md#modules),
-[Python](../reference/py-sdk.md#offline-enforcement),
-[PHP](../reference/php-sdk.md#offline-enforcement),
-[Rust](../reference/rs-sdk.md#offline-enforcement). Rust registers
+[TypeScript](../../../sdk/ts/docs/ts-api-reference.md#modules),
+[Python](../../../sdk/py/docs/py-sdk.md#offline-enforcement),
+[PHP](../../../sdk/experimental/php/docs/php-sdk.md#offline-enforcement),
+[Rust](../../../sdk/rs/docs/rs-sdk.md#offline-enforcement). Rust registers
 `--offline` and carries it in `Globals::offline`: build the `NetPolicy`
 from it, and pass it to `upgrade::check::CheckConfig::offline` to skip the upgrade check. PHP does not register it yet, having no global-flag layer: set
 the marker from your own flag, as its page's "CLI flag" section shows.

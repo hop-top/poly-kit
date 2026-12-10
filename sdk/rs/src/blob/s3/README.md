@@ -20,5 +20,5 @@ host allowlist apply.
 ## See also
 
 - [blob README](../README.md): the `Store` contract every backend keeps, and the S3 summary
-- [Rust SDK reference, blob S3 backend](../../../../../docs/adopters/reference/rs-sdk.md#blob-s3-backend): semantics, differences from Go, test cassettes
+- [Rust SDK reference, blob S3 backend](../../../docs/rs-sdk.md#blob-s3-backend): semantics, differences from Go, test cassettes
 - [`go/storage/blob/s3`](../../../../../go/storage/blob/s3/README.md), the Go reference

@@ -86,7 +86,7 @@ app.post('/mcp', async (c) => {
 For a host that spawns the tool, `serveStdio(bridge)` serves the same
 surface over newline-delimited stdin/stdout and resolves `done` when the
 host closes stdin; see the
-[TypeScript reference](../reference/ts-api-reference.md#hosting-over-stdio).
+[TypeScript reference](../../../sdk/ts/docs/ts-api-reference.md#hosting-over-stdio).
 
 ### Python
 
@@ -123,7 +123,7 @@ is the whole contract — a pure function, no socket.
 For a host that spawns the tool, `serve_stdio(bridge)` serves the same
 surface over newline-delimited stdin/stdout; `wait()` returns when the
 host closes stdin. See the
-[Python reference](../reference/py-sdk.md#hosting-over-stdio).
+[Python reference](../../../sdk/py/docs/py-sdk.md#hosting-over-stdio).
 
 ### Rust
 
@@ -153,7 +153,7 @@ For a host that spawns the tool,
 `surface.serve_stdio(stdin().lock(), stdout(), stderr())` serves the same
 mount over newline-delimited stdin/stdout and returns when the host
 closes stdin; see the
-[Rust reference](../reference/rs-sdk.md#hosting-over-stdio).
+[Rust reference](../../../sdk/rs/docs/rs-sdk.md#hosting-over-stdio).
 
 ### PHP
 
@@ -196,7 +196,7 @@ the two PSR-7 pitfalls that break parity — is in the
 For a host that spawns the tool, `StdioServer::serve($bridge)` serves the
 same surface over newline-delimited stdin/stdout, answering requests one
 at a time, and returns when the host closes stdin; see the
-[PHP reference](../reference/php-sdk.md#hosting-stdio).
+[PHP reference](../../../sdk/experimental/php/docs/php-sdk.md#hosting-stdio).
 
 ## Option reference
 

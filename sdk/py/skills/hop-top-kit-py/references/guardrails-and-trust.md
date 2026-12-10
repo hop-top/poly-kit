@@ -4,7 +4,7 @@ Open when a tool deletes or mutates data, restricts file or network access,
 mints IDs, or migrates its own stores. References:
 guard destructive commands (`docs/adopters/guides/guard-destructive-commands.md`),
 upgrade and migrate (`docs/adopters/guides/upgrade-and-migrate.md`) and the
-Python SDK reference (`docs/adopters/reference/py-sdk.md`).
+Python SDK reference (`sdk/py/docs/py-sdk.md`).
 
 ## Decisions
 

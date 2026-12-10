@@ -5,7 +5,7 @@
 How do in-process components publish and subscribe to named events under a validated four-segment topic
 grammar? Service lifecycle events are emitted by `hop_top_kit::serve`; peers across processes link over
 WebSocket through `network/` (feature `bus-network`); the SQLite adapter is out of scope; see
-[rust-bus-parity.md](../../../../docs/contributors/architecture/rust-bus-parity.md).
+[rust-bus-parity.md](../../docs/rust-bus-parity.md).
 
 ## Use it when
 
@@ -76,5 +76,5 @@ bus.publish(&event).unwrap();
 
 - [Hook a CLI into the bus](../../../../docs/adopters/guides/hook-cli-into-bus.md)
 - [Configure bus enforcement](../../../../docs/adopters/guides/configure-bus-enforcement.md)
-- [Crate README, Bus](../../../../docs/adopters/reference/rs-sdk.md#bus)
+- [Crate README, Bus](../../docs/rs-sdk.md#bus)
 - Go reference: [go/runtime/bus](../../../../go/runtime/bus/README.md)

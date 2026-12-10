@@ -27,7 +27,7 @@ and harnesses can consume it. That's the whole adoption.
 TypeScript (commander) CLIs call
 `registerSpecCommand(program, "1.0")` from `@hop-top/kit/toolspec`
 and get the same bytes; see the
-[TS API reference](../reference/ts-api-reference.md#capability-manifest-spec).
+[TS API reference](../../../sdk/ts/docs/ts-api-reference.md#capability-manifest-spec).
 
 ## Publishing surfaces
 

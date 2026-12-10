@@ -150,7 +150,7 @@ Absolute forms; no other branch, no other host:
 
 A page a port skill relies on for API truth is not linked: the `next` branch
 moves past the release the adopter installed. Name it as a path from the
-repository root in a code span (`docs/adopters/reference/rs-sdk.md#serve`),
+repository root in a code span (`sdk/rs/docs/rs-sdk.md#serve`),
 and let [`scripts/docs-tag.sh`](#docs-for-the-installed-version) supply the
 tree at the installed release's tag.
 

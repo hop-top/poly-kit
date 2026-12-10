@@ -43,5 +43,5 @@ $gate->run($leaf, new Globals(confirm: 'yes'), fn (bool $dry) => 'ran'); // 'ran
 
 ## See also
 
-- [PHP reference](../../../../../../docs/adopters/reference/php-sdk.md#cli-root-and-delegation-gate)
+- [PHP reference](../../../docs/php-sdk.md#cli-root-and-delegation-gate)
 - [`cli-root-v1`](../../../../../../contracts/cli-root-v1/README.md)

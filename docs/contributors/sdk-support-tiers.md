@@ -95,7 +95,7 @@ at the time of writing; re-check before relying on it. *(proposed)*
 | 3 | CI tests the floor and the latest toolchain; Rust also builds each feature alone | not met: PHP 8.4 only, no 8.5 leg | met: pinned toolchain, MSRV and stable legs; per-feature `check-rs-features` |
 | 4 | The published package holds runtime files plus `LICENSE`, complete metadata, and docs that render | not met: no `LICENSE` in `sdk/experimental/php/`; `composer.json` carries no authors, homepage, support or keywords; no export allowlist, so whether tests ship depends on the mirror (unverified) | met: `include` allowlist, `LICENSE`, repository, documentation and keywords set, `doc-rs` builds every feature with warnings as errors, `rs-package` guards the file list |
 | 5 | The component lives under `sdk/<lang>`, the root `exclude-paths` lists it, the template pin is release-managed, the release channel is documented | partly met: component and `exclude-paths` entry exist, channel is in [`RELEASING.md`](../../RELEASING.md); template pin not checked | partly met: same; template pin not checked |
-| 6 | Docs list the SDK as supported; examples run | not met: no runnable examples directory | partly met: `examples/` holds three, [`rs-sdk.md`](../adopters/reference/rs-sdk.md) is the reference; docs still call Rust prerelease |
+| 6 | Docs list the SDK as supported; examples run | not met: no runnable examples directory | partly met: `examples/` holds three, [`rs-sdk.md`](../../sdk/rs/docs/rs-sdk.md) is the reference; docs still call Rust prerelease |
 | 7 | Local `make`, pre-push and `test-affected` cover the SDK | partly met: `make lint-php`, `make test-php` and `test-affected` cover it; the pre-push hook does not detect `sdk/experimental/php/` | met: `make lint-rs`, `make test-rs`, `test-affected` and pre-push all detect `sdk/rs/` |
 
 "Met" is a statement about the checklist as written, not a verdict that
@@ -106,7 +106,7 @@ Rust is ready. Rust still fails item 1.
 | SDK | Floor | Tested in CI | Bump policy |
 |-----|-------|--------------|-------------|
 | PHP | 8.4, set by `composer.json` (`^8.4`) | 8.4 | *(proposed)* Raise the floor only with a minor release; add the newest stable PHP as a second CI leg before graduation |
-| Rust | MSRV 1.89, set by `rust-version` in `Cargo.toml` | MSRV, stable, and the pinned dev toolchain | Documented in [`rs-sdk.md`](../adopters/reference/rs-sdk.md#rust-versions): the MSRV is what the crate and its locked dependencies need, raising it is a breaking change shipped in a minor release |
+| Rust | MSRV 1.89, set by `rust-version` in `Cargo.toml` | MSRV, stable, and the pinned dev toolchain | Documented in [`rs-sdk.md`](../../sdk/rs/docs/rs-sdk.md#rust-versions): the MSRV is what the crate and its locked dependencies need, raising it is a breaking change shipped in a minor release |
 
 Python's floor is 3.11 and TypeScript's is Node 22.12; both are declared in
 their package manifests.

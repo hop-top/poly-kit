@@ -1,7 +1,7 @@
 # Python CLI API Reference
 
 > Reference for `hop_top_kit.cli`. Mirrors the
-> [Go reference](cli-api-reference.md) — same contract, native
+> [Go reference](../../../docs/adopters/reference/cli-api-reference.md) — same contract, native
 > Typer types.
 
 ## Who this is for
@@ -257,7 +257,7 @@ formats, `CLIError` with the `CODE_*` constants, and the
 
 ## Related pages
 
-- [`cli-api-reference.md`](cli-api-reference.md) — Go equivalent
-- [`ts-api-reference.md`](ts-api-reference.md) — TypeScript equivalent
-- [`cli-parity-guide.md`](../guides/cli-parity-guide.md) — required flags + parity contract
+- [`cli-api-reference.md`](../../../docs/adopters/reference/cli-api-reference.md) — Go equivalent
+- [`ts-api-reference.md`](../../ts/docs/ts-api-reference.md) — TypeScript equivalent
+- [`cli-parity-guide.md`](../../../docs/adopters/guides/cli-parity-guide.md) — required flags + parity contract
 - [`py-sdk.md`](py-sdk.md#offline-enforcement) — `--offline` enforcement in depth

@@ -1,7 +1,7 @@
 # Go CLI API Reference
 
 > Reference for `hop.top/kit/go/console/cli`. Pairs with the
-> [TS](ts-api-reference.md) and [Python](py-api-reference.md)
+> [TS](../../../sdk/ts/docs/ts-api-reference.md) and [Python](../../../sdk/py/docs/py-api-reference.md)
 > references — same contract, native types per runtime.
 
 ## Who this is for
@@ -367,8 +367,8 @@ without reading source; see
 
 ## Related pages
 
-- [`ts-api-reference.md`](ts-api-reference.md) — TypeScript equivalent
-- [`py-api-reference.md`](py-api-reference.md) — Python equivalent
+- [`ts-api-reference.md`](../../../sdk/ts/docs/ts-api-reference.md) — TypeScript equivalent
+- [`py-api-reference.md`](../../../sdk/py/docs/py-api-reference.md) — Python equivalent
 - [`cli-parity-guide.md`](../guides/cli-parity-guide.md) — required flags + parity contract
 - [`help-rendering.md`](help-rendering.md) — help layout + customization
 - [`inspect-config-paths.md`](../guides/inspect-config-paths.md) — task guide for `config path` / `config paths`

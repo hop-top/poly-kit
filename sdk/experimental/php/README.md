@@ -72,7 +72,7 @@ Every path is relative to `src/`; namespaces sit under `HopTop\Kit`.
 
 ## See also
 
-- [PHP SDK reference](https://github.com/hop-top/poly-kit/blob/next/docs/adopters/reference/php-sdk.md):
+- [PHP SDK reference](https://github.com/hop-top/poly-kit/blob/next/sdk/experimental/php/docs/php-sdk.md):
   the URI facade, output formatting rules and worked examples, the MCP
   mount over PSR-15, offline enforcement in full, telemetry sinks and
   redaction

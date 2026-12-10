@@ -1,7 +1,7 @@
 # CLI and console
 
 Open when building the CLI root, its flags and help, completion, aliases or
-progress output. Long form: Rust SDK reference (`docs/adopters/reference/rs-sdk.md#cli-root`).
+progress output. Long form: Rust SDK reference (`sdk/rs/docs/rs-sdk.md#cli-root`).
 
 | Need | Feature | Entry point |
 |------|---------|-------------|

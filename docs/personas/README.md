@@ -8,8 +8,8 @@ these personas to keep design choices grounded in real users.
 |---------|-------|
 | [cli-author](cli-author.md) | Builds CLIs with kit in any language |
 | [go-toolmaker](go-toolmaker.md) | Builds Go CLI tools with kit packages |
-| [ts-toolmaker](ts-toolmaker.md) | Builds TypeScript CLI tools with kit packages |
-| [py-toolmaker](py-toolmaker.md) | Builds Python CLI tools with kit packages |
+| [ts-toolmaker](../../sdk/ts/docs/ts-toolmaker.md) | Builds TypeScript CLI tools with kit packages |
+| [py-toolmaker](../../sdk/py/docs/py-toolmaker.md) | Builds Python CLI tools with kit packages |
 | [oss-contributor](oss-contributor.md) | Contributes to any hop-top repo |
 | [kit-contributor](kit-contributor.md) | Contributes to kit packages specifically |
 | [secret-consumer](secret-consumer.md) | Developer reading secrets in kit-based apps |

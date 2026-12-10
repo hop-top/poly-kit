@@ -83,7 +83,7 @@ extension.
 
 The coverage files are a snapshot at this skill's version; `docs/adopters/reference/capability-parity.md`
 at the installed tag is exact for that release. Long-form PHP detail:
-`docs/adopters/reference/php-sdk.md`.
+`sdk/experimental/php/docs/php-sdk.md`.
 
 ## Docs for the installed version
 

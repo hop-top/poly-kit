@@ -222,7 +222,7 @@ Protobuf definitions for cross-language CRUD (`v1`) and RouteL2M
 | `hop_top_kit.config` | `core/config` |
 | `hop_top_kit.telemetry` | `runtime/telemetry` |
 | `hop_top_kit::telemetry` *(experimental)* | `runtime/telemetry` |
-| `hop_top_kit::bus` *(experimental)* | `runtime/bus` (parity in progress; see [rust-bus-parity.md](rust-bus-parity.md); SQLite adapter not ported) |
+| `hop_top_kit::bus` *(experimental)* | `runtime/bus` (parity in progress; see [rust-bus-parity.md](../../../sdk/rs/docs/rust-bus-parity.md); SQLite adapter not ported) |
 | `hop_top_kit::sqldb` *(experimental)* | `storage/sqldb` |
 | `hop_top_kit::kv` *(experimental)* | `storage/kv` (SQLite backend only) |
 | `hop_top_kit::blob` *(experimental)* | `storage/blob` (local and S3 backends) |
@@ -237,7 +237,7 @@ status per port, is [`sdk-parity-inventory.md`](../sdk-parity-inventory.md). Wha
 
 Every Rust module is feature-gated, and the crate's default feature set is
 empty. Distributed backends are deliberately absent from the Rust SDK;
-see [rs-sdk.md](../../adopters/reference/rs-sdk.md).
+see [rs-sdk.md](../../../sdk/rs/docs/rs-sdk.md).
 
 Parity is enforced via `make test-parity` against shared contract
 fixtures. Two subsystems go further than fixture comparison. Telemetry

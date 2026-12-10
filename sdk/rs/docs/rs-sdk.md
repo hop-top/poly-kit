@@ -4,7 +4,7 @@
 > (`sdk/rs`): serve, the URI facade, output formatting
 > rules, the MCP mount, storage, the httpcache wire contract, offline
 > enforcement, telemetry and the bus. The crate front page is
-> [`sdk/rs/README.md`](../../../sdk/rs/README.md),
+> [`sdk/rs/README.md`](../README.md),
 > which carries install, the module table and the feature matrix.
 
 ## Who this is for
@@ -61,7 +61,7 @@ adds the registered names to the help.
 `serve` runs every configured and enabled service; `serve api` runs that
 one even when disabled; `serve --list` prints them in registration order.
 A `serve` the root already owned is replaced by `mount`, never doubled. See
-[`examples/serve.rs`](../../../sdk/rs/examples/serve.rs) for a service that binds a real
+[`examples/serve.rs`](../examples/serve.rs) for a service that binds a real
 listener, and `docs/contracts/serve-lifecycle.md` for the contract.
 
 ### RPC server
@@ -70,7 +70,7 @@ Feature `rpc-server` (native) adds `RpcServer`, a port of `go/transport/rpc`:
 Connect, gRPC and gRPC-Web on one listener (HTTP/1.1 and h2c) as a `serve`
 service named `rpc`, with `request_id`, `log` and `authenticate` interceptors
 (kit-rs authn) for unary and streaming calls, panic recovery and a body limit.
-Contract and limits: [`src/rpc/README.md`](../../../sdk/rs/src/rpc/README.md);
+Contract and limits: [`src/rpc/README.md`](../src/rpc/README.md);
 wire parity with Go: [`contracts/rpc-v1`](../../../contracts/rpc-v1/README.md).
 
 ### Socket service
@@ -78,8 +78,8 @@ wire parity with Go: [`contracts/rpc-v1`](../../../contracts/rpc-v1/README.md).
 Feature `socket` (unix) adds `SocketService`, a port of `go/transport/socket`: a
 `serve` service answering NDJSON over a `0600` Unix socket from an explicit
 `Handlers` map, with kernel-uid `PeerAuthenticator` and opt-in `idempotency_key`
-replay. Contract and limits: [`src/socket/README.md`](../../../sdk/rs/src/socket/README.md);
-wire format: [socket wire reference](socket-wire.md).
+replay. Contract and limits: [`src/socket/README.md`](../src/socket/README.md);
+wire format: [socket wire reference](../../../docs/adopters/reference/socket-wire.md).
 
 ## URI facade
 
@@ -580,7 +580,7 @@ A `kit/auth-required` leaf runs only for a caller the mount's verifier
 established: `MountOptions::verifier`, a `Verifier::new(|req| ...)`
 returning `Option<Identity>`. An `Authorization` header alone is refused
 with 401, and the refusal's `Response::www_authenticate` carries the
-`Bearer` challenge for your binding to write. See [Admit authenticated callers](../guides/serve-mcp-from-any-sdk.md#admit-authenticated-callers).
+`Bearer` challenge for your binding to write. See [Admit authenticated callers](../../../docs/adopters/guides/serve-mcp-from-any-sdk.md#admit-authenticated-callers).
 
 ### Audit
 
@@ -649,9 +649,9 @@ support it.
 
 ### Cross-references
 
-- [Serve MCP from any SDK](../guides/serve-mcp-from-any-sdk.md)
+- [Serve MCP from any SDK](../../../docs/adopters/guides/serve-mcp-from-any-sdk.md)
   — the polyglot adopter guide
-- [Expose your CLI over MCP](../guides/expose-cli-over-mcp.md)
+- [Expose your CLI over MCP](../../../docs/adopters/guides/expose-cli-over-mcp.md)
   — the Go reference surface, in depth
 
 ## Identity
@@ -666,7 +666,7 @@ build keys with `Keypair::from_seed`, seal with `encrypt_with_nonce` and verify 
 `verify_jwt_at` / `verify_jwt_with_options_at` (unix seconds). `Keypair::generate`, `encrypt`,
 `verify_jwt` and `verify_jwt_with_options` are compiled off that target; `Store` and
 `default_store` (`<data home>/kit/identity`) off wasm32 altogether. See
-[`src/identity/README.md`](../../../sdk/rs/src/identity/README.md) for the contract and
+[`src/identity/README.md`](../src/identity/README.md) for the contract and
 the differences from Go.
 
 ## Storage
@@ -976,7 +976,7 @@ GET https://api.example.com:8443/v1/models: network disabled by --offline
 The message names the method and the destination as scheme, host, port
 and path only; query, fragment and userinfo never appear, as they may
 carry credentials. See
-[Offline refusals](../guides/cli-parity-guide.md#offline-refusals) for
+[Offline refusals](../../../docs/adopters/guides/cli-parity-guide.md#offline-refusals) for
 the shape every port shares.
 
 Match it by type. `GuardedClient` returns `NetError`, whose
@@ -1154,7 +1154,7 @@ collector that re-emits via `go/core/redact`.
 
 ### Cross-references
 
-- Schema doc: [`sdk/docs/telemetry-event-schema.md`](../../../sdk/docs/telemetry-event-schema.md).
+- Schema doc: [`sdk/docs/telemetry-event-schema.md`](../../docs/telemetry-event-schema.md).
 - Go canonical implementation:
   [`go/runtime/telemetry/README.md`](../../../go/runtime/telemetry/README.md).
 
@@ -1249,7 +1249,7 @@ order, and the first handler error vetoes the publish. Async handlers
 succeeds, on a `Spawn` you supply for your executor, from a pool sized
 by `max_async` (default 256). `close_ctx` drains them until its context
 is done. No async runtime is pulled in; see
-[rust-bus-parity.md](../../contributors/architecture/rust-bus-parity.md).
+[rust-bus-parity.md](rust-bus-parity.md).
 
 ### Network
 
@@ -1322,7 +1322,7 @@ net.connect(&Context::background(), "ws://hub:8080/bus")?; // or dial one
 
 The Go package's SQLite bus adapter is deliberately absent, as are kv's
 etcd/TiDB backends. See
-[rust-bus-parity.md](../../contributors/architecture/rust-bus-parity.md).
+[rust-bus-parity.md](rust-bus-parity.md).
 
 ### Cross-references
 
@@ -1378,10 +1378,10 @@ The full list is in the `hop_top_kit::config` module docs.
 ## Notify
 
 Feature `notify` ports `go/runtime/notify`; the module README
-([`src/notify/README.md`](../../../sdk/rs/src/notify/README.md))
+([`src/notify/README.md`](../src/notify/README.md))
 carries the contract, the SMTP details are in
-[`src/notify/email/README.md`](../../../sdk/rs/src/notify/email/README.md)
-and the Go-side option tables are in [notify sinks](notify-sinks.md). The
+[`src/notify/email/README.md`](../src/notify/email/README.md)
+and the Go-side option tables are in [notify sinks](../../../docs/adopters/reference/notify-sinks.md). The
 Rust-specific behaviour:
 
 - Features: `notify` is the wasm-safe core (`bus` and nothing else):
@@ -1438,7 +1438,7 @@ Rust-specific behaviour:
 ## Policy
 
 Feature `policy` ports `go/runtime/policy`; the module README
-([`src/policy/README.md`](../../../sdk/rs/src/policy/README.md))
+([`src/policy/README.md`](../src/policy/README.md))
 carries the rule and activation contract.
 
 ### Differences from Go
@@ -1504,7 +1504,7 @@ sets, claim checks and the kit-owned `Claims` / `Identity` vocabulary,
 wasm-safe and free of any server. `authn-rsa` adds RS256/384/512 and
 PS256/384/512 over `ring` (native); `authn-apikeys` adds the kv-backed
 opaque keys. The module README
-([`src/authn/README.md`](../../../sdk/rs/src/authn/README.md))
+([`src/authn/README.md`](../src/authn/README.md))
 carries the contract; the points that differ from Go:
 
 - No JWT crate: the signature primitives are RustCrypto (`p256`, `p384`,
@@ -1533,7 +1533,7 @@ carries the contract; the points that differ from Go:
 Feature `api-server` ports `go/transport/api` and the Go api service's
 middleware plane: an axum `Router` of your routes wrapped in kit's
 stack, served as a `serve::Service`. The module README
-([`src/api_server/README.md`](../../../sdk/rs/src/api_server/README.md))
+([`src/api_server/README.md`](../src/api_server/README.md))
 carries the contract and the order of the layers; the points that
 differ from Go:
 

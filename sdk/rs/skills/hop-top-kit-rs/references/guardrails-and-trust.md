@@ -1,7 +1,7 @@
 # Guardrails and trust
 
 Open when limiting, redacting, consenting, signing or migrating. Long form:
-Rust SDK reference (`docs/adopters/reference/rs-sdk.md#identity`).
+Rust SDK reference (`sdk/rs/docs/rs-sdk.md#identity`).
 
 | Need | Feature | Notes |
 |------|---------|-------|

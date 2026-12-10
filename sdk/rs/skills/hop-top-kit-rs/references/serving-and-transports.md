@@ -1,7 +1,7 @@
 # Serving and transports
 
 Open when hosting services, MCP tools, a REST or RPC server, a socket, or
-choosing between transports. Long form: Rust SDK reference (`docs/adopters/reference/rs-sdk.md#serve`).
+choosing between transports. Long form: Rust SDK reference (`sdk/rs/docs/rs-sdk.md#serve`).
 
 | Need | Feature | Notes |
 |------|---------|-------|

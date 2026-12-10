@@ -77,4 +77,4 @@ Empty, non-UTF-8, duplicate, colliding (and in `?tool_names=strict`, invalid) na
 
 ## See also
 
-- [`go/ai/llm`](../../go/ai/llm/README.md), [`sdk/rs/src/llm`](../../sdk/rs/src/llm/README.md), [Python `hop_top_kit.llm`](../../docs/adopters/reference/py-sdk.md#provider-adapters), [TypeScript `@hop-top/kit/llm`](../../docs/adopters/reference/ts-api-reference.md#llm-adapters)
+- [`go/ai/llm`](../../go/ai/llm/README.md), [`sdk/rs/src/llm`](../../sdk/rs/src/llm/README.md), [Python `hop_top_kit.llm`](../../sdk/py/docs/py-sdk.md#provider-adapters), [TypeScript `@hop-top/kit/llm`](../../sdk/ts/docs/ts-api-reference.md#llm-adapters)
