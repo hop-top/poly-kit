@@ -183,7 +183,7 @@ fn dial_during_a_60s_backoff_links_within_2s() {
             let down = st
                 .peers
                 .get(&url)
-                .is_some_and(|p| !p.state.connected && p.flaps > 0);
+                .is_some_and(|p| !p.client.link_state().connected && p.flaps > 0);
             if down && !st.conns.contains_key(&url) && st.reconnecting.contains(&url) {
                 break;
             }

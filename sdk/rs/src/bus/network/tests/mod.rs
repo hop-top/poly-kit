@@ -13,6 +13,7 @@ mod events;
 mod fsm;
 mod handshake;
 mod links;
+mod outbox;
 mod policy;
 mod redial;
 mod wake;

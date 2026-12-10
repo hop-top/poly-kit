@@ -3,6 +3,8 @@
 
 #![allow(dead_code)]
 
+pub mod stream_hub;
+
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread;

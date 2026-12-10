@@ -7,6 +7,7 @@
 //! answers (bounded), then drops the socket: a close completes its
 //! handshake like coder/websocket's.
 
+use std::collections::HashMap;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -14,6 +15,7 @@ use std::time::Duration;
 
 use futures_util::{Sink, SinkExt, Stream, StreamExt};
 use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::sync::oneshot;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
@@ -22,10 +24,10 @@ use tokio_tungstenite::WebSocketStream;
 use super::sync::Signal;
 use crate::bus::cloudevents::FrameFormat;
 use crate::bus::context::{CancelHandle, Context};
+use crate::bus::stream::RequestError;
 
 pub(crate) const STATUS_NORMAL: u16 = 1000;
 pub(crate) const STATUS_GOING_AWAY: u16 = 1001;
-pub(crate) const STATUS_PROTOCOL: u16 = 1002;
 pub(crate) const STATUS_POLICY: u16 = 1008;
 pub(crate) const STATUS_TOO_BIG: u16 = 1009;
 pub(crate) const STATUS_INTERNAL: u16 = 1011;
@@ -141,6 +143,10 @@ pub(crate) struct Link {
     close_frame: Mutex<Option<(u16, String)>>,
     /// Fired when the reader exits: Go's `l.done`.
     pub(crate) done: Signal,
+    /// Fired when the writer of an outbound link exits: Go's `l.wdone`.
+    pub(crate) wdone: Signal,
+    /// Requests waiting for their reply, by request id (outbound links).
+    pending: Mutex<HashMap<String, oneshot::Sender<Result<u64, RequestError>>>>,
 }
 
 impl Link {
@@ -167,7 +173,47 @@ impl Link {
             closed: AtomicBool::new(false),
             close_frame: Mutex::new(None),
             done: Signal::default(),
+            wdone: Signal::default(),
+            pending: Mutex::new(HashMap::new()),
         })
+    }
+
+    /// Registers the wait for the reply to request `id`.
+    pub(crate) fn expect_reply(&self, id: &str) -> oneshot::Receiver<Result<u64, RequestError>> {
+        let (tx, rx) = oneshot::channel();
+        self.pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(id.to_string(), tx);
+        rx
+    }
+
+    /// Forgets the wait for request `id`.
+    pub(crate) fn forget_reply(&self, id: &str) {
+        self.pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(id);
+    }
+
+    /// Hands the reply of request `id` to its waiter, if one remains.
+    pub(crate) fn settle(&self, id: &str, reply: Result<u64, RequestError>) {
+        let tx = self
+            .pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(id);
+        if let Some(tx) = tx {
+            let _ = tx.send(reply);
+        }
+    }
+
+    /// Fails every waiting request: the link is gone.
+    pub(crate) fn fail_pending(&self) {
+        self.pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
     }
 
     /// The peer's origin id; empty until known.

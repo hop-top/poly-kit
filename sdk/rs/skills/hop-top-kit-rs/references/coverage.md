@@ -26,7 +26,7 @@ The SDK ships a subset: a documented gap, one leg of the capability, or a stub.
 - SQLite JSON store (Config, storage and secrets): ts:sqlstore.ts py:sqlstore.py rs:sqlstore/ (identity-v1 key derivation covered by rs tests/sqlstore.rs)
 - Command surface bridge (Serving and transports): MCP leg only: ts:mcp/bridge.ts py:mcp/bridge.py rs:mcp/bridge.rs php:Mcp/Bridge.php
 - ConnectRPC (Serving and transports): make test-parity-rpc (Go/Rs, contracts/rpc-v1); rs:rpc/ is the server (no typed client or command-tree service); ts:rpc.ts gen/ is the client
-- Event bus (Events, jobs and runtime): make test-parity-bus + bus-network (Go<->Rs); rs:bus/ omits SQLite adapter, remote streams (rs-sdk.md); ts:bus.ts py:bus.py
+- Event bus (Events, jobs and runtime): make test-parity-bus + bus-network (Go<->Rs); rs:bus/ omits SQLite adapter, stream acceptor, pubacks (rs-sdk.md); ts:bus.ts py:bus.py
 - Domain building blocks (Events, jobs and runtime): make test-parity-statemachine (Go/Rs); rs:domain/ has state machine only
 - Entity sync (Events, jobs and runtime): rs:sync/ (replicator, remotes, HTTP transport; no durable cursor, BusPublisher or SQLite repository); engine/sdk has separate ts and py engine clients (make test-parity-engine)
 - Side-effect seams (Guardrails and trust): ts:sideeffect.ts py:sideeffect.py rs:sideeffect/ (--dry-run flag and per-command tiers not wired) php:Cli/SideEffect.php; shared annotation tiers, no corpus

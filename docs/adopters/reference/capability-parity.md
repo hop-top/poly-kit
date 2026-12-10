@@ -98,7 +98,7 @@ which only the Go and Rust (and sometimes TypeScript and Python) runners read.
 
 | Capability | Go | TS | Py | Rust | PHP | Evidence |
 |---|---|---|---|---|---|---|
-| Event bus | done | unverified | unverified | partial | none | make test-parity-bus + bus-network (Go<->Rs); rs:bus/ omits SQLite adapter, remote streams (rs-sdk.md); ts:bus.ts py:bus.py |
+| Event bus | done | unverified | unverified | partial | none | make test-parity-bus + bus-network (Go<->Rs); rs:bus/ omits SQLite adapter, stream acceptor, pubacks (rs-sdk.md); ts:bus.ts py:bus.py |
 | Job queue | done | none | none | none | none | no module in any SDK |
 | Notifications | done | none | none | unverified | none | rs:notify/ (Go tests ported; no corpus) |
 | Domain building blocks | done | none | none | partial | none | make test-parity-statemachine (Go/Rs); rs:domain/ has state machine only |

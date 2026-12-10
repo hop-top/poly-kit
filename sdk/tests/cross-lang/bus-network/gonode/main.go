@@ -8,7 +8,9 @@
 //     workspace_id, subject and extensions when the event has them);
 //   - stdin: {"cmd":"publish","topic":...,"source":...,"payload":...}
 //     publishes on its bus (workspace_id, subject and extensions are
-//     optional); {"cmd":"quit"} or EOF closes and exits.
+//     optional); {"cmd":"drop"} closes every accepted connection;
+//     {"cmd":"hold"} makes the next handshakes wait at auth until
+//     {"cmd":"release"}; {"cmd":"quit"} or EOF closes and exits.
 //
 // The Rust side drives it from tests/bus_network_crosslang.rs.
 package main
@@ -42,6 +44,68 @@ type command struct {
 
 var outMu sync.Mutex
 
+// gate lets a test hold handshakes at the auth step: armed, Verify
+// blocks until release. It wraps the shared-token authenticator.
+type gate struct {
+	bus.StaticTokenAuth
+	mu sync.Mutex
+	ch chan struct{}
+}
+
+func (g *gate) Verify(token string) error {
+	g.mu.Lock()
+	ch := g.ch
+	g.mu.Unlock()
+	if ch != nil {
+		<-ch
+	}
+	return g.StaticTokenAuth.Verify(token)
+}
+
+func (g *gate) hold() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.ch == nil {
+		g.ch = make(chan struct{})
+	}
+}
+
+func (g *gate) release() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.ch != nil {
+		close(g.ch)
+		g.ch = nil
+	}
+}
+
+// conns remembers the connections a listener accepted, so a test can
+// drop them as a network failure would.
+type conns struct {
+	net.Listener
+	mu  sync.Mutex
+	all []net.Conn
+}
+
+func (l *conns) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err == nil {
+		l.mu.Lock()
+		l.all = append(l.all, c)
+		l.mu.Unlock()
+	}
+	return c, err
+}
+
+func (l *conns) drop() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, c := range l.all {
+		_ = c.Close()
+	}
+	l.all = nil
+}
+
 func emit(v map[string]any) {
 	b, _ := json.Marshal(v)
 	outMu.Lock()
@@ -64,6 +128,7 @@ func run() error {
 	token := flag.String("token", "", "shared auth token")
 	relay := flag.Bool("relay", false, "hub: relay between peers")
 	frames := flag.String("frames", "kit", "outbound frame format: kit or cloudevents")
+	logSize := flag.Int("log", 0, "stream log size in entries (0: the default)")
 	flag.Parse()
 
 	b := bus.New()
@@ -71,8 +136,13 @@ func run() error {
 	if *origin != "" {
 		opts = append(opts, bus.WithOriginID(*origin))
 	}
+	var g *gate
 	if *token != "" {
-		opts = append(opts, bus.WithAuth(&bus.StaticTokenAuth{Token_: *token}))
+		g = &gate{StaticTokenAuth: bus.StaticTokenAuth{Token_: *token}}
+		opts = append(opts, bus.WithAuth(g))
+	}
+	if *logSize > 0 {
+		opts = append(opts, bus.WithStreamLog(*logSize))
 	}
 	opts = append(opts, bus.WithRelay(*relay))
 	switch *frames {
@@ -102,13 +172,17 @@ func run() error {
 		return nil
 	})
 
-	var srv *http.Server
+	var (
+		srv *http.Server
+		ln  *conns
+	)
 	switch *mode {
 	case "hub":
-		ln, err := net.Listen("tcp", *listen)
+		l, err := net.Listen("tcp", *listen)
 		if err != nil {
 			return err
 		}
+		ln = &conns{Listener: l}
 		srv = &http.Server{Handler: n.Handler(), ReadHeaderTimeout: 10 * time.Second}
 		go func() { _ = srv.Serve(ln) }()
 		emit(map[string]any{"event": "ready", "url": "ws://" + ln.Addr().String() + "/"})
@@ -132,6 +206,20 @@ func run() error {
 		}
 		if c.Cmd == "quit" {
 			break
+		}
+		switch c.Cmd {
+		case "drop":
+			if ln != nil {
+				ln.drop()
+			}
+		case "hold":
+			if g != nil {
+				g.hold()
+			}
+		case "release":
+			if g != nil {
+				g.release()
+			}
 		}
 		if c.Cmd == "publish" {
 			e := bus.NewEvent(bus.Topic(c.Topic), c.Source, c.Payload)
