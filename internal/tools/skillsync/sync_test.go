@@ -166,13 +166,13 @@ func TestVersionWrittenOnceThenPreserved(t *testing.T) {
 	}
 	// a release PR bumps versions
 	edit(t, root, pj, "0.3.0-alpha.4", "0.3.0-alpha.5")
-	edit(t, root, "skills.json", `"version": "0.3.0-alpha.4"`, `"version": "0.3.0-alpha.5"`)
 	edit(t, root, "manifest.json", "0.3.0-alpha.4", "0.3.0-alpha.9")
 	// release tooling bumps the annotated stamp and the annotated block line
 	// that copies it; it never touches min_version
 	ts := "packages/ts/skills/acme-kit-ts/SKILL.md"
 	edit(t, root, ts, `version: "1.0.0" # x-release-please-version`, `version: "1.0.1" # x-release-please-version`)
 	edit(t, root, ts, "Written for 1.0.0 # x-release-please-version", "Written for 1.0.1 # x-release-please-version")
+	stampSkillsJSON(t, root, "acme-kit-ts", "1.0.1")
 	if code, out, e := runCLI(t, root, "sync", "--check"); code != 0 {
 		t.Fatalf("a release PR must not fail --check:\n%s%s", out, e)
 	}
@@ -185,6 +185,44 @@ func TestVersionWrittenOnceThenPreserved(t *testing.T) {
 	}
 	if v := readJSON(t, root, pj)["version"]; v != "0.3.0-alpha.5" {
 		t.Fatalf("version regenerated: %v", v)
+	}
+}
+
+// skills.json is generated from the stamped metadata.version, so a release
+// that bumps one skill's stamp moves exactly that entry on the next sync and
+// the other entries stay put.
+func TestSkillsJSONVersionFollowsStamp(t *testing.T) {
+	root := stage(t, "full")
+	if code, _, e := runCLI(t, root, "sync"); code != 0 {
+		t.Fatal(e)
+	}
+	versions := func() map[string]string {
+		out := map[string]string{}
+		list, _ := readJSON(t, root, "skills.json")["skills"].([]any)
+		for _, e := range list {
+			m := e.(map[string]any)
+			out[m["name"].(string)] = m["version"].(string)
+		}
+		return out
+	}
+	before := versions()
+	if before["acme-kit-ts"] != "1.0.0" {
+		t.Fatalf("entry takes the stamped version, got %v", before)
+	}
+	ts := "packages/ts/skills/acme-kit-ts/SKILL.md"
+	stampLikeRelease(t, root, ts, "1.0.1")
+	if code, _, e := runCLI(t, root, "sync"); code != 0 {
+		t.Fatal(e)
+	}
+	after := versions()
+	for name, v := range after {
+		want := before[name]
+		if name == "acme-kit-ts" {
+			want = "1.0.1"
+		}
+		if v != want {
+			t.Errorf("%s = %s, want %s", name, v, want)
+		}
 	}
 }
 

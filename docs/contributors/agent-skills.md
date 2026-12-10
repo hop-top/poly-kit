@@ -206,7 +206,10 @@ A version number appears only on a line annotated `# x-release-please-version`
 or on a line the generator writes (the block's two version lines and the
 `min_version` line) (*enforced*): everywhere else a skill says "the current
 release" and links the source. The plugin manifest `version` is written once at
-creation and left to the release tooling after.
+creation and left to the release tooling after. Each `skills.json` entry
+version is the skill's stamped `metadata.version`; the owning package stamps
+the entry through a json extra-file (`$.skills[?(@.name=='<skill>')].version`),
+and a new skill needs that extra-file too (*enforced* by the stamp test).
 
 ## Docs for the installed version
 
