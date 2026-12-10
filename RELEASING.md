@@ -404,7 +404,8 @@ embeds a template pinned to itself; a template change that uses new kit
 API therefore passes on the development branch before any release.
 
 `make check-template-builds-pin` builds against the pinned release from
-the proxy, with no `replace`. It runs on the release PR and in the
+the proxy, with no `replace`. It runs on the kit release PR (not on port
+release PRs, which leave the pin where it is) and in the
 `publish` workflow once the `kit/v*` tag reaches the proxy, where it
 proves the published release builds a generated project. It skips while
 the pin is a release the proxy does not serve yet (the release PR before
