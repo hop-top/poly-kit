@@ -126,8 +126,8 @@ func (a *adapterBus) PublishAcked(ctx context.Context, e Event) (Ack, error) {
 	return ma.bus.PublishAcked(ctx, e)
 }
 
-// PublishAcked publishes through the wrapped bus, then drains the sinks,
-// as Publish does.
+// PublishAcked publishes through the wrapped bus, then queues the event
+// for the sinks, as Publish does; it does not wait for them.
 func (t *TeeBus) PublishAcked(ctx context.Context, e Event) (Ack, error) {
 	ap := AckPublisherOf(t.bus)
 	if ap == nil {
@@ -137,11 +137,7 @@ func (t *TeeBus) PublishAcked(ctx context.Context, e Event) (Ack, error) {
 	if !ack.published {
 		return ack, err // vetoed or never published
 	}
-	for _, s := range t.sinks {
-		if derr := s.Drain(ctx, e); derr != nil && t.onErr != nil {
-			t.onErr(derr)
-		}
-	}
+	t.fan(ctx, e)
 	return ack, err
 }
 

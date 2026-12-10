@@ -37,6 +37,15 @@ func (s *spySink) Events() []Event {
 	return cp
 }
 
+// flushTee closes tb, which waits for every sink queue to drain; sinks
+// are then safe to inspect.
+func flushTee(t *testing.T, tb *TeeBus) {
+	t.Helper()
+	if err := tb.Close(context.Background()); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+}
+
 func TestTeeBus_DeliversToHandlersAndSinks(t *testing.T) {
 	inner := New()
 	sink := &spySink{}
@@ -56,6 +65,7 @@ func TestTeeBus_DeliversToHandlersAndSinks(t *testing.T) {
 	if got.Topic != "app.start" {
 		t.Errorf("handler got topic %q, want app.start", got.Topic)
 	}
+	flushTee(t, tb)
 	if events := sink.Events(); len(events) != 1 {
 		t.Fatalf("sink got %d events, want 1", len(events))
 	} else if events[0].Topic != "app.start" {
@@ -67,8 +77,11 @@ func TestTeeBus_SinkErrorDoesNotBlockHandler(t *testing.T) {
 	inner := New()
 	badSink := &spySink{err: errors.New("sink failed")}
 
+	var emu sync.Mutex
 	var errs []error
 	tb := NewTeeBus(inner, []Sink{badSink}, func(err error) {
+		emu.Lock()
+		defer emu.Unlock()
 		errs = append(errs, err)
 	})
 
@@ -85,6 +98,9 @@ func TestTeeBus_SinkErrorDoesNotBlockHandler(t *testing.T) {
 	if !handled {
 		t.Error("handler was not called")
 	}
+	flushTee(t, tb)
+	emu.Lock()
+	defer emu.Unlock()
 	if len(errs) != 1 {
 		t.Fatalf("expected 1 sink error, got %d", len(errs))
 	}
@@ -102,6 +118,7 @@ func TestTeeBus_MultipleSinksAllReceive(t *testing.T) {
 		t.Fatalf("publish: %v", err)
 	}
 
+	flushTee(t, tb)
 	for i, s := range []*spySink{s1, s2, s3} {
 		events := s.Events()
 		if len(events) != 1 {
@@ -167,6 +184,7 @@ func TestTeeBus_SinkReceivesWildcardTopicEvents(t *testing.T) {
 	}
 
 	// Sink receives ALL published events (no filtering).
+	flushTee(t, tb)
 	if got := sink.Events(); len(got) != 4 {
 		t.Errorf("sink got %d events, want 4", len(got))
 	}
