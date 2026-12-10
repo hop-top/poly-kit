@@ -191,9 +191,16 @@ and `make test-affected` runs the same scope locally:
   every package whose build or tests import one of them, transitively
   (`go list -test` dependencies, per module). A `_test.go` file,
   `testdata/`, or a file only a test reads affects its own package
-  alone; an embedded file counts as source. A file outside a package
-  counts when Go code names its path (a contract vector, a fixture, a
-  doc a test checks; [`scripts/path-refs.awk`](scripts/path-refs.awk)).
+  alone; an embedded file counts as source, except the template trees
+  under `internal/template/builtins/`: those are data, so a change runs
+  the template package's tests and the tests that name the tree or
+  its template (`"cli-go"`), not every importer of the package. A file
+  outside a package counts when Go code names its path (a contract
+  vector, a fixture, a doc a test opens;
+  [`scripts/path-refs.awk`](scripts/path-refs.awk)). A doc path inside
+  a sentence is a link, not an input, and a test that names an SDK
+  package dir to run its harness does not follow that SDK's files (the
+  SDK suites and parity targets cover it).
   A changed `go.mod`/`go.sum` or a deleted package runs the module whole.
 - **SDKs** (`ts-test`, `ts-node-floor`, `py-test`, `py-floor`, `rs-*`, `rs-engine-test`, `php-test`): a package runs
   when a file under it changed or a file its sources name by path

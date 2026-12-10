@@ -113,6 +113,113 @@ func User() int { return store.Store() }
     w $E/rs-kit-engine/src/lib.rs 'pub fn a() {}'
     w $E/rs-kit-engine/Cargo.toml '[package]'
     w docs/guide.md '# guide'
+    # The template package embeds the builtin trees; init renders a
+    # template by name; cmd/kit and cmd/kit/template only import it.
+    w internal/template/embed.go 'package template
+
+import "embed"
+
+//go:embed all:builtins/*
+var FS embed.FS
+'
+    w internal/template/embed_test.go 'package template
+
+import "testing"
+
+func TestEmbed(t *testing.T) { _, _ = FS.ReadDir("builtins") }
+'
+    for t in cli-go cli-ts cli-py cli-php cli-rs; do
+        w internal/template/builtins/$t/kit-template.yaml "name: $t"
+    done
+    w internal/template/builtins/cli-ts/package.json.tmpl '{"kit": "1.0.0"}'
+    w internal/template/builtins/cli-py/pyproject.toml.tmpl 'kit = "1.0.0"'
+    w internal/template/builtins/cli-php/composer.json.tmpl '{"kit": "1.0.0"}'
+    w internal/template/builtins/cli-rs/Cargo.toml.tmpl 'kit = "1.0.0"'
+    w internal/template/builtins/cli-go/go.mod.tmpl 'module x'
+    w templates/cli-ts/package.json.tmpl '{"kit": "1.0.0"}'
+    w templates/cli-py/pyproject.toml.tmpl 'kit = "1.0.0"'
+    w templates/cli-php/composer.json.tmpl '{"kit": "1.0.0"}'
+    w templates/cli-rs/Cargo.toml.tmpl 'kit = "1.0.0"'
+    w templates/cli-go/go.mod.tmpl 'module x'
+    w cmd/kit/main.go 'package main
+
+import _ "example.com/fx/internal/template"
+
+func main() {}
+'
+    w cmd/kit/template/template.go 'package kittemplate
+
+import _ "example.com/fx/internal/template"
+'
+    w cmd/kit/template/template_test.go 'package kittemplate
+
+import "testing"
+
+func TestList(t *testing.T) {}
+'
+    w cmd/kit/init/init.go 'package kitinit
+
+import _ "example.com/fx/internal/template"
+'
+    w cmd/kit/init/init_test.go 'package kitinit
+
+import "testing"
+
+func TestTS(t *testing.T) { bootstrap(t, "cli-ts") }
+func TestPY(t *testing.T) { bootstrap(t, "cli-py") }
+func TestPHP(t *testing.T) { bootstrap(t, "cli-php") }
+func TestGo(t *testing.T) { bootstrap(t, "cli-go") }
+
+func bootstrap(t *testing.T, name string) {}
+'
+    w cmd/kit/init/rs_test.go 'package kitinit
+
+import (
+	"os"
+	"testing"
+)
+
+func TestRSPin(t *testing.T) {
+	_, _ = os.ReadFile("../../../internal/template/builtins/cli-rs/Cargo.toml.tmpl")
+}
+'
+    # Names SDK dirs to run their harness (opt-in), links to docs.
+    w go/storage/kv/sqlite/kv.go 'package sqlite
+'
+    w go/storage/kv/sqlite/kv_test.go 'package sqlite
+
+import (
+	"path/filepath"
+	"testing"
+)
+
+func TestCrossLang(t *testing.T) {
+	root := "."
+	_ = filepath.Join(root, "sdk", "rs")
+	_ = filepath.Join(root, "sdk", "py")
+}
+'
+    w go/storage/kv/sqlite/README.md 'See [keys](../../../../docs/adopters/concepts/storage-abstractions.md).'
+    # Prose naming a doc, in a generated header.
+    w go/transport/cmdsurface/surface.go 'package cmdsurface
+'
+    w go/transport/cmdsurface/surface_test.go 'package cmdsurface
+
+import "testing"
+
+var header = []string{
+	"See docs/adopters/guides/serve-mcp-from-any-sdk.md for the surface design and",
+	"docs/adopters/guides/expose-cli-over-mcp.md, and a port that routes wrongly fails.",
+}
+
+func TestSurface(t *testing.T) { _ = header }
+'
+    # Engine SDK tests that read the release manifest.
+    w $E/ts-kit-engine/tests/pin.test.ts 'const m = "../../../.github/.release-please-manifest.json";'
+    w $E/py-kit-engine/tests/test_pin.py 'M = "../../../.github/.release-please-manifest.json"'
+    w .github/.release-please-manifest.json '{}'
+    w docs/adopters/reference/rs-sdk.md '# rs sdk'
+    w docs/adopters/guides/serve-mcp-from-any-sdk.md '# serve'
     w .github/tests/a.bats '#!/usr/bin/env bats
 @test "a" { true; }'
     w .github/tests/b.bats '#!/usr/bin/env bats
@@ -151,6 +258,25 @@ ts() {
 
 pkgs() {
     printf '%s\n' "$output" | cut -f2 | sed 's|^example.com/fx/||' | sort | tr '\n' ' ' | sed 's/ $//'
+}
+
+# change_ <path>...: modify each path, creating it when missing (a release
+# PR's file list, as `gh pr view --json files` gives it).
+change_() {
+    local f
+    for f in "$@"; do
+        mkdir -p "$REPO/$(dirname "$f")"
+        printf 'x\n' >>"$REPO/$f"
+    done
+}
+
+# scope_ <suite>...: "<suite>=<units>" lines, units sorted and space-joined.
+scope_() {
+    local s
+    for s in "$@"; do
+        ts "$s"
+        printf '%s=%s\n' "$s" "$(pkgs | sed 's/ *$//')"
+    done
 }
 
 # --- no change, whole-suite paths -----------------------------------------
@@ -300,6 +426,159 @@ pkgs() {
     touch_ go/low/low.go
     LINT_HEAD=HEAD ts go
     [ "$(pkgs)" = "go/top" ]
+}
+
+# --- release pull requests ------------------------------------------------
+# The changed-file lists below are the five release-please PRs of one
+# release round (a port's version files, its skill mirrors, its template
+# pin in templates/ and in the embedded copy). A release must test its
+# own port and the template package, never an unrelated Go package.
+
+@test "release kit-ts: the ts suites, template package and init; no unrelated Go" {
+    change_ .github/.release-please-manifest.json \
+        internal/template/builtins/cli-ts/package.json.tmpl \
+        sdk/ts/CHANGELOG.md sdk/ts/package.json \
+        sdk/ts/skills/hop-top-kit-ts/.claude-plugin/plugin.json \
+        sdk/ts/skills/hop-top-kit-ts/SKILL.md templates/cli-ts/package.json.tmpl
+    run scope_ go go-race ts py php rs rs-engine
+    [ "$output" = "go=cmd/kit/init internal/template
+go-race=cmd/kit/init internal/template
+ts=$E/ts-kit-engine sdk/ts
+py=$E/py-kit-engine
+php=
+rs=
+rs-engine=" ]
+    ts bats
+    [ "$status" -eq 3 ]
+}
+
+@test "release kit-py: the py suites, template package and init; no unrelated Go" {
+    change_ .github/.release-please-manifest.json \
+        internal/template/builtins/cli-py/pyproject.toml.tmpl \
+        sdk/py/CHANGELOG.md sdk/py/pyproject.toml sdk/py/uv.lock \
+        sdk/py/skills/hop-top-kit-py/.claude-plugin/plugin.json \
+        sdk/py/skills/hop-top-kit-py/SKILL.md templates/cli-py/pyproject.toml.tmpl
+    run scope_ go go-race ts py php rs rs-engine
+    [ "$output" = "go=cmd/kit/init internal/template
+go-race=cmd/kit/init internal/template
+ts=$E/ts-kit-engine
+py=$E/py-kit-engine sdk/py
+php=
+rs=
+rs-engine=" ]
+    ts bats
+    [ "$status" -eq 3 ]
+}
+
+@test "release kit-php: the php suite, template package and init; no unrelated Go" {
+    change_ .github/.release-please-manifest.json \
+        internal/template/builtins/cli-php/composer.json.tmpl \
+        sdk/experimental/php/CHANGELOG.md sdk/experimental/php/composer.json \
+        sdk/experimental/php/composer.lock \
+        sdk/experimental/php/skills/hop-top-kit-php/.claude-plugin/plugin.json \
+        sdk/experimental/php/skills/hop-top-kit-php/SKILL.md \
+        templates/cli-php/composer.json.tmpl
+    run scope_ go go-race ts py php rs rs-engine
+    [ "$output" = "go=cmd/kit/init internal/template
+go-race=cmd/kit/init internal/template
+ts=$E/ts-kit-engine
+py=$E/py-kit-engine
+php=sdk/experimental/php
+rs=
+rs-engine=" ]
+    ts bats
+    [ "$status" -eq 3 ]
+}
+
+@test "release kit-rs: the rs suite, template package and init; docs and sdk dirs pull no Go" {
+    change_ .github/.release-please-manifest.json \
+        docs/adopters/guides/serve-mcp-from-any-sdk.md \
+        docs/adopters/reference/rs-sdk.md \
+        internal/template/builtins/cli-rs/Cargo.toml.tmpl \
+        sdk/rs/CHANGELOG.md sdk/rs/Cargo.lock sdk/rs/Cargo.toml \
+        sdk/rs/skills/hop-top-kit-rs/.claude-plugin/plugin.json \
+        sdk/rs/skills/hop-top-kit-rs/SKILL.md templates/cli-rs/Cargo.toml.tmpl
+    run scope_ go go-race ts py php rs rs-engine
+    [ "$output" = "go=cmd/kit/init internal/template
+go-race=cmd/kit/init internal/template
+ts=$E/ts-kit-engine
+py=$E/py-kit-engine
+php=
+rs=sdk/rs
+rs-engine=" ]
+    ts bats
+    [ "$status" -eq 3 ]
+}
+
+@test "release kit (go): the template package, init and the engine sdks it edits" {
+    change_ .github/.release-please-manifest.json CHANGELOG.md \
+        $E/py-kit-engine/kit_engine/_binary.py $E/ts-kit-engine/package.json \
+        internal/template/builtins/cli-go/go.mod.tmpl \
+        internal/template/builtins/cli-go/kit-template.yaml \
+        skills/hop-top-kit-go/.claude-plugin/plugin.json \
+        skills/hop-top-kit-go/SKILL.md templates/cli-go/go.mod.tmpl \
+        templates/cli-go/kit-template.yaml
+    run scope_ go go-race ts py php rs rs-engine
+    [ "$output" = "go=cmd/kit/init internal/template
+go-race=cmd/kit/init internal/template
+ts=$E/ts-kit-engine
+py=$E/py-kit-engine
+php=
+rs=
+rs-engine=" ]
+    ts bats
+    [ "$status" -eq 3 ]
+}
+
+@test "go: a doc under docs/adopters alone puts no Go package in scope" {
+    change_ docs/adopters/reference/rs-sdk.md \
+        docs/adopters/guides/serve-mcp-from-any-sdk.md
+    for s in go go-race; do
+        ts "$s"
+        [ "$status" -eq 0 ]
+        [ -z "$output" ]
+    done
+    ts --gate go
+    [ -z "$output" ]
+}
+
+@test "go: a doc a test opens still runs that test" {
+    w go/docread/docread.go 'package docread
+'
+    w go/docread/docread_test.go 'package docread
+
+import (
+	"os"
+	"testing"
+)
+
+func TestDoc(t *testing.T) { _, _ = os.ReadFile("../../docs/adopters/reference/rs-sdk.md") }
+'
+    git -C "$REPO" add -A
+    git -C "$REPO" commit -qm docread
+    git -C "$REPO" update-ref refs/remotes/origin/next HEAD
+    change_ docs/adopters/reference/rs-sdk.md
+    ts go
+    [ "$status" -eq 0 ]
+    [ "$(pkgs)" = "go/docread" ]
+}
+
+@test "go: a template file runs its package's tests and the tests that name it, not importers" {
+    change_ internal/template/builtins/cli-ts/package.json.tmpl
+    ts go
+    [ "$status" -eq 0 ]
+    [ "$(pkgs)" = "cmd/kit/init internal/template" ]
+    git -C "$REPO" checkout -q -- internal
+    # A tree no test names: the template package alone.
+    change_ internal/template/builtins/cli-rs/kit-template.yaml
+    ts go
+    [ "$(pkgs)" = "internal/template" ]
+}
+
+@test "go: a real source change to the template package still runs its importers" {
+    change_ internal/template/embed.go
+    ts go
+    [ "$(pkgs)" = "cmd/kit cmd/kit/init cmd/kit/template internal/template" ]
 }
 
 # --- SDK packages ----------------------------------------------------------
