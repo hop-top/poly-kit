@@ -166,6 +166,18 @@ impl StreamClient {
         self.link_up(None, None, log)
     }
 
+    /// Abandons dial `id` without recording a failure: the transport could
+    /// not finish the handshake for a reason that is not the peer's
+    /// answer (the authenticator failed, the auth frame was not written,
+    /// the caller's context ended). The state and the repeat suppression
+    /// are untouched and the address may be dialed again. A stale id
+    /// changes nothing.
+    pub fn abandon_dial(&mut self, id: HandshakeId) {
+        if matches!(&self.phase, Phase::Handshaking { id: cur, .. } if *cur == id) {
+            self.phase = Phase::Down;
+        }
+    }
+
     /// Records that handshake `id` failed in the transport: no ack before
     /// its timeout ([`HandshakeError::AckTimeout`]) or a 1008 close
     /// ([`HandshakeError::AuthRejected`]). A stale id changes nothing.

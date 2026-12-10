@@ -152,6 +152,7 @@ fn stream_conformance_filter() {
                 .with_workspace_id(tc.entry.workspace_id.as_str()),
             origin: tc.entry.origin.clone(),
             marker: tc.entry.marker,
+            via: 0,
         };
         let got = entry_delivers(&tc.subscription.state(), &tc.peer_origin, &e);
         if got != tc.deliver {

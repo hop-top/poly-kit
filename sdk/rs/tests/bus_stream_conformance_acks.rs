@@ -334,6 +334,7 @@ fn run_dialer(tc: &DialerCase) -> Result<(), String> {
                 event: Event::new_at(topic.as_str(), "", Value::Null, UNIX_EPOCH),
                 origin: String::new(),
                 marker: false,
+                via: 0,
             });
             names.insert(off, topic.clone());
             if op.acked {

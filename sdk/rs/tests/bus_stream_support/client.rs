@@ -59,6 +59,7 @@ pub fn event(topic: &str) -> LogEntry {
         event: Event::new_at(topic, "t", Value::Null, UNIX_EPOCH),
         origin: String::new(),
         marker: false,
+        via: 0,
     }
 }
 

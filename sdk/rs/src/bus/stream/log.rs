@@ -28,6 +28,10 @@ pub struct LogEntry {
     pub origin: String,
     /// A gap marker rather than an event.
     pub marker: bool,
+    /// The link the event arrived on, 0 for a local event: a relay never
+    /// sends an event back on the link it came from, whatever origin the
+    /// frame claimed.
+    pub via: u64,
 }
 
 /// The recent part of an adapter's stream. Offsets are dense (1, 2, 3,
