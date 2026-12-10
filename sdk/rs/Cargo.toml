@@ -706,10 +706,12 @@ hyper-util = { version = "=0.1.21", default-features = false, features = [
 # 0.14 and ecdsa 0.17 are the `digest` 0.11 generation, as sha2 0.11 and
 # hmac 0.13 are: one digest stack in the tree. Exact pins: the signature
 # verification path is the authn trust boundary (DECO D3).
-# p256 =0.14.0 (2026-07-03), p384 =0.14.0 (2026-07-06), p521 =0.14.0
-# (2026-07-08): RustCrypto/elliptic-curves, Apache-2.0 OR MIT, no
-# advisories at these versions. Their `ecdsa` feature brings the ecdsa
-# 0.17.0 (2026-07-02, RustCrypto/signatures, Apache-2.0 OR MIT)
+# p256 =0.14.0 (2026-07-03), p384 =0.14.0 (2026-07-06), p521 =0.14.1
+# (security fix for RUSTSEC-2026-0662, exempt from the age gate):
+# RustCrypto/elliptic-curves, Apache-2.0 OR MIT, no known advisories at
+# these versions. Their `ecdsa` feature brings the ecdsa
+# 0.17.1 (2026-12-09, released with the p521 fix; 0.17.0 is yanked;
+# RustCrypto/signatures, Apache-2.0 OR MIT)
 # verifier they re-export as `<curve>::ecdsa`, so authn names no direct
 # ecdsa dependency. Chosen over jsonwebtoken 11.1.0 (digest 0.10
 # duplicate stack, wasm32 fails, leaks Validation/DecodingKey types).
@@ -726,7 +728,7 @@ p256 = { version = "=0.14.0", default-features = false, features = [
 p384 = { version = "=0.14.0", default-features = false, features = [
     "ecdsa",
 ], optional = true }
-p521 = { version = "=0.14.0", default-features = false, features = [
+p521 = { version = "=0.14.1", default-features = false, features = [
     "ecdsa",
 ], optional = true }
 # subtle =2.6.1 (2024-06-24): dalek-cryptography, BSD-3-Clause (NOTICE),
