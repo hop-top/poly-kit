@@ -27,7 +27,7 @@
 
 import { Command, Help } from 'commander';
 import { parity, type ParityData } from './tui/parity.js';
-import { registerOutputFlags, registryFor } from './output/flags.js';
+import { registerOutputFlags, registryFor, ownsFormat } from './output/flags.js';
 import { EXIT_USAGE, usageError } from './output/error.js';
 import { install as installNetPolicy, setProcessOffline } from './netpolicy.js';
 import { installCompletionRequest } from './completion.js';
@@ -812,7 +812,8 @@ export function createCLI(cfg: CLIConfig): CLIResult {
     // An unregistered --format value is a usage error, not a silent
     // fallback to the default rendering. Runs before every action
     // (including leaves that render without the dispatcher).
-    program.hook('preAction', (thisCmd) => {
+    program.hook('preAction', (thisCmd, action) => {
+      if (ownsFormat(action)) return;
       const root = program;
       if (root.getOptionValueSource('format') === undefined ||
           root.getOptionValueSource('format') === 'default') return;
