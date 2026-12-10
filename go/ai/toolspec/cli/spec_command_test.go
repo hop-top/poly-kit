@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hop.top/kit/go/ai/toolspec"
 	speccli "hop.top/kit/go/ai/toolspec/cli"
 	kitcli "hop.top/kit/go/console/cli"
 )
@@ -48,7 +49,7 @@ func addLeaf(parent *cobra.Command, name, short string, se kitcli.SideEffect, id
 // dispatch error.
 func runSpec(t *testing.T, r *kitcli.Root, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
-	require.NoError(t, speccli.RegisterSpecCommand(r, "1.0"))
+	require.NoError(t, speccli.RegisterSpecCommand(r))
 
 	var outBuf, errBuf bytes.Buffer
 	r.Cmd.SetOut(&outBuf)
@@ -78,7 +79,7 @@ func TestSpecCommand_RoundTrip_JSON(t *testing.T) {
 
 	assert.Equal(t, "fixturetool", got["tool"])
 	assert.Equal(t, "1.2.3", got["version"])
-	assert.Equal(t, "1.0", got["schema_version"])
+	assert.Equal(t, toolspec.LatestSchemaVersion, got["schema_version"])
 
 	cmds, ok := got["commands"].([]any)
 	require.True(t, ok, "commands must be an array, got %T", got["commands"])
@@ -109,7 +110,7 @@ func TestSpecCommand_VersionOnly(t *testing.T) {
 
 	var got map[string]any
 	require.NoError(t, json.Unmarshal([]byte(stdout), &got), "stdout=%q", stdout)
-	assert.Equal(t, "1.0", got["schema_version"])
+	assert.Equal(t, toolspec.LatestSchemaVersion, got["schema_version"])
 	assert.NotContains(t, got, "commands",
 		"--version must NOT include the commands payload")
 }

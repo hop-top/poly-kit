@@ -131,7 +131,7 @@ in companion packages:
 
 | 12-factor # | Factor | Wave-1 surface | How to satisfy |
 |-------------|--------|----------------|----------------|
-| 1 | Discovery | `<tool> spec --format json` | `cli.RegisterSpecCommand(root, "1.1")` (the spec subcommand self-annotates) |
+| 1 | Discovery | `<tool> spec --format json` | `cli.RegisterSpecCommand(root)` (the spec subcommand self-annotates) |
 | 2 | Versioning | `--api-version` filter + `kit/since`, `kit/min-api-version` | `cli.SetSinceVersion`, `cli.SetMinAPIVersion` |
 | 3 | Provenance | `go/runtime/provenance/` (out of scope here) | see `go/runtime/provenance/` |
 | 4 | Schema | `kit/output-schema` + `kit/output-schema-version` | `cli.SetOutputSchema(cmd, cli.OutputSchema{Type: &T{}, Version: "1.0"})` |
@@ -944,6 +944,19 @@ prose.
 
 The wire-format JSON Schema for cross-language adopters is at
 [`contracts/story-schema.json`](../../../contracts/story-schema.json).
+
+## Manifest check
+
+`kit conformance verify-toolspec --toolspec <file|->` reads the JSON a
+tool prints for `<tool> spec --format json` and fails (exit 66) when:
+
+| Rule | Fails when |
+|------|-----------|
+| `unknown-schema-version` | `schema_version` is not one kit published (`1.0`, `1.1`, `1.2`); an adopter's own API version such as `0.1`, a three-part semver or an empty value is rejected |
+| `own-toolspec-command` | the tool serves its own `toolspec` subcommand instead of `cli.RegisterSpecCommand` (only the `kit` binary serves `kit toolspec`) |
+
+Kit owns the manifest label; adopters do not declare one. Flags:
+`--toolspec` (file, or `-` for stdin), `--format json|human`.
 
 ## Related pages
 

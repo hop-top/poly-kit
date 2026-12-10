@@ -61,13 +61,12 @@ What 1.2 adds, per entry of `flags` and `args`:
 | `choices` | flag | the closed set of legal values, in order; absent means free-form. The flag's `description` may also end in `(one of: …)`, the help rendering of the same set: read `choices` |
 | `variadic` | arg | the argument takes every remaining operand, one or more when `required`, zero or more otherwise; always the last argument |
 
-`KIT_TOOLSPEC_SCHEMA` states the highest version your harness
-supports. `kit toolspec` and `<tool> spec` both read it and neither
-downgrades: the answer is the highest version the binary emits that
-your request allows, and never below what the author declared. So
-`kit toolspec` always answers `"1.2"`, and a tool declaring `"1.0"`
-answers `"1.2"` when you set `1.2` or higher and `"1.1"` when you set
-`1.1`. The full rule set is in
+Every manifest is labelled `"1.2"`: kit owns the schema version and
+`kit toolspec` and `<tool> spec` never emit a lower one, so there is
+nothing to negotiate. Each version is a subset of the next, so read
+`schema_version` and ignore fields you do not know. Reject a manifest
+whose `schema_version` is not one kit published. The full rule set is
+in
 [capability negotiation](claude-code-permissions.md#capability-negotiation-for-harness-implementers).
 
 ## Step 2 — Cache by binary fingerprint

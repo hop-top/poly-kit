@@ -43,7 +43,7 @@ func TestSpecV12_FlagRequiredChoicesArgVariadic(t *testing.T) {
 	leaf.Flags().String("label", "", "Free-form label")
 	r.Cmd.AddCommand(leaf)
 	r.WithCommandFlagEnum("attach", "mode", "fast", "safe")
-	require.NoError(t, speccli.RegisterSpecCommand(r, "1.2"))
+	require.NoError(t, speccli.RegisterSpecCommand(r))
 	// Prepare is the half of Execute that stamps the enum onto the
 	// flag; the spec then reads what a live run reads.
 	require.NoError(t, r.Prepare())
@@ -81,10 +81,8 @@ func TestSpecV12_FlagRequiredChoicesArgVariadic(t *testing.T) {
 }
 
 // TestSpecV12_LatestIsKnown pins that the newest layout is the one
-// negotiation raises to and that a 1.1 declaration still answers a
-// 1.2 request with 1.2.
+// kit emits and that kit knows it.
 func TestSpecV12_LatestIsKnown(t *testing.T) {
 	assert.Equal(t, "1.2", toolspec.LatestSchemaVersion)
-	assert.Equal(t, "1.2", toolspec.NegotiateSchemaVersion("1.1", "1.2"))
-	assert.Equal(t, "1.2", toolspec.NegotiateSchemaVersion("1.0", "9.9"))
+	assert.True(t, toolspec.KnownSchemaVersion(toolspec.LatestSchemaVersion))
 }

@@ -19,11 +19,11 @@ Pure data types + BFS lookup. Sub-packages own I/O and deps.
 > `kit/retryable`) and merges per-command annotations keyed by
 > path (`"mission list"`). `exitCodes` comes from a `kit/exit-codes`
 > entry on the command's `annotations` property. `buildManifest(program,
-> schemaVersion, { includeDeprecated, reserved })` and
+> { includeDeprecated, reserved })` and
 > `renderManifestJSON` reproduce `BuildManifest` and its JSON bytes from
 > the same kit/* annotations (summary/description map to short/long;
-> runnable = has an action); `negotiateSchemaVersion` mirrors
-> `NegotiateSchemaVersion`. `registerSpecCommand(program, schemaVersion,
+> runnable = has an action); both label the manifest
+> `LATEST_SCHEMA_VERSION`. `registerSpecCommand(program,
 > { reserved })` mounts `spec` and `spec coverage` with Go's flags and
 > bytes; their output schemas come from `contracts/toolspec-spec-v1/`.
 > Python loads YAML only: `hop_top_kit.toolspec.load_toolspec` maps

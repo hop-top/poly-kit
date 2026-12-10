@@ -119,7 +119,7 @@ func TestCoverageOf_MalformedIsNotAnnotated(t *testing.T) {
 // put a ceiling on coverage no adopter work could lift.
 func TestCoverageOf_SkipsReservedAndGroups(t *testing.T) {
 	r := coverageRoot(t, "demo", map[string]string{"show": "read"})
-	require.NoError(t, speccli.RegisterSpecCommand(r, "1.1"))
+	require.NoError(t, speccli.RegisterSpecCommand(r))
 
 	group := &cobra.Command{Use: "task", Short: "Task commands"}
 	group.AddCommand(&cobra.Command{
@@ -190,7 +190,7 @@ func TestCoverageReport_UnmeasurableFailsAnyRealThreshold(t *testing.T) {
 
 func TestSpecCoverage_RendersJSONAndPassesUnderThreshold(t *testing.T) {
 	r := coverageRoot(t, "demo", map[string]string{"show": "read", "silent": ""})
-	require.NoError(t, speccli.RegisterSpecCommand(r, "1.1"))
+	require.NoError(t, speccli.RegisterSpecCommand(r))
 
 	var buf bytes.Buffer
 	r.Cmd.SetOut(&buf)
@@ -210,7 +210,7 @@ func TestSpecCoverage_RendersJSONAndPassesUnderThreshold(t *testing.T) {
 // to annotate so the build log is actionable.
 func TestSpecCoverage_BelowThresholdExitsConflict(t *testing.T) {
 	r := coverageRoot(t, "demo", map[string]string{"show": "read", "silent": ""})
-	require.NoError(t, speccli.RegisterSpecCommand(r, "1.1"))
+	require.NoError(t, speccli.RegisterSpecCommand(r))
 
 	var buf bytes.Buffer
 	r.Cmd.SetOut(&buf)
@@ -235,7 +235,7 @@ func TestSpecCoverage_BelowThresholdExitsConflict(t *testing.T) {
 // future refactor that only renders on failure.
 func TestSpecCoverage_ReportPrintedEvenWhenGatePasses(t *testing.T) {
 	r := coverageRoot(t, "demo", map[string]string{"show": "read"})
-	require.NoError(t, speccli.RegisterSpecCommand(r, "1.1"))
+	require.NoError(t, speccli.RegisterSpecCommand(r))
 
 	var buf bytes.Buffer
 	r.Cmd.SetOut(&buf)

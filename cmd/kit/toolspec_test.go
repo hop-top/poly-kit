@@ -113,16 +113,14 @@ func TestToolspecCmd_VersionOnly(t *testing.T) {
 		"kit toolspec emits schema 1.2")
 }
 
-// TestToolspecCmd_NeverDowngrades pins the documented rule on the
-// command itself: kit declares the newest schema version, so every
-// KIT_TOOLSPEC_SCHEMA value, well-formed or not, at, above or below
-// it, resolves to it, in the full manifest and the --version probe.
-// The rule lives in toolspec.NegotiateSchemaVersion, which
-// `<tool> spec` shares.
+// TestToolspecCmd_NeverDowngrades pins that kit owns the label: the
+// newest schema version is emitted whatever KIT_TOOLSPEC_SCHEMA
+// holds (it is no longer read), in the full manifest and the
+// --version probe.
 func TestToolspecCmd_NeverDowngrades(t *testing.T) {
 	for _, requested := range []string{"", "1.0", "1.1", "1.2", "0.9", "2.0", "garbage", "1"} {
 		t.Run("request="+requested, func(t *testing.T) {
-			t.Setenv(toolspec.SchemaVersionEnv, requested)
+			t.Setenv("KIT_TOOLSPEC_SCHEMA", requested)
 
 			out, err := runToolspec(t)
 			require.NoError(t, err)

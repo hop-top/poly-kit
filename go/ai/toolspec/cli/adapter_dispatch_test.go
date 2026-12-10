@@ -39,7 +39,7 @@ func runSpecWithOpts(
 	args ...string,
 ) (stdout, stderr string, err error) {
 	t.Helper()
-	require.NoError(t, speccli.RegisterSpecCommand(r, "1.0", opts...))
+	require.NoError(t, speccli.RegisterSpecCommand(r, opts...))
 
 	var outBuf, errBuf bytes.Buffer
 	r.Cmd.SetOut(&outBuf)
@@ -66,7 +66,7 @@ func TestAdapterDispatch_DefaultIsKitManifest(t *testing.T) {
 	var got map[string]any
 	require.NoError(t, json.Unmarshal([]byte(stdout), &got), "stdout=%q", stdout)
 	assert.Equal(t, "fixturetool", got["tool"])
-	assert.Equal(t, "1.0", got["schema_version"])
+	assert.Equal(t, toolspec.LatestSchemaVersion, got["schema_version"])
 }
 
 // --- Format aliases dispatch correctly ---------------------------
@@ -201,14 +201,14 @@ func TestAdapterDispatch_WithDefaultFormat(t *testing.T) {
 func TestRegisterSpecCommand_CleanRegistrationReturnsNoError(t *testing.T) {
 	r := fixtureRoot(t)
 	addLeaf(r.Cmd, "list", "list", kitcli.SideEffectRead, kitcli.IdempotencyYes)
-	require.NoError(t, speccli.RegisterSpecCommand(r, "1.0"))
+	require.NoError(t, speccli.RegisterSpecCommand(r))
 }
 
 func TestRegisterSpecCommand_CollisionWithBuiltinReturnsError(t *testing.T) {
 	r := fixtureRoot(t)
 	addLeaf(r.Cmd, "list", "list", kitcli.SideEffectRead, kitcli.IdempotencyYes)
 
-	err := speccli.RegisterSpecCommand(r, "1.0",
+	err := speccli.RegisterSpecCommand(r,
 		speccli.WithFormatAdapter(collidingAdapter{name: "kit-manifest"}))
 	require.Error(t, err, "WithFormatAdapter colliding with kit-manifest must surface")
 	assert.Contains(t, err.Error(), "kit-manifest",

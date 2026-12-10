@@ -14,14 +14,14 @@ publishing the manifest. Add this once, after registering all
 your commands:
 
 ```go
-cli.RegisterSpecCommand(root, "1.0")
+cli.RegisterSpecCommand(root)
 ```
 
 Your binary now serves `<your-tool> spec --format kit-manifest`
 and harnesses can consume it. That's the whole adoption.
 
 TypeScript (commander) CLIs call
-`registerSpecCommand(program, "1.0")` from `@hop-top/kit/toolspec`
+`registerSpecCommand(program)` from `@hop-top/kit/toolspec`
 and get the same bytes; see the
 [TS API reference](../reference/ts-api-reference.md#capability-manifest-spec).
 
@@ -39,7 +39,7 @@ $ mytool spec --format kit-manifest | head
 {
   "tool": "mytool",
   "version": "1.0.0",
-  "schema_version": "1.0",
+  "schema_version": "1.2",
   "commands": [...]
 }
 ```
@@ -126,10 +126,11 @@ cmd.Annotations = map[string]string{
 
 ## Schema versioning
 
-`schema_version` is the contract surface — bump it in lock-step
-with the kit `toolspec.Manifest` schema, NOT with your binary's
-semver. Semver describes the binary's behaviour; `schema_version`
-describes the manifest layout.
+`schema_version` is the contract surface and kit owns it: you do not
+declare one. `cli.RegisterSpecCommand` always emits the newest layout
+(`toolspec.LatestSchemaVersion`), independent of your binary's semver
+and of your own CLI API version. Semver describes the binary's
+behaviour; `schema_version` describes the manifest layout.
 
 Three versions exist: `"1.0"`, the original layout; `"1.1"`, which
 adds per-command fields surfacing kit's command annotations; and
@@ -139,27 +140,12 @@ adds per-command fields surfacing kit's command annotations; and
 ignore unknown fields read any of them. `kit toolspec` itself emits
 `"1.2"`.
 
-The string you pass to `cli.RegisterSpecCommand` is the version you
-declare: the lowest `schema_version` your `<tool> spec` ever answers.
-A harness can raise it, never lower it, by setting
-`KIT_TOOLSPEC_SCHEMA` to the highest version it reads. `<tool> spec`
-and `kit toolspec` resolve the request with the same rule
-(`toolspec.NegotiateSchemaVersion`):
-
-| You declare | `KIT_TOOLSPEC_SCHEMA` | `<tool> spec` answers |
-|-------------|-----------------------|-----------------------|
-| `"1.0"` | unset, `1.0`, `0.9`, or malformed | `"1.0"` |
-| `"1.0"` | `1.1` | `"1.1"` |
-| `"1.0"` | `1.2`, or anything above it (`2.0`) | `"1.2"` |
-| `"1.1"` | unset, `1.1` or below, or malformed | `"1.1"` |
-| `"1.1"` | `1.2` or above | `"1.2"` |
-| `"1.2"` | anything | `"1.2"` |
-
-A request is never refused; a malformed one is ignored. The manifest
-kit builds has the same fields whatever it resolves to, because each
-version is a subset of the next. Declare `"1.0"` (the scaffold's
-choice) unless you want every caller to see `"1.2"`. The full rule set is in
-[capability negotiation](claude-code-permissions.md#capability-negotiation-for-harness-implementers).
+Every `<tool> spec` and `kit toolspec` answers `"1.2"`. The
+`KIT_TOOLSPEC_SCHEMA` variable some harnesses set is not read: kit
+never emits a lower label than the layout it builds. Each version is
+a subset of the next, so a harness that reads 1.0 or 1.1 and ignores
+unknown fields reads a 1.2 manifest unchanged. Check a CLI's manifest
+with `kit conformance verify-toolspec --toolspec <file>`.
 
 ## Optional: curate
 
@@ -167,7 +153,7 @@ Beyond the auto-walked tree, RegisterSpecCommand accepts curation
 options to layer richer knowledge on top:
 
 ```go
-cli.RegisterSpecCommand(root, "1.0",
+cli.RegisterSpecCommand(root,
     cli.WithErrorPatterns([]toolspec.ErrorPattern{...}),
     cli.WithWorkflows([]toolspec.Workflow{...}),
     cli.WithStateIntrospection(&toolspec.StateIntrospection{
@@ -187,7 +173,7 @@ If you ship to a community that consumes a non-kit format (OpenAPI,
 LangChain tools, your-corp-internal-format), publish it:
 
 ```go
-cli.RegisterSpecCommand(root, "1.0",
+cli.RegisterSpecCommand(root,
     cli.WithFormatAdapter(myCorpAdapter()),
 )
 ```
@@ -218,12 +204,14 @@ Or run the round-trip test against your own fixtures (see
 - **Hand-authored side-effects.** Use the
   `kitcli.SetSideEffect(...)` helper; it mirrors the closed enum
   Root.Validate enforces.
-- **Bumping `schema_version` ahead of the kit binary.** Adopters
-  shouldn't lead the schema. Upgrade after kit ships the matching
-  vocabulary.
+- **Serving your own `toolspec` or `spec` subcommand.** A
+  hand-rolled manifest carries a label kit does not vouch for. Mount
+  `cli.RegisterSpecCommand`; `kit conformance verify-toolspec` fails a
+  CLI that serves its own `toolspec` subcommand or a `schema_version`
+  kit never published.
 - **Two version strings.** Keep `cli.Config.Version` (binary
-  semver) and `cli.RegisterSpecCommand`'s schema version
-  separate. They evolve at different rates for different reasons.
+  semver) and your own API version out of the manifest; neither is
+  its `schema_version`.
 
 ## See also
 

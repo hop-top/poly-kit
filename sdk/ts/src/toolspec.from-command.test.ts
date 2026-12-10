@@ -109,7 +109,7 @@ describe("toolSpecFromCommand", () => {
       { name: "files", variadic: true },
     ]);
     // The ToolSpec default and the manifest default are the same bytes.
-    const m = buildManifest(program, "1.2").commands[0];
+    const m = buildManifest(program).commands[0];
     expect(m.flags!.map((f) => [f.name, f.default])).toEqual(
       cmd.flags!.map((f) => [f.name, f.default]).sort(),
     );
@@ -344,7 +344,7 @@ describe("toolSpecFromCommand builtins and hidden (Go WalkCobra)", () => {
   });
 
   it("buildManifest skips the same builtins", () => {
-    const paths = buildManifest(tree(), "1.1").commands.map((c) => c.path.join(" "));
+    const paths = buildManifest(tree()).commands.map((c) => c.path.join(" "));
     expect(paths).toEqual(["t grp leaf", "t real"]);
   });
 });

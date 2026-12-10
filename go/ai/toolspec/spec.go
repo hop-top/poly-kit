@@ -179,9 +179,7 @@ type Manifest struct {
 	// Version is the tool's semver string (cli.Config.Version).
 	Version string `json:"version"`
 	// SchemaVersion is the manifest schema version (MAJOR.MINOR),
-	// resolved by NegotiateSchemaVersion from the version the adopter
-	// declares via RegisterSpecCommand and the harness request in
-	// KIT_TOOLSPEC_SCHEMA.
+	// kit-owned: always LatestSchemaVersion.
 	SchemaVersion string `json:"schema_version"`
 	// Commands is the flat list of leaf commands in the tool's tree,
 	// each with its full discoverable metadata.

@@ -16,9 +16,9 @@ import (
 
 // runSpecJSON renders the spec manifest as JSON and decodes it for
 // assertions on the 1.1 schema additions.
-func runSpecJSON(t *testing.T, r *kitcli.Root, schemaVersion string) toolspec.Manifest {
+func runSpecJSON(t *testing.T, r *kitcli.Root) toolspec.Manifest {
 	t.Helper()
-	require.NoError(t, speccli.RegisterSpecCommand(r, schemaVersion))
+	require.NoError(t, speccli.RegisterSpecCommand(r))
 
 	var outBuf, errBuf bytes.Buffer
 	r.Cmd.SetOut(&outBuf)
@@ -59,7 +59,7 @@ func TestSpecV11_ProjectsLongAndShape(t *testing.T) {
 	kitcli.SetRetryable(leaf, true)
 	r.Cmd.AddCommand(leaf)
 
-	m := runSpecJSON(t, r, "1.1")
+	m := runSpecJSON(t, r)
 
 	got := findEntry(m, "fixture", "init")
 	require.NotNil(t, got, "init leaf must appear in manifest")
@@ -94,7 +94,7 @@ func TestSpecV11_ProjectsOutputSchema(t *testing.T) {
 	parent.AddCommand(leaf)
 	r.Cmd.AddCommand(parent)
 
-	m := runSpecJSON(t, r, "1.1")
+	m := runSpecJSON(t, r)
 	got := findEntry(m, "fixture", "foo", "show")
 	require.NotNil(t, got)
 	assert.Equal(t, "1.0", got.OutputSchemaVersion)
@@ -127,7 +127,7 @@ func TestSpecV11_ProjectsExamplesAndNextSteps(t *testing.T) {
 	parent.AddCommand(leaf)
 	r.Cmd.AddCommand(parent)
 
-	m := runSpecJSON(t, r, "1.1")
+	m := runSpecJSON(t, r)
 	got := findEntry(m, "fixture", "foo", "create")
 	require.NotNil(t, got)
 	require.Len(t, got.Examples, 1)
@@ -143,7 +143,7 @@ func TestSpecV11_ProjectsReservedAndDryRunOptOut(t *testing.T) {
 	})
 	// Register the spec command to take a reserved entry on the
 	// root.
-	require.NoError(t, speccli.RegisterSpecCommand(r, "1.1"))
+	require.NoError(t, speccli.RegisterSpecCommand(r))
 
 	// Adopter-side leaf — NOT reserved.
 	parent := &cobra.Command{Use: "foo", Short: "foo group"}
@@ -162,7 +162,7 @@ func TestSpecV11_ProjectsReservedAndDryRunOptOut(t *testing.T) {
 
 	// Drive directly through BuildManifest so we don't depend on
 	// register-then-execute timing.
-	m := speccli.BuildManifest(r, "1.1", false)
+	m := speccli.BuildManifest(r, false)
 
 	got := findEntry(m, "fixture", "foo", "destroy")
 	require.NotNil(t, got)
@@ -200,7 +200,7 @@ func TestSpecV11_DecodeFailureDropsField(t *testing.T) {
 	parent.AddCommand(leaf)
 	r.Cmd.AddCommand(parent)
 
-	m := speccli.BuildManifest(r, "1.1", false)
+	m := speccli.BuildManifest(r, false)
 	got := findEntry(m, "fixture", "foo", "noisy")
 	require.NotNil(t, got)
 	assert.Empty(t, got.Examples,

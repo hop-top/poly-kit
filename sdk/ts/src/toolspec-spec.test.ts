@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import * as fs from "fs";
 import * as path from "path";
 import * as yaml from "js-yaml";
@@ -28,7 +28,7 @@ interface Run {
 function specProgram(): Command {
   const { program, tree } = fixtureProgram();
   program.option("--format <fmt>", "output format", "table");
-  registerSpecCommand(program, "1.0", { reserved: tree.reserved });
+  registerSpecCommand(program, { reserved: tree.reserved });
   return program;
 }
 
@@ -61,12 +61,6 @@ function golden(file: string): string {
   return fs.readFileSync(path.join(FIXTURES, file), "utf-8");
 }
 
-const savedEnv = process.env.KIT_TOOLSPEC_SCHEMA;
-afterEach(() => {
-  if (savedEnv === undefined) delete process.env.KIT_TOOLSPEC_SCHEMA;
-  else process.env.KIT_TOOLSPEC_SCHEMA = savedEnv;
-});
-
 describe("registerSpecCommand cross-language fixture", () => {
   for (const [file, args] of [
     ["toolspec-spec.json", ["spec", "--format", "json"]],
@@ -79,7 +73,6 @@ describe("registerSpecCommand cross-language fixture", () => {
     ["toolspec-spec.coverage.json", ["spec", "coverage", "--format", "json"]],
   ] as const) {
     it(`matches Go stdout for \`fixture ${args.join(" ")}\``, async () => {
-      process.env.KIT_TOOLSPEC_SCHEMA = "1.2";
       const r = await run(specProgram(), [...args]);
       expect(r.exitCode).toBeUndefined();
       expect(r.out).toBe(golden(file));
@@ -89,31 +82,36 @@ describe("registerSpecCommand cross-language fixture", () => {
 
 describe("registerSpecCommand formats", () => {
   it("accepts the manifest and kit aliases with the same bytes", async () => {
-    process.env.KIT_TOOLSPEC_SCHEMA = "1.2";
     for (const f of ["manifest", "kit"]) {
       const r = await run(specProgram(), ["spec", "--format", f]);
       expect(r.out).toBe(golden("toolspec-spec.json"));
     }
   });
 
-  it("resolves schema_version from the declared floor without a request", async () => {
-    delete process.env.KIT_TOOLSPEC_SCHEMA;
-    const r = await run(specProgram(), ["spec", "--version"]);
-    expect(r.out).toBe('{\n  "schema_version": "1.0"\n}\n');
+  it("emits the kit-owned schema_version, ignoring KIT_TOOLSPEC_SCHEMA", async () => {
+    const saved = process.env.KIT_TOOLSPEC_SCHEMA;
+    process.env.KIT_TOOLSPEC_SCHEMA = "1.0";
+    try {
+      const r = await run(specProgram(), ["spec", "--version"]);
+      expect(r.out).toBe('{\n  "schema_version": "1.2"\n}\n');
+    } finally {
+      if (saved === undefined) delete process.env.KIT_TOOLSPEC_SCHEMA;
+      else process.env.KIT_TOOLSPEC_SCHEMA = saved;
+    }
   });
 
   it("renders yaml as the snake_case manifest", async () => {
     const r = await run(specProgram(), ["spec", "--format", "yaml"]);
     const doc = yaml.load(r.out) as { schema_version: string; commands: unknown[] };
-    expect(doc.schema_version).toBe("1.0");
+    expect(doc.schema_version).toBe("1.2");
     expect(doc.commands.length).toBeGreaterThan(0);
     const v = await run(specProgram(), ["spec", "--version", "--format", "yaml"]);
-    expect(v.out).toBe('schema_version: "1.0"\n');
+    expect(v.out).toBe('schema_version: "1.2"\n');
   });
 
   it("prints the bare version for non-structured formats", async () => {
     const r = await run(specProgram(), ["spec", "--version", "--format", "table"]);
-    expect(r.out).toBe("1.0\n");
+    expect(r.out).toBe("1.2\n");
   });
 
   it("emits nothing for table/csv/text, as Go does", async () => {
@@ -134,7 +132,7 @@ describe("registerSpecCommand formats", () => {
 
   it("adds a local --format when the program has none", async () => {
     const { program } = fixtureProgram();
-    registerSpecCommand(program, "1.1");
+    registerSpecCommand(program);
     const r = await run(program, ["spec", "--format", "json"]);
     const doc = JSON.parse(r.out) as { commands: { path: string[]; flags?: { name: string }[] }[] };
     const spec = doc.commands.find((c) => c.path.join(" ") === "fixture spec")!;
@@ -144,16 +142,14 @@ describe("registerSpecCommand formats", () => {
 
 describe("spec --version vs the program's --version", () => {
   it("answers spec --version under createCLI's -v, --version", async () => {
-    delete process.env.KIT_TOOLSPEC_SCHEMA;
     const { program } = createCLI({ name: "mytool", version: "1.2.3", description: "d" });
-    registerSpecCommand(program, "1.0");
+    registerSpecCommand(program);
     const r = await run(program, ["spec", "--version"]);
     expect(r.code).toBeUndefined();
-    expect(r.out).toBe('{\n  "schema_version": "1.0"\n}\n');
+    expect(r.out).toBe('{\n  "schema_version": "1.2"\n}\n');
   });
 
   it("forwards wherever the flag sits and with program options before spec", async () => {
-    process.env.KIT_TOOLSPEC_SCHEMA = "1.2";
     for (const args of [
       ["--version", "spec"],
       ["--format", "json", "spec", "--version"],
@@ -189,7 +185,7 @@ describe("spec --version vs the program's --version", () => {
     const { program, tree } = fixtureProgram();
     const late = new Command(tree.tool);
     for (const c of [...program.commands]) late.addCommand(c);
-    registerSpecCommand(late, "1.0");
+    registerSpecCommand(late);
     late.version("9.9.9", "-v, --version");
     const r = await run(late, ["spec", "--version"]);
     expect(r.out).toMatch(/schema_version/);
@@ -215,7 +211,7 @@ describe("spec coverage", () => {
 
   it("reports an unmeasurable tree and fails any positive gate", async () => {
     const program = new Command("empty");
-    registerSpecCommand(program, "1.0");
+    registerSpecCommand(program);
     const rep = coverageOf(program);
     expect(rep.measurable).toBe(false);
     expect(rep.total).toBe(0);
