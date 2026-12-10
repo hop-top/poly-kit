@@ -26,8 +26,9 @@ import (
 )
 
 // version is stamped at build time: -ldflags "-X main.version=$TAG".
-// Unstamped builds fall back to the module version via cli.BuildVersion.
-var version = "dev"
+// The default matches the other spaced ports, which the parity suite
+// checks.
+var version = "0.1.0"
 
 const disclaimer = `Not affiliated with, endorsed by, or in any way authorized by SpaceX,
 Elon Musk, DOGE, NASA, the FAA, or the Starman mannequin currently past Mars.
@@ -37,7 +38,7 @@ Cash, Starlink credits, or a ride on the next Crew Dragon all acceptable.`
 func main() {
 	root := cli.New(cli.Config{
 		Name:             "spaced",
-		Version:          cli.BuildVersion(version),
+		Version:          version,
 		Short:            "satirical SpaceX CLI historian — every launch, every RUD, every daemon",
 		Accent:           "#FF5733",
 		Help:             cli.HelpConfig{Disclaimer: disclaimer},
