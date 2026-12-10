@@ -22,6 +22,7 @@ none of them ship.
 | [`lint-internal-refs.sh`](lint-internal-refs.sh) | fails on real home-directory paths and names of documents that live outside the repo | `make lint-internal-refs` fails |
 | [`ci/diff-osv.sh`](ci/diff-osv.sh) | compares two osv-scanner JSON reports; fails only on advisories the head has and the base lacks | the `vulnerability-scan` pull-request verdict looks wrong |
 | [`lint-actions-pinned.sh`](lint-actions-pinned.sh) | fails on GitHub Actions `uses:` refs not pinned to a full commit SHA | `make lint-actions-pinned` fails or you add an action |
+| [`lint-port-commits.sh`](lint-port-commits.sh) | fails when a feat/fix/perf commit scoped to a port (`rs`, `ts`, `py`, `php`) touches files the Go package owns, which would list it in the Go kit release notes | `make lint-port-commits` fails; rules in `CONTRIBUTING.md` (Commit messages) |
 | [`install-hooks.sh`](install-hooks.sh) | points `core.hooksPath` at `.githooks/` for this clone | a fresh clone is not running the pre-push gate |
 | [`promote-release.sh`](promote-release.sh) | records and commits a target-versioning step (channel promotion, opened line) per package or group through hop-top/.github's `promote.js` | you promote a line or open one; see `RELEASING.md` |
 | [`rewrite-changelog.sh`](rewrite-changelog.sh) | rewrites a raw release-please changelog into the polished format, idempotently | the changelog-rewrite workflow needs a local run |
