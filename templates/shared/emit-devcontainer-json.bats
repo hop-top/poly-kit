@@ -273,3 +273,12 @@ _strip_trailing_commas() {
   run emit_devcontainer_json "$TMP/x" "name"
   [ "$status" -ne 0 ]
 }
+
+@test "existing marker-less devcontainer.json is left untouched" {
+  mkdir -p "$TMP/.devcontainer"
+  printf '{\n  "name": "mine"\n}\n' > "$TMP/.devcontainer/devcontainer.json"
+  cp "$TMP/.devcontainer/devcontainer.json" "$TMP/orig"
+  run emit_devcontainer_json "$TMP" proj go
+  [ "$status" -eq 0 ]
+  cmp -s "$TMP/orig" "$TMP/.devcontainer/devcontainer.json"
+}

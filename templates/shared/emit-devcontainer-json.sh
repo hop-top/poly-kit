@@ -159,6 +159,15 @@ emit_devcontainer_json() {
   local file="${project_dir}/.devcontainer/devcontainer.json"
   _edj_write_scaffold "$file" "$name"
 
+  # A pre-existing file with no kit markers is user-owned. The
+  # managed-block writer would append the blocks after the closing
+  # brace (invalid JSON-C) and duplicate lifecycle keys, so leave it
+  # untouched and say so.
+  if ! mb_has "$file" lifecycle && ! mb_has "$file" extensions; then
+    echo "emit_devcontainer_json: ${file} has no kit-managed markers; leaving it untouched" >&2
+    return 0
+  fi
+
   # Lifecycle commands — mise trust to accept the project's
   # mise.toml without an interactive prompt, then install pinned
   # tools, then orchestrate ecosystem package managers via the

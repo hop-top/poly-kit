@@ -309,3 +309,43 @@ func TestDetectLangs(t *testing.T) {
 		})
 	}
 }
+
+// TestRunManaged_MarkerlessDevcontainerUntouched: a pre-existing
+// devcontainer.json without kit markers is user-owned; the writer
+// must not append blocks after the closing brace.
+func TestRunManaged_MarkerlessDevcontainerUntouched(t *testing.T) {
+	requireBash(t)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module test\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dc := filepath.Join(dir, ".devcontainer", "devcontainer.json")
+	if err := os.MkdirAll(filepath.Dir(dc), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	orig := "{\n  \"name\": \"mine\",\n  \"postCreateCommand\": \"make setup\"\n}\n"
+	if err := os.WriteFile(dc, []byte(orig), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var stderr bytes.Buffer
+	if err := RunManaged(context.Background(), ManagedOptions{
+		Cwd: dir, Name: "test", Stdout: &bytes.Buffer{}, Stderr: &stderr,
+	}); err != nil {
+		t.Fatalf("RunManaged: %v\nstderr: %s", err, stderr.String())
+	}
+	got, err := os.ReadFile(dc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != orig {
+		t.Errorf("markerless devcontainer.json modified:\n%s", got)
+	}
+	if !strings.Contains(stderr.String(), "no kit-managed markers") {
+		t.Errorf("expected notice on stderr, got:\n%s", stderr.String())
+	}
+	// Other managed files still emitted.
+	if _, err := os.Stat(filepath.Join(dir, "mise.toml")); err != nil {
+		t.Errorf("mise.toml not emitted: %v", err)
+	}
+}
