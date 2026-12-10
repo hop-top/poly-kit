@@ -318,7 +318,7 @@ rm -f "$SCRIPT_DIR/lib.sh" "$0"
 
 if [ ! -d "$PROJECT_DIR/.git" ]; then
   echo "Initializing git repository..."
-  git -C "$PROJECT_DIR" init
+  git -C "$PROJECT_DIR" init -b next
 fi
 
 # Use prompted author info for local git config

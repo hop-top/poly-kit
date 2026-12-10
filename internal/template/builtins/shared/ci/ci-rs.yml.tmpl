@@ -2,10 +2,10 @@ name: CI (Rust)
 
 on:
   push:
-    branches: [main]
+    branches: [next, main]
     paths: ["**/*.rs", "Cargo.toml", "Cargo.lock"]
   pull_request:
-    branches: [main]
+    branches: [next, main]
     paths: ["**/*.rs", "Cargo.toml", "Cargo.lock"]
 
 permissions:
