@@ -4,6 +4,29 @@ All notable changes to `@hop-top/kit` are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0-alpha.16](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.15...kit-ts/v0.5.0-alpha.16) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** spec --format <adapter> is now --dialect <adapter>; uxp run/resume --format is now --output-format; conformance badge --output/-o is now --out.
+* **toolspec:** RegisterSpecCommand(root, version, opts...) is now RegisterSpecCommand(root, opts...); same for EmitManifest, BuildManifest, registerSpecCommand, buildManifest.
+
+### Features
+
+* **skills:** map installed kit version to its release tag ([b87eb20](https://github.com/hop-top/poly-kit/commit/b87eb20630234aeec17b2a4ac0dfb1fa47f2a048))
+* **toolspec:** kit owns the spec manifest schema version ([5ba245b](https://github.com/hop-top/poly-kit/commit/5ba245b6366dd7fa25ee3d16817aa88bb321022d))
+
+
+### Bug Fixes
+
+* **cli:** no command redefines the global --format ([2e966d0](https://github.com/hop-top/poly-kit/commit/2e966d010459ad94eaba960417d585408cdde615))
+* **cli:** refuse unregistered --format value as usage error ([ac32848](https://github.com/hop-top/poly-kit/commit/ac328480d4ea06327b485d3d6809545b440ec6e2))
+* **toolspec:** carry curation on the kit-manifest output ([703b486](https://github.com/hop-top/poly-kit/commit/703b486ba93131af0ef06832443a9740889c9739))
+* **toolspec:** keep schemaVersion parameter, ignored ([b2cf62f](https://github.com/hop-top/poly-kit/commit/b2cf62f24fad09acfb70f83b45f380373cc96d84))
+* **toolspec:** type RawJSON as embedded schema in spec output schema ([6afe688](https://github.com/hop-top/poly-kit/commit/6afe68809701cf82e8d6a51f83dc297791673388))
+* **ts:** skip root format check for spec command ([368c112](https://github.com/hop-top/poly-kit/commit/368c112eae3997da3d38d43d359556f5e74b6690))
+
 ## [0.5.0-alpha.15](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.14...kit-ts/v0.5.0-alpha.15) (2026-12-02)
 
 The hop-top team is happy to announce Kit's TS SDK 0.5.0-alpha.15. This release includes maintenance release with bug fixes.
