@@ -361,10 +361,13 @@ jobs:
       - run: templates/test-e2e.sh
       - run: templates/test-apply-org-rulesets.sh
 
-  # A project generated from the cli-go template, built against the kit
-  # release the template pins (module proxy, no replace): the template may
-  # only import API that release has. Skips while the pin is a release not
-  # yet on the proxy (the release PR).
+  # A project generated from the cli-go template, built against this
+  # tree's kit source: the template must build with the kit it ships with
+  # (the pin lags the source between releases, so the pin is not the
+  # reference here). On the release PR, whose pin is the release it cuts,
+  # also built against that pin from the module proxy; that step skips
+  # while the release is not on the proxy yet. The publish workflow runs
+  # the pin build once the tag is out.
   template-pin-build:
     needs: changes
     if: needs.changes.outputs.templates == 'true'
@@ -377,6 +380,8 @@ jobs:
         with:
           go-version-file: go.mod
       - run: make check-template-builds
+      - if: startsWith(github.head_ref, 'release-please--')
+        run: make check-template-builds-pin
 
   # ── Test ───────────────────────────────────────────────────────
   go-test:

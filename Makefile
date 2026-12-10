@@ -1173,11 +1173,17 @@ check-skills: check-skills-sync lint-skills ## Skills gate: generated content in
 check-template-kit-pin: ## Fail when the cli-go template's kit pin lags proxy.golang.org by more than one release
 	@go run ./internal/tools/check-kit-pin
 
-# Builds a project generated from the cli-go template against the kit release
-# it pins (module proxy, no replace). Needs network.
-.PHONY: check-template-builds
-check-template-builds: ## Build a generated cli-go project against the kit release the template pins
-	@scripts/check-template-builds.sh
+# Builds a project generated from the cli-go template against this tree's
+# kit source (replace to the repo root). Needs network for third-party
+# modules. The pin variant builds against the pinned release from the
+# module proxy instead; see scripts/check-template-builds.sh for when each
+# applies.
+.PHONY: check-template-builds check-template-builds-pin
+check-template-builds: ## Build a generated cli-go project against this tree's kit source
+	@scripts/check-template-builds.sh --source
+
+check-template-builds-pin: ## Build a generated cli-go project against the kit release the template pins (skips until published)
+	@scripts/check-template-builds.sh --pin
 
 test-templates: ## Run bats tests for template scripts
 	bats templates/tests/lib.bats templates/tests/conform.bats
@@ -1196,6 +1202,7 @@ test-lint-scripts: ## Run bats tests for repo lint and sync scripts
 	bats .github/tests/lint-internal-refs.bats .github/tests/sync-builtins.bats \
 		.github/tests/toolchain-parity.bats .github/tests/lint-actions-pinned.bats \
 		.github/tests/gitignore-hop-copy.bats .github/tests/changed-files.bats \
+		.github/tests/check-template-builds.bats \
 		.github/tests/test-scope.bats .github/tests/lint-readmes.bats \
 		.github/tests/lint-port-commits.bats \
 		.github/tests/lint-json-dup-keys.bats
