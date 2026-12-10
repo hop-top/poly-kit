@@ -35,6 +35,7 @@ type recordingGitRunner struct {
 	initCalls   []string
 	commitCalls []string
 	pushCalls   []string
+	log         *[]string // shared call-order log; nil = off
 }
 
 func (r *recordingGitRunner) Init(_ context.Context, dir string, _ bool, _ string, _ bool) (GitInitOutcome, error) {
@@ -49,6 +50,9 @@ func (r *recordingGitRunner) InitialCommit(_ context.Context, dir, _ string) err
 
 func (r *recordingGitRunner) Push(_ context.Context, dir string) error {
 	r.pushCalls = append(r.pushCalls, dir)
+	if r.log != nil {
+		*r.log = append(*r.log, "push")
+	}
 	return nil
 }
 
@@ -60,6 +64,9 @@ type recordingGitHubRunner struct {
 	rulesetErr   error
 	labelCalls   []labelCall
 	labelErr     error
+
+	defaultBranchCalls []string
+	log                *[]string // shared call-order log; nil = off
 }
 
 type labelCall struct {
@@ -83,5 +90,16 @@ func (r *recordingGitHubRunner) Create(_ context.Context, _ string, cfg RepoConf
 
 func (r *recordingGitHubRunner) ApplyOrgRulesets(_ context.Context, fullName string, _ io.Writer) error {
 	r.rulesetCalls = append(r.rulesetCalls, fullName)
+	if r.log != nil {
+		*r.log = append(*r.log, "rulesets")
+	}
 	return r.rulesetErr
+}
+
+func (r *recordingGitHubRunner) SetDefaultBranch(_ context.Context, fullName, branch string) error {
+	r.defaultBranchCalls = append(r.defaultBranchCalls, fullName+"@"+branch)
+	if r.log != nil {
+		*r.log = append(*r.log, "default-branch")
+	}
+	return nil
 }

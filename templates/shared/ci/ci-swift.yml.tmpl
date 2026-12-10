@@ -2,7 +2,7 @@ name: CI (Swift / iOS)
 
 on:
   push:
-    branches: [main]
+    branches: [next, main]
     paths:
       - "mobile/ios/**"
       - "**.swift"
@@ -11,7 +11,7 @@ on:
       - "**/*.xcodeproj/**"
       - "**/*.xcworkspace/**"
   pull_request:
-    branches: [main]
+    branches: [next, main]
     paths:
       - "mobile/ios/**"
       - "**.swift"

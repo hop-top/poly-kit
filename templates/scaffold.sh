@@ -458,7 +458,15 @@ elif [ -n "$REPO_URL" ]; then
   git clone "$REPO_URL" "$OUTPUT"
 else
   mkdir -p "$OUTPUT"
-  git -C "$OUTPUT" init
+  git -C "$OUTPUT" init -b next
+fi
+
+# New repos start on next (the org integration branch); main is created
+# at the first stable release. A clone of a just-created, still empty
+# remote lands on the forge's default name: move it to next before the
+# first commit. Clones with history keep their branch.
+if ! git -C "$OUTPUT" rev-parse --verify -q HEAD >/dev/null 2>&1; then
+  git -C "$OUTPUT" symbolic-ref HEAD refs/heads/next
 fi
 
 # Populate: copy template files into project dir
@@ -717,8 +725,13 @@ mkdir -p "$OUTPUT/.github"
 
 if [ "$NO_PUSH" = false ] && [ -n "$REPO_URL" ]; then
   echo "Pushing to remote..."
-  (cd "$OUTPUT" && git push -u origin main 2>/dev/null) ||
-    (cd "$OUTPUT" && git push -u origin "$(git branch --show-current)" 2>/dev/null) || true
+  (cd "$OUTPUT" && git push -u origin "$(git branch --show-current)" 2>/dev/null) || true
+  # An empty repo takes the forge's own default name; make the pushed
+  # branch the default. Best effort.
+  if [ "$FORGE" = "github" ] && [ "$(git -C "$OUTPUT" branch --show-current)" = "next" ]; then
+    (cd "$OUTPUT" && gh repo edit --default-branch next >/dev/null 2>&1) ||
+      echo "warn: default branch not set to next; run: gh repo edit --default-branch next" >&2
+  fi
 fi
 
 # --- Org branch rulesets -------------------------------

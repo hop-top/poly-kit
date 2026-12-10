@@ -2,10 +2,10 @@ name: CI (TypeScript)
 
 on:
   push:
-    branches: [main]
+    branches: [next, main]
     paths: ["**.ts", "package.json", "package-lock.json", "pnpm-lock.yaml"]
   pull_request:
-    branches: [main]
+    branches: [next, main]
     paths: ["**.ts", "package.json", "package-lock.json", "pnpm-lock.yaml"]
 
 permissions:

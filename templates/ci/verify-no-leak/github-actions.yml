@@ -6,7 +6,7 @@ name: verify-no-leak
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [next, main]
 jobs:
   scan:
     runs-on: ubuntu-latest
@@ -25,9 +25,9 @@ jobs:
       - name: install kit
         run: mise exec -- go install hop.top/kit/cmd/kit@latest
       - name: scan diff
-        run: mise exec -- kit conformance verify-no-leak --diff=origin/${{ github.base_ref || 'main' }}...HEAD --format=json --output=/tmp/vnl-diff.json
+        run: mise exec -- kit conformance verify-no-leak --diff=origin/${{ github.base_ref || 'next' }}...HEAD --format=json --output=/tmp/vnl-diff.json
       - name: scan commit messages
-        run: mise exec -- kit conformance verify-no-leak --commit-range=origin/${{ github.base_ref || 'main' }}..HEAD --format=json
+        run: mise exec -- kit conformance verify-no-leak --commit-range=origin/${{ github.base_ref || 'next' }}..HEAD --format=json
       # Uncomment after the tool has been in your workflow long enough to trust:
       # - name: scan PR body
       #   if: github.event_name == 'pull_request'

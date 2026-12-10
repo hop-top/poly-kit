@@ -318,7 +318,7 @@ func renderWorkflowCaller(spec workflowSpec) string {
 		b.WriteString("on:\n")
 		b.WriteString("  pull_request:\n")
 		b.WriteString("  push:\n")
-		b.WriteString("    branches: [main]\n\n")
+		b.WriteString("    branches: [next, main]\n\n")
 	}
 
 	b.WriteString("permissions:\n")

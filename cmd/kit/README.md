@@ -129,7 +129,7 @@ Existing files are never overwritten. Augment writes a sibling
 | `--no-push`         | `false`     | Skip initial push                                        |
 | `--license`         | per-account | License id (e.g. `MIT`, `Apache-2.0`)                    |
 | `--hop`             | `true`      | Use `git hop` for repo init                              |
-| `--default-branch`  | `main`      | Default branch name                                      |
+| `--default-branch`  | `next`      | Initial and default branch name                          |
 | `--author`          | git config  | Author name                                              |
 | `--email`           | git config  | Author email                                             |
 | `--theme`           | `daylight`  | Theme                                                    |

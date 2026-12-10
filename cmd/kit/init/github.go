@@ -144,6 +144,19 @@ func CreateLabels(ctx context.Context, fullName string, labels []RepoLabel) erro
 	return nil
 }
 
+// SetDefaultBranch makes branch the default branch of fullName
+// ("<owner>/<name>"). The branch must exist on the remote.
+func SetDefaultBranch(ctx context.Context, fullName, branch string) error {
+	if _, err := exec.LookPath("gh"); err != nil {
+		return fmt.Errorf("gh not found on PATH")
+	}
+	out, err := exec.CommandContext(ctx, "gh", "repo", "edit", fullName, "--default-branch", branch).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("gh repo edit %s: %s: %w", fullName, strings.TrimSpace(string(out)), err)
+	}
+	return nil
+}
+
 //go:embed rulesets_assets/apply-org-rulesets.sh
 var applyOrgRulesetsScript []byte
 
