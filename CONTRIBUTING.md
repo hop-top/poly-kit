@@ -313,6 +313,9 @@ Two rules keep the Go kit's release notes about the Go kit:
   notes too. Put those edits in their own `docs(<port>)`,
   `test(<port>)` or `build(<port>)` commit. A lockfile bump that serves
   one port is `build(deps)`, not `fix(deps)`.
+  A port's own long-form docs and scripts live under its directory
+  (`sdk/<port>/docs/`, `sdk/rs/scripts/`), so they never count as
+  Go-owned files.
 
 `make lint-port-commits` ([`scripts/lint-port-commits.sh`](scripts/lint-port-commits.sh))
 checks the commits of a change against the paths in
