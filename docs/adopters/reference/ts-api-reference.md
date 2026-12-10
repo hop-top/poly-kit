@@ -959,7 +959,8 @@ every command is registered:
 ```ts
 import { registerSpecCommand } from '@hop-top/kit/toolspec';
 
-registerSpecCommand(program, { reserved: ['config'] });
+// the '1.0' argument is ignored and deprecated: kit owns the version
+registerSpecCommand(program, '1.0', { reserved: ['config'] });
 ```
 
 Commands describe themselves through kit/* annotations on an

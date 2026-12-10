@@ -28,7 +28,7 @@ interface Run {
 function specProgram(): Command {
   const { program, tree } = fixtureProgram();
   program.option("--format <fmt>", "output format", "table");
-  registerSpecCommand(program, { reserved: tree.reserved });
+  registerSpecCommand(program, "0.1", { reserved: tree.reserved });
   return program;
 }
 
@@ -132,7 +132,7 @@ describe("registerSpecCommand formats", () => {
 
   it("adds a local --format when the program has none", async () => {
     const { program } = fixtureProgram();
-    registerSpecCommand(program);
+    registerSpecCommand(program, "0.1");
     const r = await run(program, ["spec", "--format", "json"]);
     const doc = JSON.parse(r.out) as { commands: { path: string[]; flags?: { name: string }[] }[] };
     const spec = doc.commands.find((c) => c.path.join(" ") === "fixture spec")!;
@@ -143,7 +143,7 @@ describe("registerSpecCommand formats", () => {
 describe("spec --version vs the program's --version", () => {
   it("answers spec --version under createCLI's -v, --version", async () => {
     const { program } = createCLI({ name: "mytool", version: "1.2.3", description: "d" });
-    registerSpecCommand(program);
+    registerSpecCommand(program, "0.1");
     const r = await run(program, ["spec", "--version"]);
     expect(r.code).toBeUndefined();
     expect(r.out).toBe('{\n  "schema_version": "1.2"\n}\n');
@@ -185,7 +185,7 @@ describe("spec --version vs the program's --version", () => {
     const { program, tree } = fixtureProgram();
     const late = new Command(tree.tool);
     for (const c of [...program.commands]) late.addCommand(c);
-    registerSpecCommand(late);
+    registerSpecCommand(late, "0.1");
     late.version("9.9.9", "-v, --version");
     const r = await run(late, ["spec", "--version"]);
     expect(r.out).toMatch(/schema_version/);
@@ -211,7 +211,7 @@ describe("spec coverage", () => {
 
   it("reports an unmeasurable tree and fails any positive gate", async () => {
     const program = new Command("empty");
-    registerSpecCommand(program);
+    registerSpecCommand(program, "0.1");
     const rep = coverageOf(program);
     expect(rep.measurable).toBe(false);
     expect(rep.total).toBe(0);

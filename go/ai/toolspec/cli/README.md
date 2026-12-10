@@ -10,9 +10,9 @@ or to reflect a single command (`hop.top/kit/go/ai/cmdreflect`).
 
 ## Use it when
 
-- your tool should answer `<tool> spec` for agents: `cli.RegisterSpecCommand(root)` once, after every command is registered
-- you need the manifest in-process (tests, bootstrap commands): `cli.EmitManifest(root)`
-- you want deprecated leaves included: `cli.BuildManifest(root, true)`
+- your tool should answer `<tool> spec` for agents: `cli.RegisterSpecCommand(root, "1.0")` once, after every command is registered
+- you need the manifest in-process (tests, bootstrap commands): `cli.EmitManifest(root, "1.0")`
+- you want deprecated leaves included: `cli.BuildManifest(root, "1.0", true)`
 - you need the tree-shaped `ToolSpec` instead of the flat manifest: `cli.WalkCobra(root.Cmd)`
 - you ship extra formats or curated error patterns: `cli.WithFormatAdapter`, `cli.WithErrorPatterns`, `cli.WithStateIntrospection`, `cli.WithDefaultFormat`
 - you want to know how much of your surface declares a side-effect class: `<tool> spec coverage`, or `cli.CoverageOf(root)` in-process
@@ -26,7 +26,7 @@ kitcli.SetSideEffect(list, kitcli.SideEffectRead)
 kitcli.SetIdempotency(list, kitcli.IdempotencyYes)
 root.Cmd.AddCommand(list)
 
-m := cli.EmitManifest(root)
+m := cli.EmitManifest(root, "1.0")
 fmt.Println(m.Tool, m.SchemaVersion, len(m.Commands))
 fmt.Println(m.Commands[0].Path, m.Commands[0].SideEffect, m.Commands[0].Idempotent)
 // Output:
@@ -42,6 +42,7 @@ Verified by `example_test.go` in this directory.
 - `<tool> spec` is tagged `kit/side-effect=read`, `kit/idempotent=yes` and carries `kit/spec-command`; it passes `Root.Validate` and skips the deprecation-warning middleware.
 - Flags: `--version` prints only the schema version; `--include-deprecated` opts deprecated leaves back in (default hidden); `--format` selects an adapter, `--format-help` lists them.
 - Reflection is delegated to `cmdreflect`; this package only projects descriptors and applies the manifest inclusion policy.
+- The version string argument of `RegisterSpecCommand`, `EmitManifest` and `BuildManifest` is ignored and deprecated: kit owns the schema version and will remove the parameter in a future release.
 - `RegisterSpecCommand` returns an error only on adapter name or alias collisions; the subcommand still mounts with the adapters that registered.
 - Curation fields (`ErrorPatterns`, `Workflows`, `StateIntrospection`) are never derived from cobra; they come from `RegisterOption` values.
 - A command declaring no `kit/side-effect` reaches the manifest as `"unknown"`, never `"read"` — and the same for `kit/idempotent`. Consumers MUST fail closed on it.

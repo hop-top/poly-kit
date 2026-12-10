@@ -138,7 +138,7 @@ func checkManifest(m toolspec.Manifest) []vtFinding {
 			Rule: ruleUnknownSchemaVersion,
 			Message: fmt.Sprintf("schema_version %q is not a manifest schema version kit published (latest %s)",
 				m.SchemaVersion, toolspec.LatestSchemaVersion),
-			SuggestedFix: "mount cli.RegisterSpecCommand(root); kit owns the label, do not declare or hand-write one",
+			SuggestedFix: "mount cli.RegisterSpecCommand; kit owns the label, do not declare or hand-write one",
 		})
 	}
 	if m.Tool != kitToolName {
@@ -147,7 +147,7 @@ func checkManifest(m toolspec.Manifest) []vtFinding {
 				out = append(out, vtFinding{
 					Rule:         ruleOwnToolspecCommand,
 					Message:      fmt.Sprintf("%s serves its own %q subcommand", m.Tool, strings.Join(c.Path[:2], " ")),
-					SuggestedFix: "remove it and mount cli.RegisterSpecCommand(root), which serves `<tool> spec`",
+					SuggestedFix: "remove it and mount cli.RegisterSpecCommand, which serves `<tool> spec`",
 				})
 				break
 			}

@@ -333,9 +333,15 @@ function manifestCommand(
  * deprecated ones; hidden and reserved commands stay listed and say
  * so. Children are visited in name order and flags sorted by name,
  * as cobra and pflag do by default.
+ *
+ * @param _schemaVersion ignored; kit owns the schema version and
+ * always emits LATEST_SCHEMA_VERSION.
+ * @deprecated the schemaVersion parameter is ignored; kit owns the
+ * schema version; will be removed in a future release.
  */
 export function buildManifest(
   program: CommanderCommand,
+  _schemaVersion: string,
   opts: BuildManifestOptions = {},
 ): Manifest {
   const m: Manifest = {
