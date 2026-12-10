@@ -395,6 +395,12 @@ the proxy, not local tags: the proxy is what a generated project's
 `go get` resolves against. `go test ./cmd/kit/init/` holds the pin equal
 to the manifest's `kit` version.
 
+`make check-template-builds` (the `template-pin-build` CI job) renders the
+template and builds the project against the pinned release from the
+proxy, with no `replace`: the template may only import kit API that
+release has. It skips while the pin is a release the proxy does not serve
+yet (the release PR).
+
 ### The skills' version stamps
 
 Each component ships an agent skill (`skills/hop-top-kit` and
