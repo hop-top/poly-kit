@@ -37,8 +37,7 @@ missing or misordered marker fails the run. `sync --check` prints each
 differing path and writes nothing. It also owns: name equal to the
 `ports.yaml` skill name, a description and a license, and the markers.
 `version` is written once from the release manifest, then preserved (the
-`version` block copies it); each `skills.json` entry version is the skill's
-stamped `metadata.version`, so it follows releases; `min_version` comes from `ports.yaml` only. Skill,
+`version` block copies it); `skills.json` entries take the stamped `metadata.version`; `min_version` comes from `ports.yaml` only. Skill,
 package and mirror paths come from the publish matrix; skill URLs use
 `mirror_branch`, every docs URL the single `docs.branch`. `expected` prints
 mirror, repository skill directory and mirror skill directory, tab separated.
