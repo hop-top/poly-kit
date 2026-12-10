@@ -959,7 +959,7 @@ every command is registered:
 ```ts
 import { registerSpecCommand } from '@hop-top/kit/toolspec';
 
-registerSpecCommand(program, '1.0', { reserved: ['config'] });
+registerSpecCommand(program, { reserved: ['config'] });
 ```
 
 Commands describe themselves through kit/* annotations on an
@@ -976,8 +976,8 @@ source.
   byte-for-byte (pinned by
   `sdk/tests/cross-lang/fixtures/toolspec-spec*.json`); `yaml` emits
   the same document; `table|csv|text` emit nothing, as Go does.
-- `--version` prints the schema version, negotiated against
-  `KIT_TOOLSPEC_SCHEMA`; `--include-deprecated` lists deprecated
+- `--version` prints the schema version (always the kit-owned
+  latest); `--include-deprecated` lists deprecated
   commands.
 - `spec coverage [--min N]` reports annotation coverage and exits 4
   below `N`.

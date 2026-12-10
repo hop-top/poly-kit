@@ -10,7 +10,6 @@ package cli
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -40,28 +39,14 @@ const specCommandAnnotation = "kit/spec-command"
 // the tool's full machine-readable capability manifest. Adopters call
 // it once after registering all commands:
 //
-//	if err := cli.RegisterSpecCommand(root, "1.0"); err != nil {
+//	if err := cli.RegisterSpecCommand(root); err != nil {
 //	    return err
 //	}
 //
-// schemaVersion is the manifest schema version the tool declares
-// (MAJOR.MINOR), distinct from the binary's semver
-// (root.Config.Version): schema evolves on the manifest layout,
-// semver on the binary. It is a floor, not a fixed answer. Each run
-// resolves the emitted schema_version with
-// [toolspec.NegotiateSchemaVersion] against the harness request in
-// KIT_TOOLSPEC_SCHEMA ([toolspec.SchemaVersionEnv]), the same rule
-// `kit toolspec` applies:
-//
-//   - unset, empty, malformed, or at or below schemaVersion: the
-//     manifest carries schemaVersion;
-//   - above schemaVersion: the highest version kit emits that the
-//     request allows ([toolspec.LatestSchemaVersion] at most).
-//
-// A request is never refused and never lowers the answer below
-// schemaVersion. The manifest's fields do not depend on the resolved
-// label: kit builds one layout, and every older version is a subset
-// of it.
+// Kit owns the manifest format, so adopters do not declare a schema
+// version: every manifest carries [toolspec.LatestSchemaVersion],
+// distinct from the binary's semver (root.Config.Version). Neither a
+// harness request nor the adopter can lower it.
 //
 // The returned error is non-nil only when adapter registration fails
 // (e.g. WithFormatAdapter supplies an adapter whose Name() or
@@ -83,7 +68,7 @@ const specCommandAnnotation = "kit/spec-command"
 // The subcommand is tagged kit/side-effect=read + kit/idempotent=yes so
 // it passes Root.Validate. It also carries the kit/spec-command
 // annotation so the deprecation-warning middleware skips it.
-func RegisterSpecCommand(root *kitcli.Root, schemaVersion string, opts ...RegisterOption) error {
+func RegisterSpecCommand(root *kitcli.Root, opts ...RegisterOption) error {
 	if root == nil || root.Cmd == nil {
 		return nil
 	}
@@ -107,7 +92,7 @@ func RegisterSpecCommand(root *kitcli.Root, schemaVersion string, opts ...Regist
 		"Include deprecated commands in the manifest (default: hidden)")
 
 	cmd.RunE = func(c *cobra.Command, _ []string) error {
-		return runSpec(c, root, schemaVersion, cfg)
+		return runSpec(c, root, cfg)
 	}
 
 	// Self-annotate the spec subcommand shape
@@ -118,7 +103,7 @@ func RegisterSpecCommand(root *kitcli.Root, schemaVersion string, opts ...Regist
 	kitcli.SetTopLevelVerb(cmd)
 	_ = kitcli.SetOutputSchema(cmd, kitcli.OutputSchema{
 		Type:    &toolspec.Manifest{},
-		Version: schemaVersion,
+		Version: toolspec.LatestSchemaVersion,
 	})
 	toolName := root.Config.Name
 	_ = kitcli.SetExamples(cmd, []kitcli.Example{
@@ -140,7 +125,7 @@ func RegisterSpecCommand(root *kitcli.Root, schemaVersion string, opts ...Regist
 }
 
 // runSpec is the spec subcommand's RunE body. Resolves the schema
-// version from the declared one and KIT_TOOLSPEC_SCHEMA, walks the
+// version (always the latest kit emits), walks the
 // cobra tree, applies curation (ErrorPatterns, Workflows,
 // StateIntrospection from RegisterSpecCommand options), resolves
 // the active --format to a registered FormatAdapter, and
@@ -155,8 +140,8 @@ func RegisterSpecCommand(root *kitcli.Root, schemaVersion string, opts ...Regist
 // always emits via output.Render — agents using `--version` for
 // capability negotiation expect a tiny JSON/YAML payload, not a
 // per-adapter envelope.
-func runSpec(cmd *cobra.Command, root *kitcli.Root, declared string, cfg *registerConfig) error {
-	schemaVersion := toolspec.NegotiateSchemaVersion(declared, os.Getenv(toolspec.SchemaVersionEnv))
+func runSpec(cmd *cobra.Command, root *kitcli.Root, cfg *registerConfig) error {
+	schemaVersion := toolspec.LatestSchemaVersion
 	versionOnly, _ := cmd.Flags().GetBool(versionOnlyFlag)
 	includeDeprecated, _ := cmd.Flags().GetBool(includeDeprecatedFlag)
 
@@ -200,7 +185,7 @@ func runSpec(cmd *cobra.Command, root *kitcli.Root, declared string, cfg *regist
 	// without info-loss through ToolSpec. Other adapters consume
 	// the curated ToolSpec built from WalkCobra.
 	if adapter.Name() == adapters.KitManifest().Name() {
-		manifest := BuildManifest(root, schemaVersion, includeDeprecated)
+		manifest := BuildManifest(root, includeDeprecated)
 		renderOpts = append(renderOpts,
 			adapters.WithCustom(adapters.CustomKeyKitManifestPrebuilt, manifest))
 	}
@@ -251,8 +236,8 @@ func renderVersionOnly(cmd *cobra.Command, format string, payload any, schemaVer
 //
 // The returned manifest is a value (not a pointer) consistent with
 // BuildManifest's signature; callers wanting to mutate it copy first.
-func EmitManifest(root *kitcli.Root, schemaVersion string) toolspec.Manifest {
-	return BuildManifest(root, schemaVersion, false)
+func EmitManifest(root *kitcli.Root) toolspec.Manifest {
+	return BuildManifest(root, false)
 }
 
 // BuildManifest reflects root.Cmd and returns the toolspec.Manifest
@@ -268,17 +253,17 @@ func EmitManifest(root *kitcli.Root, schemaVersion string) toolspec.Manifest {
 // includeDeprecated controls whether deprecated leaves appear in the
 // returned slice; when false (default), they're filtered out so
 // agents don't latch onto soon-to-be-removed commands.
-func BuildManifest(root *kitcli.Root, schemaVersion string, includeDeprecated bool) toolspec.Manifest {
+func BuildManifest(root *kitcli.Root, includeDeprecated bool) toolspec.Manifest {
 	if root == nil || root.Cmd == nil {
 		return toolspec.Manifest{
-			SchemaVersion: schemaVersion,
+			SchemaVersion: toolspec.LatestSchemaVersion,
 			Commands:      []toolspec.ManifestCommand{},
 		}
 	}
 	m := toolspec.Manifest{
 		Tool:          root.Config.Name,
 		Version:       root.Config.Version,
-		SchemaVersion: schemaVersion,
+		SchemaVersion: toolspec.LatestSchemaVersion,
 		Commands:      []toolspec.ManifestCommand{},
 	}
 

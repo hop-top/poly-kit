@@ -28,15 +28,13 @@ import {
 } from "./toolspec-internal.js";
 import { inferredDestructive } from "./sideeffect.js";
 
-/** Env var a harness sets to request a manifest schema version. */
-export const SCHEMA_VERSION_ENV = "KIT_TOOLSPEC_SCHEMA";
 /**
- * Newest manifest schema version kit emits. 1.1 added per-command
+ * Manifest schema version kit emits; kit owns it, adopters do not
+ * declare one. 1.1 added per-command
  * fields; 1.2 adds per-flag `required` and `choices` and per-argument
  * `variadic`. Each is additive over the one before.
  */
 export const LATEST_SCHEMA_VERSION = "1.2";
-const KNOWN_SCHEMA_VERSIONS = ["1.0", "1.1", LATEST_SCHEMA_VERSION];
 
 /** Value side_effect / idempotent carry when nothing was declared. */
 export const SIDE_EFFECT_UNKNOWN = "unknown";
@@ -121,52 +119,6 @@ export interface BuildManifestOptions {
    * cobra adds to the executing command, as a live Go run lists.
    */
   invokedCommand?: CommanderCommand;
-}
-
-// --- Schema negotiation ---
-
-function parseSchemaVersion(s: string): [number, number] | undefined {
-  const t = s.trim();
-  const dot = t.indexOf(".");
-  if (dot < 0) return undefined;
-  const parts = [t.slice(0, dot), t.slice(dot + 1)];
-  const out: number[] = [];
-  for (const p of parts) {
-    if (!/^[0-9]+$/.test(p)) return undefined;
-    const n = Number(p);
-    if (!Number.isSafeInteger(n)) return undefined;
-    out.push(n);
-  }
-  return [out[0], out[1]];
-}
-
-function after(a: [number, number], b: [number, number]): boolean {
-  return a[0] !== b[0] ? a[0] > b[0] : a[1] > b[1];
-}
-
-/**
- * Resolve the emitted schema_version (Go NegotiateSchemaVersion):
- * declared is a floor; a well-formed request raises it to the highest
- * known version not above the request; nothing is ever refused.
- */
-export function negotiateSchemaVersion(
-  declared: string,
-  requested: string,
-): string {
-  const floor = parseSchemaVersion(declared);
-  if (!floor) return declared;
-  const ceiling = parseSchemaVersion(requested);
-  if (!ceiling) return declared;
-  let resolved = declared;
-  let best = floor;
-  for (const v of KNOWN_SCHEMA_VERSIONS) {
-    const known = parseSchemaVersion(v)!;
-    if (after(known, best) && !after(known, ceiling)) {
-      resolved = v;
-      best = known;
-    }
-  }
-  return resolved;
 }
 
 // --- Annotation reading (Go cmdreflect / cmdmeta) ---
@@ -384,13 +336,12 @@ function manifestCommand(
  */
 export function buildManifest(
   program: CommanderCommand,
-  schemaVersion: string,
   opts: BuildManifestOptions = {},
 ): Manifest {
   const m: Manifest = {
     tool: program.name(),
     version: program.version() ?? "",
-    schema_version: schemaVersion,
+    schema_version: LATEST_SCHEMA_VERSION,
     commands: [],
   };
   walkCommands(program, opts.reserved, (cmd, parent, path, reserved) => {

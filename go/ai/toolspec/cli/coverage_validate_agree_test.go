@@ -25,7 +25,7 @@ func TestCoverageAgreesWithValidate(t *testing.T) {
 		"silent": "",
 		"typo":   "wrte",
 	})
-	require.NoError(t, speccli.RegisterSpecCommand(r, "1.1"))
+	require.NoError(t, speccli.RegisterSpecCommand(r))
 	group := func(name, se string, runnable bool) {
 		g := &cobra.Command{Use: name, Short: name}
 		if se != "" {

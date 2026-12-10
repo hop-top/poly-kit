@@ -10,9 +10,9 @@ or to reflect a single command (`hop.top/kit/go/ai/cmdreflect`).
 
 ## Use it when
 
-- your tool should answer `<tool> spec` for agents: `cli.RegisterSpecCommand(root, "1.0")` once, after every command is registered
-- you need the manifest in-process (tests, bootstrap commands): `cli.EmitManifest(root, "1.0")`
-- you want deprecated leaves included: `cli.BuildManifest(root, "1.0", true)`
+- your tool should answer `<tool> spec` for agents: `cli.RegisterSpecCommand(root)` once, after every command is registered
+- you need the manifest in-process (tests, bootstrap commands): `cli.EmitManifest(root)`
+- you want deprecated leaves included: `cli.BuildManifest(root, true)`
 - you need the tree-shaped `ToolSpec` instead of the flat manifest: `cli.WalkCobra(root.Cmd)`
 - you ship extra formats or curated error patterns: `cli.WithFormatAdapter`, `cli.WithErrorPatterns`, `cli.WithStateIntrospection`, `cli.WithDefaultFormat`
 - you want to know how much of your surface declares a side-effect class: `<tool> spec coverage`, or `cli.CoverageOf(root)` in-process
@@ -26,7 +26,7 @@ kitcli.SetSideEffect(list, kitcli.SideEffectRead)
 kitcli.SetIdempotency(list, kitcli.IdempotencyYes)
 root.Cmd.AddCommand(list)
 
-m := cli.EmitManifest(root, "1.0")
+m := cli.EmitManifest(root)
 fmt.Println(m.Tool, m.SchemaVersion, len(m.Commands))
 fmt.Println(m.Commands[0].Path, m.Commands[0].SideEffect, m.Commands[0].Idempotent)
 // Output:
@@ -38,7 +38,7 @@ Verified by `example_test.go` in this directory.
 
 ## Contract
 
-- `schemaVersion` is the manifest schema version you declare (MAJOR.MINOR), distinct from the binary semver in `root.Config.Version`. It is a floor: a harness setting `KIT_TOOLSPEC_SCHEMA` higher gets the highest version kit emits up to its request, never less than you declared (`toolspec.NegotiateSchemaVersion`, shared with `kit toolspec`).
+- The manifest `schema_version` is kit-owned: always `toolspec.LatestSchemaVersion`, distinct from the binary semver in `root.Config.Version`. Neither the adopter nor `KIT_TOOLSPEC_SCHEMA` can lower it.
 - `<tool> spec` is tagged `kit/side-effect=read`, `kit/idempotent=yes` and carries `kit/spec-command`; it passes `Root.Validate` and skips the deprecation-warning middleware.
 - Flags: `--version` prints only the schema version; `--include-deprecated` opts deprecated leaves back in (default hidden); `--format` selects an adapter, `--format-help` lists them.
 - Reflection is delegated to `cmdreflect`; this package only projects descriptors and applies the manifest inclusion policy.

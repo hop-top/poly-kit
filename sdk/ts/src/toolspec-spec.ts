@@ -21,9 +21,8 @@ import {
 } from "./toolspec-internal.js";
 import {
   buildManifest,
-  negotiateSchemaVersion,
+  LATEST_SCHEMA_VERSION,
   renderManifestJSON,
-  SCHEMA_VERSION_ENV,
   type Manifest,
 } from "./toolspec-manifest.js";
 import {
@@ -82,8 +81,7 @@ function manifestYAML(m: Manifest): string {
  * - `--version`: print only the schema version.
  * - `--include-deprecated`: list deprecated commands too.
  *
- * schemaVersion is a floor: each run resolves the emitted version
- * against KIT_TOOLSPEC_SCHEMA (negotiateSchemaVersion).
+ * Kit owns the schema version: every run emits LATEST_SCHEMA_VERSION.
  *
  * commander parses a program's own options anywhere on the line, so
  * a program-level `--version` (commander `.version()`, which
@@ -95,7 +93,6 @@ function manifestYAML(m: Manifest): string {
  */
 export function registerSpecCommand(
   program: Command,
-  schemaVersion: string,
   opts: RegisterSpecOptions = {},
 ): Command {
   const reserved = [...(opts.reserved ?? []), "spec"];
@@ -122,7 +119,7 @@ export function registerSpecCommand(
     [SPEC_COMMAND_ANNOTATION]: "true",
     "kit/top-level-verb": "true",
     "kit/output-schema": MANIFEST_OUTPUT_SCHEMA,
-    "kit/output-schema-version": schemaVersion,
+    "kit/output-schema-version": LATEST_SCHEMA_VERSION,
     "kit/examples": JSON.stringify([
       { title: "Full capabilities", command: `${tool} spec --format json` },
       { title: "Schema probe", command: `${tool} spec --version` },
@@ -139,10 +136,7 @@ export function registerSpecCommand(
 
   spec.action(function (this: Command) {
     const out = (s: string): void => this.configureOutput().writeOut!(s);
-    const resolved = negotiateSchemaVersion(
-      schemaVersion,
-      process.env[SCHEMA_VERSION_ENV] ?? "",
-    );
+    const resolved = LATEST_SCHEMA_VERSION;
     const local = this.opts<{ version?: boolean; includeDeprecated?: boolean }>();
     const [given, changed] = formatFlag(this);
     const format = changed ? given : "";
@@ -172,7 +166,7 @@ export function registerSpecCommand(
       });
     }
 
-    const manifest = buildManifest(program, resolved, {
+    const manifest = buildManifest(program, {
       includeDeprecated: local.includeDeprecated === true,
       reserved,
       invokedCommand: this,

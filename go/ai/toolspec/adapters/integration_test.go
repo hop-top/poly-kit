@@ -55,9 +55,9 @@ func TestIntegration_FullPath(t *testing.T) {
 	}
 
 	// 2. Walk into a Manifest.
-	manifest := speccli.EmitManifest(r, "1.0")
+	manifest := speccli.EmitManifest(r)
 	require.Equal(t, "myc", manifest.Tool)
-	require.Equal(t, "1.0", manifest.SchemaVersion)
+	require.Equal(t, toolspec.LatestSchemaVersion, manifest.SchemaVersion)
 	require.Len(t, manifest.Commands, 4, "every fixture leaf surfaces")
 
 	// 3. Round-trip through JSON.
@@ -110,7 +110,7 @@ func TestIntegration_OverlayDeniesAcrossTheBoard(t *testing.T) {
 		kitcli.SetIdempotency(c, kitcli.IdempotencyYes)
 		r.Cmd.AddCommand(c)
 	}
-	m := speccli.EmitManifest(r, "1.0")
+	m := speccli.EmitManifest(r)
 
 	overlay, err := policy.LoadBytes([]byte(`
 schema_version: "1.0"

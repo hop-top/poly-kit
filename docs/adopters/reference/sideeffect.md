@@ -397,7 +397,7 @@ The tiers of the command packages that are not obvious from the verb:
 | `ps` | `read` | — |
 | extension plugins (`dispatch.Register`) | `write`, opted out | refused: kit cannot preview another program |
 | `conformance install-hooks` | `write-local` | its own preview |
-| `conformance verify-no-leak`, `verify-stories`, `static`, `generate-stories` | `read` | — |
+| `conformance verify-no-leak`, `verify-stories`, `verify-toolspec`, `static`, `generate-stories` | `read` | — |
 
 Every `write` and `destructive` leaf kit ships previews under
 `--dry-run`, plugins excepted: also `alias add|delete`,

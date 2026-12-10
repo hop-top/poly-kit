@@ -43,7 +43,7 @@ fmt.Println(code, known)
 
 ## Contract
 
-Subcommands: `verify-no-leak`, `install-hooks`, `verify-stories`, `grade`,
+Subcommands: `verify-no-leak`, `install-hooks`, `verify-stories`, `verify-toolspec`, `grade`,
 `badge`, `harness record`, `svc`. `static` and `generate-stories` are
 reserved placeholders that exit 2. Alias: `kit con`.
 

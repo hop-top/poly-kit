@@ -14,6 +14,7 @@
 //	kit conformance verify-no-leak    [--staged|--diff=<spec>|--audit|--paths=...] [--format json|human]
 //	kit conformance install-hooks     [--dry-run] [--force] [--format json|human]
 //	kit conformance verify-stories    [--paths=...] [--strict-toolspec] [--format json|human]
+//	kit conformance verify-toolspec   --toolspec <file|-> [--format json|human]
 //	kit conformance harness record    --scenario <yaml> --binary <path> --out <dir>
 //	kit conformance static            (reserved placeholder)
 //	kit conformance generate-stories  (reserved placeholder)
@@ -70,6 +71,7 @@ The alias "con" is available for terser invocation
 	verify := verifyNoLeakCmd()
 	install := installHooksCmd()
 	stories := verifyStoriesCmd()
+	toolspecCheck := verifyToolspecCmd()
 	gradeCmd := grade.Cmd()
 	badgeCmd := badge.Cmd()
 	static := reservedCmd("static", "12fcc-static")
@@ -81,13 +83,13 @@ The alias "con" is available for terser invocation
 	// annotation set (side-effect, idempotent, examples, next-steps)
 	// and do not need the exemption; the harness record leaf carries
 	// its own full annotation set inside harnessrecord.Group.
-	for _, c := range []*cobra.Command{verify, install, stories, static, generateStories, svc} {
+	for _, c := range []*cobra.Command{verify, install, stories, toolspecCheck, static, generateStories, svc} {
 		cli.SetExemptValidation(c)
 	}
 	// Exempt from Layer-A validation, not from the runtime gates: each
 	// still names its tier. The verifiers and the reserved placeholders
 	// only read; install-hooks writes .githooks/ and core.hooksPath.
-	for _, c := range []*cobra.Command{verify, stories, static, generateStories} {
+	for _, c := range []*cobra.Command{verify, stories, toolspecCheck, static, generateStories} {
 		cli.SetSideEffect(c, cli.SideEffectRead)
 	}
 	cli.SetSideEffect(install, cli.SideEffectWriteLocal)
@@ -95,7 +97,7 @@ The alias "con" is available for terser invocation
 	// every intermediate; the harness group annotates itself, the
 	// conformance parent is annotated here.
 	cli.SetHierarchical(cmd)
-	cmd.AddCommand(verify, install, stories, gradeCmd, badgeCmd, static, harness, generateStories, svc)
+	cmd.AddCommand(verify, install, stories, toolspecCheck, gradeCmd, badgeCmd, static, harness, generateStories, svc)
 	return cmd
 }
 

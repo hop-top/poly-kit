@@ -11,7 +11,6 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/require"
 
-	"hop.top/kit/go/ai/toolspec"
 	kitcli "hop.top/kit/go/console/cli"
 	"hop.top/kit/go/console/output"
 )
@@ -149,11 +148,10 @@ func checkGolden(t *testing.T, file string, got []byte) {
 }
 
 // TestSpecCommandCrossLangFixture executes the real `<tool> spec`
-// over the shared tree (declared 1.0, harness requests 1.2) and
+// over the shared tree (kit-owned label, always the latest) and
 // pins its stdout. The root carries a persistent --format the way a
 // kit root does. The TS registerSpecCommand replays these bytes.
 func TestSpecCommandCrossLangFixture(t *testing.T) {
-	t.Setenv(toolspec.SchemaVersionEnv, "1.2")
 	for _, tc := range []struct {
 		file string
 		args []string
@@ -167,7 +165,7 @@ func TestSpecCommandCrossLangFixture(t *testing.T) {
 		t.Run(tc.file, func(t *testing.T) {
 			root := fixtureRoot(t)
 			root.Cmd.PersistentFlags().String("format", "table", "output format")
-			require.NoError(t, RegisterSpecCommand(root, "1.0"))
+			require.NoError(t, RegisterSpecCommand(root))
 			var out bytes.Buffer
 			root.Cmd.SetOut(&out)
 			root.Cmd.SetErr(&out)
@@ -192,7 +190,7 @@ func TestManifestCrossLangFixture(t *testing.T) {
 	} {
 		t.Run(tc.file, func(t *testing.T) {
 			var buf bytes.Buffer
-			m := BuildManifest(root, "1.2", tc.includeDeprecated)
+			m := BuildManifest(root, tc.includeDeprecated)
 			require.NoError(t, output.Render(&buf, output.JSON, m))
 
 			checkGolden(t, tc.file, buf.Bytes())
