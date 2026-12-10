@@ -263,3 +263,39 @@ fn disconnect_stops_the_live_link() {
     assert_eq!(c.on_event(None, "hub", "a.b.c.d").unwrap(), Delivery::Drop);
     assert_eq!(c.position().unwrap().offset, 0, "nothing more is delivered");
 }
+
+/// A transport that cannot finish a handshake for a reason that is not
+/// the peer's answer (the authenticator failed, the auth frame was not
+/// written) abandons the dial: nothing is recorded and the address can be
+/// dialed again; a stale id changes nothing.
+#[test]
+fn abandon_dial_frees_the_address_without_recording_a_failure() {
+    let log = log();
+    let mut c = client(cfg(), &log);
+    let (first, _) = c.begin_handshake("open").unwrap();
+    assert_eq!(c.begin_handshake("open").unwrap_err(), HandshakeError::Busy);
+    c.abandon_dial(first);
+    assert_eq!(c.link_state().code, "", "no failure recorded");
+    assert!(!c.link_state().is_final);
+    let (second, _) = c.begin_handshake("open").expect("dialable again");
+    // The abandoned id is stale now: it neither fails nor frees the new dial.
+    c.abandon_dial(first);
+    assert_eq!(c.begin_handshake("open").unwrap_err(), HandshakeError::Busy);
+    let up = c.on_ack(second, &ack(1, 0, None), &log).expect("link up");
+    assert!(up.state.connected);
+}
+
+#[test]
+fn stream_position_reads_the_delivery_context() {
+    let p = StreamPosition {
+        peer: ADDR.into(),
+        stream: "S".into(),
+        offset: 3,
+    };
+    let ctx = Context::background();
+    assert_eq!(StreamPosition::from_context(&ctx), None);
+    assert_eq!(
+        StreamPosition::from_context(&ctx.with_value(p.clone())),
+        Some(p)
+    );
+}

@@ -271,6 +271,7 @@ fn stream_conformance_outbox() {
                         event: Event::new_at(t.as_str(), "", Value::Null, UNIX_EPOCH),
                         origin: String::new(),
                         marker: false,
+                        via: 0,
                     });
                     if connected {
                         drain(&mut ob, &log, &mut sent, &mut dropped);

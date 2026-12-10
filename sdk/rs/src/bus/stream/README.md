@@ -13,7 +13,8 @@ port has no stream acceptor.
 
 ## Use it when
 
-- writing a transport (native WebSocket or a browser one): drive a `StreamClient` per outbound address
+- writing a transport (native WebSocket or a browser one): drive a `StreamClient` per outbound address;
+  the native one is [`bus::network`](../network/README.md)
 - changing stream semantics: start here, then run the vectors
 
 ## Quick start
@@ -44,9 +45,14 @@ cargo test --features bus --test 'bus_stream_client*'
     Async handlers and spawned tasks run off that thread: give them
     `StreamClient::clear_delivery(&ctx)`, the context without the delivery marker, so their requests
     go through.
+  - a handshake the transport cannot finish for a reason that is not the peer's answer (the authenticator
+    failed, the auth frame was not written, the caller's context ended): `abandon_dial(id)`, so the
+    address can be dialed again and nothing is recorded.
   - never dial one address twice at once: one `StreamClient` per address, one socket per dial.
     `begin_handshake` returns `HandshakeError::Busy` while a dial or link is live; wait for
     `link_down` before redialing. After `disconnect`, a new connect is a new `StreamClient`.
+- `LogEntry::via` is the link an event arrived on (0 for a local one): the transport skips it on that
+  link, whatever origin the frame claimed, as a relay must.
 - The adapter owns `kit.runtime.stream.*` and `kit.runtime.link.*` (`is_reserved_topic`): they never enter
   a log, and inbound frames carrying them are dropped.
 

@@ -109,6 +109,15 @@ pub struct StreamPosition {
     pub offset: u64,
 }
 
+impl StreamPosition {
+    /// The position of the event a handler is being delivered, from the
+    /// handler's context: set on events a dialer received over a stream
+    /// link (Go's `StreamPositionFrom`).
+    pub fn from_context(ctx: &crate::bus::Context) -> Option<StreamPosition> {
+        ctx.value::<StreamPosition>().cloned()
+    }
+}
+
 /// The state of an outbound address.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LinkState {
@@ -376,6 +385,8 @@ pub enum RequestError {
     StreamsUnsupported,
     /// The link closed before the reply.
     LinkClosed,
+    /// The caller's context ended before the reply; carries its text.
+    Canceled(String),
     /// The address was forgotten by `disconnect`.
     Disconnected(String),
 }
@@ -389,6 +400,7 @@ impl fmt::Display for RequestError {
             RequestError::Stream(e) => e.fmt(f),
             RequestError::StreamsUnsupported => f.write_str("bus: peer does not support streams"),
             RequestError::LinkClosed => f.write_str("bus: link closed before the reply"),
+            RequestError::Canceled(why) => f.write_str(why),
             RequestError::Disconnected(addr) => {
                 write!(f, "bus: address disconnected during connect: {addr}")
             }

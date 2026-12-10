@@ -399,6 +399,7 @@ fn writer_never_echoes_the_peer_origin() {
     log.append(event("local.a.b.created"));
     log.append(LogEntry {
         marker: true,
+        via: 0,
         ..event("")
     });
     assert_eq!(topics(&mut c, &log), ["local.a.b.created"]);
