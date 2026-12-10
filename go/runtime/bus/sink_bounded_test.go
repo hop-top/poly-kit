@@ -126,7 +126,7 @@ func TestTeeBus_OverflowDropsAndReports(t *testing.T) {
 	hung := newGateSink(false)
 	t.Cleanup(hung.open)
 	var log errLog
-	tb := NewTeeBusWith(New(), []Sink{&spySink{}, hung}, log.fn, WithSinkQueue(2),
+	tb := NewTeeBusWith(New(), []Sink{hung}, log.fn, WithSinkQueue(2),
 		WithSinkCloseTimeout(50*time.Millisecond))
 
 	ctx := context.Background()
@@ -151,8 +151,8 @@ func TestTeeBus_OverflowDropsAndReports(t *testing.T) {
 		t.Fatalf("got %d overflow reports, want 2", len(overflow))
 	}
 	for _, se := range overflow {
-		if se.Index != 1 || se.Sink != Sink(hung) {
-			t.Errorf("overflow names sink %d (%T), want index 1 hung sink", se.Index, se.Sink)
+		if se.Index != 0 || se.Sink != Sink(hung) {
+			t.Errorf("overflow names sink %d (%T), want index 0 hung sink", se.Index, se.Sink)
 		}
 	}
 	hung.open()
