@@ -341,7 +341,7 @@ test-rs-engine: ## Rust tests: engine/sdk/rs-kit-engine (default + events featur
 	cd engine/sdk/rs-kit-engine && cargo test --locked --features events
 
 check-rs-features: ## Rust: cargo check --all-targets once per feature, each alone (slow; CI rs-features)
-	@scripts/check-rs-features.sh
+	@sdk/rs/scripts/check-rs-features.sh
 
 doc-rs: ## Rust: rustdoc with every feature, warnings (broken intra-doc links) as errors — what docs.rs renders
 	cd sdk/rs && RUSTDOCFLAGS="-D warnings" cargo doc --locked --all-features --no-deps
@@ -887,9 +887,9 @@ MARKDOWNLINT := npx --yes markdownlint-cli2@$(MARKDOWNLINT_CLI2_VERSION)
 
 lint-docs: ## Markdown: markdownlint on changed docs (version pinned in mise.toml)
 	@$(LINT_CHANGED) lint-docs --trigger examples/spaced/.markdownlint.yaml --trigger .config/mise.toml \
-		$(foreach g,README.md RELEASING.md AGENTS.md docs/**/*.md cmd/kit/README.md incubator/**/*.md,--full "$(g)") \
+		$(foreach g,README.md RELEASING.md AGENTS.md docs/**/*.md sdk/*/docs/**/*.md sdk/experimental/*/docs/**/*.md cmd/kit/README.md incubator/**/*.md,--full "$(g)") \
 		--full "#incubator/**/CHANGELOG.md" \
-		README.md RELEASING.md AGENTS.md ':(glob)docs/**/*.md' cmd/kit/README.md ':(glob)incubator/**/*.md' \
+		README.md RELEASING.md AGENTS.md ':(glob)docs/**/*.md' ':(glob)sdk/*/docs/**/*.md' ':(glob)sdk/experimental/*/docs/**/*.md' cmd/kit/README.md ':(glob)incubator/**/*.md' \
 		':(exclude,glob)incubator/**/CHANGELOG.md' \
 		-- $(MARKDOWNLINT) --config examples/spaced/.markdownlint.yaml
 	@$(LINT_CHANGED) lint-docs:changelog --trigger .markdownlint-changelog.yaml --trigger .config/mise.toml \
@@ -935,8 +935,8 @@ lint-config: ## Validate changed JSON files and check config for broken paths
 # A deleted or renamed file can break a link in a doc nobody touched, so
 # any deletion checks every doc.
 lint-links: ## Check for broken links in changed documentation
-	@$(LINT_CHANGED) lint-links --full-on-delete --trigger lychee.toml --full docs/ --full README.md \
-		':(glob)docs/**/*.md' ':(glob)docs/**/*.html' README.md \
+	@$(LINT_CHANGED) lint-links --full-on-delete --trigger lychee.toml --full docs/ --full sdk/rs/docs --full sdk/py/docs --full sdk/ts/docs --full sdk/experimental/php/docs --full README.md \
+		':(glob)docs/**/*.md' ':(glob)docs/**/*.html' ':(glob)sdk/*/docs/**/*.md' ':(glob)sdk/experimental/*/docs/**/*.md' README.md \
 		-- lychee --config lychee.toml --offline
 
 SDK_PATHS_EXCLUDE := Makefile '**/docs-review-*.md' '**/2026-03-28-kit-foundation.md' '**/.xray_*.md' \

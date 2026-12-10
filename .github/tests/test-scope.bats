@@ -218,7 +218,8 @@ func TestSurface(t *testing.T) { _ = header }
     w $E/ts-kit-engine/tests/pin.test.ts 'const m = "../../../.github/.release-please-manifest.json";'
     w $E/py-kit-engine/tests/test_pin.py 'M = "../../../.github/.release-please-manifest.json"'
     w .github/.release-please-manifest.json '{}'
-    w docs/adopters/reference/rs-sdk.md '# rs sdk'
+    w sdk/rs/docs/rs-sdk.md '# rs sdk'
+    w docs/adopters/reference/config.md '# config'
     w docs/adopters/guides/serve-mcp-from-any-sdk.md '# serve'
     w .github/tests/a.bats '#!/usr/bin/env bats
 @test "a" { true; }'
@@ -493,9 +494,8 @@ rs-engine=" ]
 @test "release kit-rs: the rs suite, template package and init; docs and sdk dirs pull no Go" {
     change_ .github/.release-please-manifest.json \
         docs/adopters/guides/serve-mcp-from-any-sdk.md \
-        docs/adopters/reference/rs-sdk.md \
         internal/template/builtins/cli-rs/Cargo.toml.tmpl \
-        sdk/rs/CHANGELOG.md sdk/rs/Cargo.lock sdk/rs/Cargo.toml \
+        sdk/rs/CHANGELOG.md sdk/rs/Cargo.lock sdk/rs/Cargo.toml sdk/rs/docs/rs-sdk.md \
         sdk/rs/skills/hop-top-kit-rs/.claude-plugin/plugin.json \
         sdk/rs/skills/hop-top-kit-rs/SKILL.md templates/cli-rs/Cargo.toml.tmpl
     run scope_ go go-race ts py php rs rs-engine
@@ -531,7 +531,7 @@ rs-engine=" ]
 }
 
 @test "go: a doc under docs/adopters alone puts no Go package in scope" {
-    change_ docs/adopters/reference/rs-sdk.md \
+    change_ docs/adopters/reference/config.md \
         docs/adopters/guides/serve-mcp-from-any-sdk.md
     for s in go go-race; do
         ts "$s"
@@ -552,12 +552,12 @@ import (
 	"testing"
 )
 
-func TestDoc(t *testing.T) { _, _ = os.ReadFile("../../docs/adopters/reference/rs-sdk.md") }
+func TestDoc(t *testing.T) { _, _ = os.ReadFile("../../docs/adopters/reference/config.md") }
 '
     git -C "$REPO" add -A
     git -C "$REPO" commit -qm docread
     git -C "$REPO" update-ref refs/remotes/origin/next HEAD
-    change_ docs/adopters/reference/rs-sdk.md
+    change_ docs/adopters/reference/config.md
     ts go
     [ "$status" -eq 0 ]
     [ "$(pkgs)" = "go/docread" ]

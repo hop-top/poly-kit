@@ -286,10 +286,11 @@ jobs:
           rc=0
           files=$(scripts/changed-files.sh --full-on-delete \
             --trigger lychee.toml --trigger examples/spaced/lychee.toml \
-            ':(glob)docs/**/*.md' ':(glob)docs/**/*.html' README.md) || rc=$?
+            ':(glob)docs/**/*.md' ':(glob)docs/**/*.html' \
+            ':(glob)sdk/*/docs/**/*.md' ':(glob)sdk/experimental/*/docs/**/*.md' README.md) || rc=$?
           case "$rc" in
             0) ;;
-            3) files="docs/ README.md" ;;
+            3) files="docs/ sdk/rs/docs sdk/py/docs sdk/ts/docs sdk/experimental/php/docs README.md" ;;
             *) exit "$rc" ;;
           esac
           echo "files=$(printf '%s\n' "$files" | tr '\n' ' ' | sed 's/ *$//')" >> "$GITHUB_OUTPUT"
@@ -952,7 +953,7 @@ jobs:
       # names another feature's items without declaring it compiles
       # under --all-features and breaks for the consumer who enables
       # only its own. The list comes from Cargo.toml's [features].
-      - run: scripts/check-rs-features.sh
+      - run: sdk/rs/scripts/check-rs-features.sh
         working-directory: .
 
   php-test:

@@ -147,7 +147,7 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           lycheeVersion: v${{ steps.pins.outputs.lychee }}
-          args: '--config examples/spaced/lychee.toml docs/ README.md'
+          args: '--config examples/spaced/lychee.toml docs/ sdk/rs/docs sdk/py/docs sdk/ts/docs sdk/experimental/php/docs README.md'
           fail: false
       - name: Fail on broken internal links
         if: ${{ !cancelled() }}
