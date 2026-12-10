@@ -28,6 +28,50 @@
 //! role. Pinned by `contracts/bus-v1/streams/wire/plain_ack.jsonl` and
 //! `contracts/bus-v1/cloudevents`.
 //!
+//! # Streams
+//!
+//! An adapter whose bus can report accepted events in order
+//! ([`Adapter::observe_published`](crate::bus::Adapter::observe_published);
+//! every bus this crate builds) logs each event it forwards in a ring
+//! ([`NetworkOptions::stream_log`]) and speaks stream links as a dialer,
+//! with an authenticator, to an acceptor that does:
+//!
+//! - **resume**: the dialer keeps its position per address
+//!   ([`NetworkAdapter::position`]) and asks the acceptor to replay from
+//!   it after a reconnect, so a dropped link loses nothing and repeats
+//!   nothing. When that is impossible (the log evicted the events, the
+//!   acceptor restarted, the position is ahead) the acceptor resets, and
+//!   the adapter publishes `kit.runtime.stream.invalidated` with the
+//!   reason: mark every view fed by that peer stale and refetch.
+//!   [`NetworkOptions::resume_from`] seeds a persisted position;
+//!   handlers read an event's position with
+//!   [`StreamPosition::from_context`](crate::bus::stream::StreamPosition::from_context).
+//! - **remote subscribe**: [`NetworkAdapter::subscribe`],
+//!   [`unsubscribe`](NetworkAdapter::unsubscribe) and
+//!   [`set_scope`](NetworkAdapter::set_scope) change what the acceptor
+//!   sends on a live link; the set survives reconnects.
+//!   [`NetworkOptions::subscribe`] and [`scope`](NetworkOptions::scope)
+//!   set it for the handshake.
+//! - **outbox**: [`NetworkOptions::outbox`] keeps events published while
+//!   an address is down and sends them, in order, when it is back; the log
+//!   size bounds it and the oldest are dropped first and counted
+//!   ([`NetworkAdapter::outbox_dropped`]).
+//! - **liveness**: a stream link that hears nothing for three heartbeat
+//!   intervals is closed (`kit.runtime.link.disconnected`, `code`
+//!   `timeout`) and redialed.
+//!
+//! The rules are the I/O-free core in [`crate::bus::stream`]; this module
+//! moves the bytes, so a browser transport can reuse the core. A bus
+//! without the publish hook gets no streams: its caps say so and it
+//! forwards through an async subscriber, unordered, as Go does.
+//!
+//! This adapter's own acceptor serves links without streams (it answers
+//! a stream-capable dialer's caps with an ack that names no stream, and
+//! the dialer reads the link as a legacy one); it has no per-link log,
+//! subscriptions or resume. Go's `WithLog`, `WithHeartbeat`,
+//! `WithSubscribeAuthorizer`, `WithLinkFilter` and acknowledged
+//! publishes are acceptor-side or ack features and are not ported.
+//!
 //! # Behaviour, as in Go
 //!
 //! - Connect checks the context's [`NetPolicy`](crate::netpolicy::NetPolicy)
@@ -47,10 +91,12 @@
 //!   forwarded: `kit.runtime.link.connected` (`peer`, `stream` empty,
 //!   `resume` `unsupported`, `format` the negotiated one) when an outbound link comes
 //!   up, `kit.runtime.link.disconnected` (`peer`, `final`, `code` when
-//!   known: `auth`, `timeout`) when one goes down or a handshake is
-//!   refused (once per change of code), and
-//!   `kit.runtime.stream.invalidated` (`reason` `unsupported`) when a link
-//!   comes back: events may have gone by while it was down.
+//!   known: `auth`, `timeout`, `protocol`, or the acceptor's session
+//!   error code) when one goes down or a handshake is refused (once per
+//!   change of code), and `kit.runtime.stream.invalidated` when events
+//!   may have gone by while the link was down (`reason` `unsupported`
+//!   on a link without positions; on a stream link the reason the
+//!   acceptor gave).
 //! - Errors no caller can receive (a reconnect's refused handshake) go to
 //!   [`NetworkOptions::error_func`].
 //! - Relay never sends an event back on the link it arrived on; a frame
@@ -70,8 +116,9 @@
 //!   transport); [`NetworkOptions::tls_config`] takes a rustls config,
 //!   which Android needs. Feature `bus-network-webpki-roots` adds
 //!   Mozilla's roots to the defaults.
-//! - Not yet ported: streams (resume, subscriptions, outbox, positions)
-//!   and binary CloudEvents data inbound.
+//! - Not yet ported: binary CloudEvents data inbound, a stream
+//!   acceptor and acknowledged publishes (see Streams), the browser
+//!   transport.
 //!   Inbound frames on the adapter's own topics are dropped, as Go does.
 
 mod accept;
@@ -84,10 +131,13 @@ mod ctx;
 mod error;
 mod filter;
 mod options;
+mod outbox;
 mod reconnect;
 mod relay;
+mod resume;
 mod runtime;
 mod session;
+mod subscribe;
 mod sync;
 mod upgrade;
 mod wire;

@@ -173,15 +173,15 @@ fn dialer_times_out_a_silent_acceptor() {
     let frames = rx.recv_timeout(Duration::from_secs(10)).unwrap();
     assert_eq!(frames.len(), 2, "{frames:?}");
     assert_eq!(frames[1], r#"close Some((1008, "auth ack timeout"))"#);
-    // The first frame carries the token and this side's caps: it decodes
-    // both frame formats and takes no stream link.
+    // The first frame carries the token, this side's caps (both frame
+    // formats, stream links) and its origin.
     let hello: serde_json::Value = serde_json::from_str(&frames[0]).unwrap();
     assert_eq!(hello["auth"], "tok");
     assert_eq!(
         hello["caps"]["frames"],
         serde_json::json!(["kit", "cloudevents"])
     );
-    assert_eq!(hello["caps"]["streams"], 0);
+    assert_eq!(hello["caps"]["streams"], 1);
     assert_eq!(hello["origin"], b.origin_id());
     assert_eq!(
         b.link_state(&format!("ws://{addr}/")).map(|s| s.code),

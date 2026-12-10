@@ -40,7 +40,8 @@ In scope:
 - retry and backoff
 - netpolicy core, without `reqwest`
 - CloudEvents shaping
-- stream semantics: remote subscribe, resume offsets, offline buffering
+- stream semantics, dialer side: remote subscribe, resume offsets, the
+  outbox, the heartbeat watchdog
 - acknowledged publishes, dialer side: `caps.acks`, the `puback` frame,
   the ack tracker and the rewind on reconnect. The acceptor side
   (pubacks, the dedupe memory and its principal bound) waits for a
@@ -136,18 +137,23 @@ task on its own executor. A tokio adapter can follow behind a feature.
 
 ## Network adapter
 
-`bus::network` (feature `bus-network`) ports Go's `NetworkAdapter` on
-links without streams; Go peers that speak streams fall back to that
-link with a Rust peer, in either role.
+`bus::network` (feature `bus-network`) ports Go's `NetworkAdapter`:
+links without streams in either role, and stream links as a dialer
+(resume, remote subscribe, outbox). Its acceptor serves links without
+streams; Go peers that speak streams fall back to that when they dial a
+Rust peer.
 
 - One process-wide current-thread tokio runtime on a dedicated thread
   carries every adapter's sockets. Blocking methods hand work to it and
   wait, so they panic when called on it; `_async` variants serve async
   callers. Inbound publishes, authenticators and the error callback run
   on tokio's blocking pool, never on the socket thread.
-- Outbound forwarding is the async `#` subscriber, as in Go before
-  streams. The stream port replaces it with a log append and a writer
-  per link, behind the same public API.
+- Outbound links are fed from a send log: the bus's publish observer
+  (`Adapter::observe_published`, Go's `PublishObserver`) appends each
+  accepted event in publish order, and a writer task per link sends the
+  entries after the address's cursor. Accepted links are still fed by
+  the async `#` subscriber. A bus without the observer logs from that
+  subscriber, unordered, and advertises no streams.
 - TLS is rustls on ring with the platform's roots; Android callers pass
   a `rustls::ClientConfig` (or opt into Mozilla's roots), since rustls
   reads no root store there.

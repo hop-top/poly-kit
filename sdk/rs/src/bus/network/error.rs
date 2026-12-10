@@ -56,6 +56,14 @@ pub enum NetworkError {
     Protocol(ProtocolError),
     /// An outbound frame could not be encoded, so it was not sent.
     Encode(String),
+    /// A slow link skipped entries the log evicted before its writer
+    /// reached them. Reported to the error callback.
+    Skipped {
+        /// The link's address, without credentials.
+        addr: String,
+        /// How many entries.
+        count: u64,
+    },
     /// A failed handshake as the error callback reports it: Go's
     /// `bus: handshake with <addr>: <err>`, the address without its
     /// userinfo, query and fragment. The predicates look through it.
@@ -133,6 +141,9 @@ impl fmt::Display for NetworkError {
             NetworkError::Session(e) => e.fmt(f),
             NetworkError::Protocol(e) => e.fmt(f),
             NetworkError::Encode(m) => f.write_str(m),
+            NetworkError::Skipped { addr, count } => {
+                write!(f, "bus: link {addr} skipped {count} evicted entries")
+            }
             NetworkError::Context(e) => write!(f, "{e}"),
             NetworkError::Handshake { addr, source } => {
                 write!(f, "bus: handshake with {addr}: {source}")

@@ -6,9 +6,9 @@
 //! published on the acceptor's bus. Strict: unknown fields and files
 //! without a runner fail.
 //!
-//! This adapter speaks links without streams, so it replays the
-//! transcript of that link; the stream transcripts are listed with the
-//! reason they wait.
+//! This adapter's acceptor speaks links without streams, so it replays
+//! the transcript of that link; the stream transcripts are listed with
+//! the reason they wait.
 
 #![cfg(feature = "bus-network")]
 
@@ -33,7 +33,7 @@ enum Runner {
 
 fn runner(name: &str) -> Option<Runner> {
     const STREAMS: &str =
-        "needs a stream acceptor (resume, subscriptions); bus streams are not ported";
+        "needs a stream acceptor (resume, subscriptions), which this crate does not port; the dialer side runs in bus_network_streams.rs and bus_network_crosslang.rs";
     match name {
         "plain_ack.jsonl" => Some(Runner::Replay),
         "replay.jsonl" | "reset_ack.jsonl" | "subscribe.jsonl" => Some(Runner::Waits(STREAMS)),
@@ -177,7 +177,7 @@ where
 
 /// The same transcript from the dialer's side: a scripted acceptor plays
 /// the `recv` frames to a Rust dialer (with `OpenAuth`), checks the
-/// dialer's `send` frames (it adds its caps and origin to the auth
+/// dialer's `send` frames (it adds its caps, origin and an empty session to the auth
 /// frame), and the dialer's bus gets each event.
 #[test]
 fn plain_ack_transcript_dialer_side() {
@@ -218,6 +218,10 @@ fn plain_ack_transcript_dialer_side() {
                     if want.get("auth").is_some() {
                         let o = got.as_object_mut().unwrap();
                         assert!(o.remove("caps").is_some() && o.remove("origin").is_some());
+                        // A session with nothing to resume or subscribe.
+                        if let Some(sess) = o.remove("session") {
+                            assert_eq!(sess, serde_json::json!({}));
+                        }
                     }
                     assert_eq!(got, want);
                 } else if let Some(frame) = st.recv {

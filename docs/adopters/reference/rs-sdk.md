@@ -1299,8 +1299,24 @@ net.connect(&Context::background(), "ws://hub:8080/bus")?; // or dial one
   caps list them (kit frames to the rest); inbound frames are read in
   either format. The dialer's auth frame carries its caps, and an
   acceptor answers a dialer that sent caps with an extended ack.
-- Not yet ported: stream semantics (remote subscribe, resume, outbox)
-  and the browser transport.
+- **Streams, dialer side.** With an authenticator, a dialer sends its
+  caps and session in the handshake. Against an acceptor that speaks
+  streams (a Go hub), `NetworkAdapter::position` is the last offset
+  handled from that peer, a dropped link resumes from it without gaps
+  or repeats, and when that is impossible
+  `kit.runtime.stream.invalidated` says why (mark the views stale and
+  refetch). `subscribe`, `unsubscribe` and `set_scope` (and `_async`
+  twins) change what the acceptor sends on a live link;
+  `NetworkOptions::outbox` keeps events published while an address is
+  down and sends them in order on reconnect (`stream_log` bounds it,
+  `outbox_dropped` counts the dropped). A bus that cannot report
+  publishes in order (a custom `Adapter` without `observe_published`)
+  gets no streams. A sync handler fed by a link must pass its own
+  context to `subscribe`: asking the same address with a fresh one
+  waits for a reply only the link's reader could read.
+- Not yet ported: a stream acceptor (this adapter's acceptor serves
+  links without streams), acknowledged publishes and the browser
+  transport.
 
 ### Not ported
 

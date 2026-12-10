@@ -13,6 +13,7 @@ use super::error::NetworkError;
 use super::filter::TopicFilter;
 use super::options::ErrorFunc;
 pub use super::options::NetworkOptions;
+use super::outbox::CountFunc;
 use super::runtime::{self, TokioSpawn};
 use super::sync::{Signal, WaitGroup};
 use crate::bus::adapter::{async_handler, Adapter};
@@ -20,7 +21,10 @@ use crate::bus::cloudevents::FrameFormat;
 use crate::bus::context::Context;
 use crate::bus::event::Event;
 use crate::bus::mem::SubscriptionId;
-use crate::bus::stream::{LinkState, NETWORK_EVENT_SOURCE, TOPIC_LINK_DISCONNECTED};
+use crate::bus::stream::{
+    DeliveryMarker, LinkState, RingLog, Scope, StreamClient, StreamPosition, NETWORK_EVENT_SOURCE,
+    TOPIC_LINK_DISCONNECTED,
+};
 use crate::netpolicy::NetPolicy;
 use crate::util::retry::RetryConfig;
 
@@ -53,17 +57,26 @@ pub(crate) struct State {
 }
 
 /// What the adapter keeps for an outbound address across reconnects: Go's
-/// `peerState`, without the stream cursors.
-#[derive(Clone, Debug, Default)]
+/// `peerState`. The stream core's client holds the position, the
+/// subscription set, the outbox cursor and the link state; the adapter
+/// adds the redial's memory of short-lived links.
 pub(crate) struct Peer {
-    pub(crate) state: LinkState,
-    /// Has connected at least once: a later link up is a reconnect.
-    pub(crate) connected_once: bool,
+    pub(crate) client: StreamClient,
     /// When the current or last link came up.
     pub(crate) up_at: Option<std::time::Instant>,
     /// Consecutive links shorter than the stability window: where the
     /// redial's backoff starts.
     pub(crate) flaps: u32,
+}
+
+impl Peer {
+    pub(crate) fn new(client: StreamClient) -> Self {
+        Peer {
+            client,
+            up_at: None,
+            flaps: 0,
+        }
+    }
 }
 
 /// A test seam: fails a forward write when it returns `true`.
@@ -81,6 +94,25 @@ pub(crate) struct Inner {
     /// The configured outbound frame format; each link sends the one its
     /// handshake negotiated.
     pub(crate) frames: FrameFormat,
+    /// The bus reports accepted events in order: the adapter speaks
+    /// streams. Without it forwarding is unordered and no stream is
+    /// advertised.
+    pub(crate) ordered: bool,
+    /// Keep events published while an outbound address is down.
+    pub(crate) outbox: bool,
+    pub(crate) max_subscriptions: usize,
+    /// Patterns each dialer asks for in its handshake.
+    pub(crate) subscribe: Option<Vec<String>>,
+    pub(crate) scope: Option<Scope>,
+    /// Persisted positions, by address.
+    pub(crate) seeds: HashMap<String, StreamPosition>,
+    pub(crate) on_outbox_drop: Option<CountFunc>,
+    pub(crate) on_skip: Option<CountFunc>,
+    /// Every event the adapter forwards, in publish order.
+    pub(super) log: Mutex<RingLog>,
+    /// The log's head, for the writers to wait on.
+    pub(crate) log_head: tokio::sync::watch::Sender<u64>,
+    observer: Mutex<Option<SubscriptionId>>,
     state: Mutex<State>,
     pub(crate) closed: AtomicBool,
     /// Fired by close: stops listeners and reconnect loops.
@@ -146,6 +178,26 @@ impl Inner {
         if let Some(f) = self.on_error.clone() {
             let _ = tokio::task::spawn_blocking(move || f(&err)).await;
         }
+    }
+
+    /// Publishes one of the adapter's events delivered by the link to
+    /// `addr`: the delivering context carries the link's marker, so a
+    /// sync handler's request to that address fails instead of waiting
+    /// for a reply only the link's reader could read. Go's
+    /// `publishLocal` with `from`.
+    pub(crate) async fn publish_from(&self, addr: &str, topic: &str, payload: serde_json::Value) {
+        let event = Event::new(topic, NETWORK_EVENT_SOURCE, payload);
+        let ctx = Context::background()
+            .with_value(NetworkOrigin {
+                origin: self.origin_id.clone(),
+                via: 0,
+            })
+            .with_value(DeliveryMarker(addr.to_string()));
+        let bus = Arc::clone(&self.bus);
+        let _ = tokio::task::spawn_blocking(move || {
+            let _ = bus.publish(&ctx, &event);
+        })
+        .await;
     }
 
     /// Records a policy seen on a connect. Sticky: once a run is
@@ -226,6 +278,16 @@ impl NetworkAdapter {
             reconnect.base_delay = base;
             reconnect.max_delay = cap;
         }
+        // The publish observer reaches the adapter through a cell filled
+        // once it exists; an event published in between is not logged.
+        let cell: Arc<std::sync::OnceLock<std::sync::Weak<Inner>>> = Arc::default();
+        let c = Arc::clone(&cell);
+        let observer = bus.observe_published(Arc::new(move |ctx, e| {
+            if let Some(inner) = c.get().and_then(std::sync::Weak::upgrade) {
+                inner.on_published(ctx, e);
+            }
+        }));
+        let log = RingLog::new(super::resume::new_stream_id(), opts.log_size);
         let inner = Arc::new(Inner {
             bus,
             origin_id: opts.origin_id.unwrap_or_else(random_id),
@@ -236,6 +298,17 @@ impl NetworkAdapter {
             on_error: opts.on_error,
             tls: opts.tls,
             frames: opts.frames,
+            ordered: observer.is_some(),
+            outbox: opts.outbox,
+            max_subscriptions: opts.max_subscriptions,
+            subscribe: opts.subscribe,
+            scope: opts.scope,
+            seeds: opts.seeds,
+            on_outbox_drop: opts.on_outbox_drop,
+            on_skip: opts.on_skip,
+            log: Mutex::new(log),
+            log_head: tokio::sync::watch::channel(0).0,
+            observer: Mutex::new(observer),
             state: Mutex::new(State::default()),
             closed: AtomicBool::new(false),
             closing: Signal::default(),
@@ -251,6 +324,9 @@ impl NetworkAdapter {
             #[cfg(test)]
             wakes_sent: std::sync::atomic::AtomicUsize::new(0),
         });
+        let _ = cell.set(Arc::downgrade(&inner));
+        // Accepted links are fed here, as before; without the publish
+        // hook this also logs, unordered, for the outbound ones.
         let weak = Arc::downgrade(&inner);
         let id = inner.bus.subscribe_async(
             "#",
@@ -279,7 +355,11 @@ impl NetworkAdapter {
     /// Only `connected` and, after a refused handshake, `code` (`auth`
     /// or `timeout`) are set on these links.
     pub fn link_state(&self, addr: &str) -> Option<LinkState> {
-        self.0.state().peers.get(addr).map(|p| p.state.clone())
+        self.0
+            .state()
+            .peers
+            .get(addr)
+            .map(|p| p.client.link_state().clone())
     }
 
     /// Dials `addr` and registers it as an outbound peer: Go's `Connect`.
@@ -402,7 +482,11 @@ impl fmt::Debug for NetworkAdapter {
 impl Inner {
     /// Registers `addr` as an outbound peer: Go's `peerFor`.
     pub(crate) fn register(&self, addr: &str) {
-        self.state().peers.entry(addr.to_string()).or_default();
+        let mut st = self.state();
+        if !st.peers.contains_key(addr) {
+            let peer = Peer::new(self.new_client(addr));
+            st.peers.insert(addr.to_string(), peer);
+        }
     }
 
     /// Forgets `addr` and closes its link; returns the link to wait on.
@@ -423,11 +507,9 @@ impl Inner {
         if self.closed.swap(true, Ordering::SeqCst) {
             return false;
         }
-        if let Some(id) = self
-            .sub
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
+        for id in [&self.sub, &self.observer]
+            .into_iter()
+            .filter_map(|m| m.lock().unwrap_or_else(PoisonError::into_inner).take())
         {
             self.bus.unsubscribe(id);
         }

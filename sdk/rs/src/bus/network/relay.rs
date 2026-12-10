@@ -14,7 +14,9 @@ use super::wire::{decode_event, encode_event};
 use crate::bus::cloudevents::FrameFormat;
 use crate::bus::context::Context;
 use crate::bus::event::Event;
-use crate::bus::stream::is_reserved_topic;
+use crate::bus::stream::{
+    decode_event_frame, is_reserved_topic, Delivery, DeliveryMarker, Inbound, LinkFailure,
+};
 
 impl Inner {
     /// The async `#` subscriber: forwards an accepted event to the peers.
@@ -23,17 +25,17 @@ impl Inner {
     /// the adapter injected from the network go out only in relay mode,
     /// keeping the origin of the adapter that first published them, and
     /// never to the peer with that origin. The filter applies to both.
+    ///
+    /// This feeds the accepted links. Outbound links are fed from the
+    /// send log by their writers (see `outbox`); a bus that cannot report
+    /// publishes in order has no ordered log, so this appends to it, in
+    /// whatever order the tasks run.
     pub(crate) async fn observe(&self, ctx: Context, e: Event) {
-        if self.closed.load(Ordering::SeqCst) || is_reserved_topic(e.topic.as_str()) {
+        let Some((origin, via)) = self.route(&ctx, &e) else {
             return;
-        }
-        let (origin, via) = match ctx.value::<NetworkOrigin>() {
-            Some(n) if self.relay => (n.origin.clone(), Some(n.via)),
-            Some(_) => return,
-            None => (self.origin_id.clone(), None),
         };
-        if !self.filter.matches(e.topic.as_str()) {
-            return;
+        if !self.ordered {
+            self.append(e.clone(), origin.clone(), via, false);
         }
         let links: Vec<Arc<Link>> = self
             .state()
@@ -41,7 +43,7 @@ impl Inner {
             .values()
             .filter(|l| {
                 let peer = l.peer_origin();
-                Some(l.id) != via && (peer.is_empty() || peer != origin)
+                !l.outbound && l.id != via && (peer.is_empty() || peer != origin)
             })
             .cloned()
             .collect();
@@ -104,7 +106,17 @@ impl Inner {
                 r = read_next(&mut source) => r,
             };
             match read {
-                Read::Data(d) => self.on_frame(&link, &d).await,
+                Read::Data(d) => {
+                    let live = if link.outbound {
+                        self.on_outbound_frame(&link, &d).await
+                    } else {
+                        self.on_frame(&link, &d).await;
+                        true
+                    };
+                    if !live {
+                        break;
+                    }
+                }
                 Read::Closed(_) => break,
                 Read::Failed(e) => {
                     if is_capacity(&e) {
@@ -120,8 +132,13 @@ impl Inner {
         link.mark_down();
         drop(source);
         link.release().await;
+        if link.outbound {
+            // The writer stops with the link; its pending requests fail.
+            link.wdone.wait().await;
+            link.fail_pending();
+        }
         // Go's linkDown: an address disconnect forgot is final.
-        let is_final = {
+        let down = {
             let mut st = self.state();
             if st
                 .conns
@@ -133,7 +150,6 @@ impl Inner {
             let window = self.stable_after();
             match st.peers.get_mut(&link.addr) {
                 Some(p) if link.outbound => {
-                    p.state.connected = false;
                     // A link shorter than the stability window counts as
                     // a failed attempt: the redial backs off further.
                     if p.up_at.is_some_and(|t| t.elapsed() < window) {
@@ -141,19 +157,108 @@ impl Inner {
                     } else {
                         p.flaps = 0;
                     }
-                    p.state.is_final
+                    p.client.link_down()
                 }
-                _ => true,
+                _ => None,
             }
         };
         if link.outbound && !self.closed.load(Ordering::SeqCst) {
-            self.publish_disconnected(&link.addr, is_final, "").await;
-            if !is_final {
-                self.go_reconnect_after_drop(&link.addr);
+            match down {
+                Some(d) => {
+                    let n = &d.disconnected;
+                    self.publish_disconnected(&link.addr, n.is_final, &n.code)
+                        .await;
+                    if d.reconnect {
+                        self.go_reconnect_after_drop(&link.addr);
+                    }
+                }
+                // The address was forgotten while the link was up.
+                None => self.publish_disconnected(&link.addr, true, "").await,
             }
         }
         link.done.fire();
         self.tasks.done();
+    }
+
+    /// One frame of an outbound link, through the stream core: control
+    /// frames settle requests, move the position or report a gap; event
+    /// frames are delivered once, in offset order, with their position.
+    /// False once the link must close (a protocol error).
+    async fn on_outbound_frame(self: &Arc<Self>, link: &Arc<Link>, data: &[u8]) -> bool {
+        let inbound = self
+            .state()
+            .peers
+            .get_mut(&link.addr)
+            .map(|p| p.client.on_frame(data));
+        let inbound = match inbound {
+            None => return true,
+            Some(Ok(i)) => i,
+            Some(Err(f)) => return self.protocol_error(link, f).await,
+        };
+        match inbound {
+            Inbound::Ignored | Inbound::Position | Inbound::Acked(_) => true,
+            Inbound::Reply { id, result } => {
+                link.settle(&id, result);
+                true
+            }
+            Inbound::Invalidated(gap) => {
+                self.invalidate(&link.addr, &gap).await;
+                true
+            }
+            Inbound::Event(frame) => {
+                // An unusable frame is dropped, the link kept.
+                let Ok(decoded) = decode_event_frame(data, false) else {
+                    return true;
+                };
+                let (event, origin) = (decoded.frame.event, decoded.frame.origin);
+                if !origin.is_empty() {
+                    link.learn_origin(&origin);
+                }
+                let decision = self.state().peers.get_mut(&link.addr).map(|p| {
+                    p.client
+                        .on_event(frame.offset_member(), &origin, event.topic.as_str())
+                });
+                let position = match decision {
+                    None | Some(Ok(Delivery::Drop)) => return true,
+                    Some(Ok(Delivery::Deliver(p))) => p,
+                    Some(Err(f)) => return self.protocol_error(link, f).await,
+                };
+                // A frame without an origin would slip past every loop
+                // check: stamp it with the link's origin, else this
+                // adapter's own, as Go does.
+                let origin = if origin.is_empty() {
+                    Some(link.peer_origin())
+                        .filter(|o| !o.is_empty())
+                        .unwrap_or_else(|| self.origin_id.clone())
+                } else {
+                    origin
+                };
+                let mut ctx = link
+                    .ctx
+                    .with_value(NetworkOrigin {
+                        origin,
+                        via: link.id,
+                    })
+                    .with_value(DeliveryMarker(link.addr.clone()));
+                if let Some(p) = position {
+                    ctx = ctx.with_value(p);
+                }
+                let bus = Arc::clone(&self.bus);
+                let _ = tokio::task::spawn_blocking(move || {
+                    let _ = bus.publish(&ctx, &event);
+                })
+                .await;
+                true
+            }
+        }
+    }
+
+    /// A live link broke the stream protocol: reported, closed with 1002;
+    /// the dialer reconnects and resumes.
+    async fn protocol_error(&self, link: &Link, f: LinkFailure) -> bool {
+        self.report_err(NetworkError::Protocol(f.error)).await;
+        link.close(f.close.status, f.close.reason);
+        false
     }
 
     /// Injects one inbound frame: learns the peer's origin, drops frames

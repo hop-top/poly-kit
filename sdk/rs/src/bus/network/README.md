@@ -18,6 +18,7 @@ offline marker is `hop_top_kit::netpolicy`.
 - you want CloudEvents frames on the wire (wire v2) → `NetworkOptions::frames(FrameFormat::CloudEvents)`; peers that do not advertise it keep getting kit frames
 - you run your own tokio runtime → `TokioSpawn` is the `Spawn` for `subscribe_async`
 - you dial `wss://` on Android, or trust your own CA → `NetworkOptions::tls_config(Arc<rustls::ClientConfig>)`
+- a dialer must resume after a drop, subscribe remotely or keep events while the peer is down → give it an authenticator, then `NetworkOptions::outbox`, `NetworkAdapter::subscribe`, `NetworkAdapter::position` (module docs, Streams)
 - you watch links come and go → subscribe `kit.runtime.link.#`; unreturned errors → `NetworkOptions::error_func`
 
 ## Quick start
@@ -54,14 +55,22 @@ bus_a.publish(&Event::new("crm.sales.deal.created", "crm", json!({"id": 1})))?; 
 - Relay skips the arrival link; empty origins take the link's; a duplicate inbound address gets 1000.
 - TLS: platform roots by default (none on Android: pass `tls_config`); `bus-network-webpki-roots` adds
   Mozilla's.
-- Not yet ported: streams, binary CloudEvents data, the browser transport.
-- Parity: Go's network tests ported by name in `tests/bus_network*.rs`; Go and Rust peers mixed in
-  `tests/bus_network_crosslang.rs` (`make test-parity-bus-network`).
+- Streams, dialer side: with an authenticator the dialer sends its caps, subscription set, scope and resume
+  request in the handshake; a stream link carries offsets, position frames and heartbeats, and the adapter
+  resumes from its position after a reconnect, publishing `kit.runtime.stream.invalidated` when it cannot.
+  `NetworkOptions::outbox` keeps events while an address is down. The decisions are
+  [`bus::stream`](../stream/README.md); `outbox.rs`, `resume.rs` and `subscribe.rs` move the bytes.
+- Not yet ported: a stream acceptor (this adapter's acceptor serves links without streams), acknowledged
+  publishes, binary CloudEvents data, the browser transport.
+- Parity: Go's network tests ported by name in `tests/bus_network*.rs`, the stream ones
+  (`tests/bus_network_streams.rs`) against a scripted stream acceptor; Go and Rust peers mixed, a Go hub
+  killed and its link dropped under a Rust client, in `tests/bus_network_crosslang.rs`
+  (`make test-parity-bus-network`).
 
 ## Neighbours
 
 - `hop_top_kit::bus` (src/bus/): the bus this adapter bridges; `DynBus` composes it
-- `hop_top_kit::bus::stream` (src/bus/stream/): the I/O-free stream core this transport will drive
+- `hop_top_kit::bus::stream` (src/bus/stream/): the I/O-free stream core this transport drives
 - `hop_top_kit::netpolicy` (src/netpolicy/): the offline policy `connect` enforces
 
 ## See also

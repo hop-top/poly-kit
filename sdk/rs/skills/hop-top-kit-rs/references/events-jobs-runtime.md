@@ -14,7 +14,7 @@ a tool notifies or records usage. Long form: Rust SDK reference (`docs/adopters/
 
 Gaps taken from the parity page:
 
-- Event bus: no SQLite adapter, no remote streams, no outbound CloudEvents.
+- Event bus: no SQLite adapter, no stream acceptor or acknowledged publishes (dialer streams: resume, remote subscribe, outbox, CloudEvents frames: yes).
 - Domain building blocks: the state machine only, no other building block.
 - Entity sync: no durable cursor, no `BusPublisher`, no SQLite repository.
 - Notifications and telemetry have modules but nothing pins them to Go: test
