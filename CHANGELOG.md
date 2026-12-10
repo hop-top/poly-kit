@@ -1,5 +1,80 @@
 # Changelog
 
+## [0.5.0-beta.21](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.20...kit/v0.5.0-beta.21) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **uxp:** uxp run/resume --config is now --cli-config.
+* **init:** none for CLI usage (flag still accepted via root); FlagSet.DryRun and the init-local flag are removed.
+* **cli:** spec --format <adapter> is now --dialect <adapter>; uxp run/resume --format is now --output-format; conformance badge --output/-o is now --out.
+* **toolspec:** RegisterSpecCommand(root, version, opts...) is now RegisterSpecCommand(root, opts...); same for EmitManifest, BuildManifest, registerSpecCommand, buildManifest.
+* **init:** new repos start on next
+* **runtime/job:** job lifecycle topics renamed from job.<x> to kit.runtime.job.<x>; subscribers must update.
+* **policy:** KIT_POLICY_ROLE and USER no longer yield a principal unless the host passes WithEnvPrincipal; Principal gains Err field.
+
+### Features
+
+* **cli:** guard unrendered stdout under structured --format ([0525791](https://github.com/hop-top/poly-kit/commit/0525791f79a958845d3c60c8422534752dd11bb9))
+* **config:** add monotonic config cascade lattice package ([165d786](https://github.com/hop-top/poly-kit/commit/165d786cad1ff34eed7b40c518b0929a2d30604f))
+* **conformance:** closed-world JSON assertions ([a8f9bc9](https://github.com/hop-top/poly-kit/commit/a8f9bc949cdc84e8f54ce641f643d58ccab8d9e3))
+* **conformance:** keyed prompt answers in harness ([355a6e6](https://github.com/hop-top/poly-kit/commit/355a6e63a9696809547253f33cc1bef3cd68a71a))
+* **init:** apply org branch rulesets after push, drop local policy ([54f17a0](https://github.com/hop-top/poly-kit/commit/54f17a08f9ce1de660a22d5ce7d5fb4f64534bc6))
+* **init:** new repos start on next ([98bd82b](https://github.com/hop-top/poly-kit/commit/98bd82baf4e178c0ade54aa20cfde22ebc24d6b4))
+* **kit:** template command generates an annotated Go command file ([efa5ea1](https://github.com/hop-top/poly-kit/commit/efa5ea1c6361010c9c842c2e4bea08d2c694e322))
+* **report:** non-fatal error reporting hook with harness assertions ([aa68ef2](https://github.com/hop-top/poly-kit/commit/aa68ef299f3dead5fd8ab0fce9f335e9420b4968))
+* **rs:** bus network streams, dialer side ([51efeb9](https://github.com/hop-top/poly-kit/commit/51efeb98803b5a17d0fde48c6c3a91e7b5001417))
+* **rs:** CliResultExt + cli_error_map for adopter errors ([8514237](https://github.com/hop-top/poly-kit/commit/8514237f245d216d5a2a8b20a16dc9ae14f9c60e))
+* **rs:** cloudevents wire v2 on the bus network adapter ([f57551b](https://github.com/hop-top/poly-kit/commit/f57551b18eae529ad9f90df42bf863ab30809a2a))
+* **rs:** in-process cli::testing helper with outcome assertions ([c87ab92](https://github.com/hop-top/poly-kit/commit/c87ab9214b500dc93fe1e5aede92ee825176bbbd))
+* **rs:** typed flag and positional access on Invocation ([6cc79d6](https://github.com/hop-top/poly-kit/commit/6cc79d6ba0c1a011bb190b25928976355aa79876))
+* **runtime/job:** rename job.* topics to four-segment form ([b26f3e8](https://github.com/hop-top/poly-kit/commit/b26f3e8ebe4ea884cf17fb41a12d698be7c9b1b5))
+* **skills:** map installed kit version to its release tag ([b87eb20](https://github.com/hop-top/poly-kit/commit/b87eb20630234aeec17b2a4ac0dfb1fa47f2a048))
+* **toolspec:** kit owns the spec manifest schema version ([5ba245b](https://github.com/hop-top/poly-kit/commit/5ba245b6366dd7fa25ee3d16817aa88bb321022d))
+
+
+### Bug Fixes
+
+* **bus:** bound TeeBus sink delivery with per-sink queues ([b3d35f5](https://github.com/hop-top/poly-kit/commit/b3d35f5957c871f03b9655ec0409afafee2a4dd2))
+* **ci:** scope tests by what they read, not what they link ([760fb01](https://github.com/hop-top/poly-kit/commit/760fb01250ac17f7ec7509e895a7995911b657fa))
+* **ci:** sdk/rs extra-files declared twice; guard duplicate json keys ([c77787f](https://github.com/hop-top/poly-kit/commit/c77787f9740fde8eb88dffd75c5e28ae39d71e22))
+* **cli:** alias add/delete keep the pinned entry shape ([ec15677](https://github.com/hop-top/poly-kit/commit/ec156770434fcf7bed34d621b1171e986d42b3dc))
+* **cli:** alias add/delete render an action field ([95e40e2](https://github.com/hop-top/poly-kit/commit/95e40e25392ebb3c6838ca18f6d0136bc7e814c3))
+* **cli:** conformance verify-toolspec uses the root output flags ([eea8f49](https://github.com/hop-top/poly-kit/commit/eea8f490595fb50630276b2ca3fae8efdcd36c16))
+* **cli:** kit write verbs and listings honor --format ([e381113](https://github.com/hop-top/poly-kit/commit/e381113bcd8d21161e95f9e6b22ca34cc2fc0d85))
+* **cli:** no command redefines the global --format ([2e966d0](https://github.com/hop-top/poly-kit/commit/2e966d010459ad94eaba960417d585408cdde615))
+* **cli:** refuse unregistered --format value as usage error ([ac32848](https://github.com/hop-top/poly-kit/commit/ac328480d4ea06327b485d3d6809545b440ec6e2))
+* **cli:** render config paths and fixture show through the output renderer ([c41468d](https://github.com/hop-top/poly-kit/commit/c41468d01387311af032ca23379d2bc7a2ec5b58))
+* **cli:** replay keeps failure exit code; reused key with other args conflicts ([da2e746](https://github.com/hop-top/poly-kit/commit/da2e746ac71cf19f94c75b0a2e2b4bf637acb562))
+* **cli:** resolve --format via ActiveFormat in scope, breaker, stage ([d759a47](https://github.com/hop-top/poly-kit/commit/d759a47806de51f7e0a42c7460bbfbc04e8bfbfa))
+* **cli:** resolve version from build info when not stamped ([2b8b204](https://github.com/hop-top/poly-kit/commit/2b8b2046d02597bbb61671165a3d3fe9e0cc0637))
+* **cli:** skip root format check for commands owning --format ([46440c0](https://github.com/hop-top/poly-kit/commit/46440c0671afbd330cd3d58d9fb64f5c2a822a25))
+* **deps:** bump minimatch to 11.0.10; drop unused osv ignore ([ba709e9](https://github.com/hop-top/poly-kit/commit/ba709e9f416564e58ebbdb97cf688e3a7b8ebd7a))
+* **examples:** keep spaced go version in step with the other ports ([d406da3](https://github.com/hop-top/poly-kit/commit/d406da3d27a3f819696eae2fd84b2bf96de0f52d))
+* **examples:** report module version for unstamped builds ([bbb001f](https://github.com/hop-top/poly-kit/commit/bbb001f58bbff04f2a60242e92e359fa00a3fe90))
+* **init:** augment reads module path from go.mod ([13fc23e](https://github.com/hop-top/poly-kit/commit/13fc23ea7d8d371b0587af1d72c59867677b8f9c))
+* **init:** leave marker-less devcontainer.json untouched ([b671105](https://github.com/hop-top/poly-kit/commit/b671105b52ea4500a676d6ebaebaa5e99e860dd7))
+* **init:** never shrink existing managed mise.toml langs ([1dff0df](https://github.com/hop-top/poly-kit/commit/1dff0dfdd4f96bd2a7b4944c4448cdb692b3c2b3))
+* **init:** read the root --dry-run instead of declaring one ([4a8974b](https://github.com/hop-top/poly-kit/commit/4a8974bdfa5c795e9f105dd91f252cef9fea9f1a))
+* **init:** treat tlc already-initialized as noop in augment ([df595dc](https://github.com/hop-top/poly-kit/commit/df595dcc828b1784dbe7aab8977262dcd2b80811))
+* **job/durabletask:** claim atomic across processes ([885f0b0](https://github.com/hop-top/poly-kit/commit/885f0b048e85868030b6bf74f63e119979f60a16))
+* **notify:** apply ctx deadline to whole smtp conversation ([d7d550b](https://github.com/hop-top/poly-kit/commit/d7d550bd61dbded8c913b9decfc33727c6f93f9b))
+* **notify:** keep webhook url out of sink errors ([3241797](https://github.com/hop-top/poly-kit/commit/32417973baeaa57aaf74bba85256b3597ebb2949))
+* **policy:** enable CEL list extension ([20fc16f](https://github.com/hop-top/poly-kit/commit/20fc16f4308a16d2af226394296841432e50eca3))
+* **policy:** fail closed on env role and resolver errors ([2e8eadd](https://github.com/hop-top/poly-kit/commit/2e8eadd9e51d5e818c08212a766253e1738367d6))
+* **ps:** windows-aware IsAlive ([a546b0e](https://github.com/hop-top/poly-kit/commit/a546b0ee5c028cd72ae9ea258e8785dd839cc480))
+* **redact:** drop bare-hex sourcegraph form, add bearer header rule ([943ecda](https://github.com/hop-top/poly-kit/commit/943ecda36dab5b5db130bc6175dfaa55d52c97df))
+* **secret/openbao:** map KVv2 ErrSecretNotFound to secret.ErrNotFound ([28ffa4f](https://github.com/hop-top/poly-kit/commit/28ffa4f0dfed15f8cfc2f5e6b48a54cdfbd40357))
+* **serve:** forward document events to the /events hub ([2d95916](https://github.com/hop-top/poly-kit/commit/2d95916d73fa7657ee4a808d9be6a0e76e45e90a))
+* **skillsync:** follow releases in skills.json entry versions ([b8187e4](https://github.com/hop-top/poly-kit/commit/b8187e48e48bbcb105a1e93e06a955f05b4547a8))
+* **sqldb:** migrate every declared version, once across processes ([c12e0a4](https://github.com/hop-top/poly-kit/commit/c12e0a47af0f4f4ca3ac28bc691609aaf6449384))
+* **toolspec:** carry curation on the kit-manifest output ([703b486](https://github.com/hop-top/poly-kit/commit/703b486ba93131af0ef06832443a9740889c9739))
+* **toolspec:** keep schemaVersion parameter, ignored ([b2cf62f](https://github.com/hop-top/poly-kit/commit/b2cf62f24fad09acfb70f83b45f380373cc96d84))
+* **toolspec:** type RawJSON as embedded schema in spec output schema ([6afe688](https://github.com/hop-top/poly-kit/commit/6afe68809701cf82e8d6a51f83dc297791673388))
+* **upgrade:** match binary name when selecting release asset ([f446499](https://github.com/hop-top/poly-kit/commit/f4464991906b807adda9492c2ef40cca059589de))
+* **upgrade:** structured result for upgrade command under --format json|yaml ([efbe09b](https://github.com/hop-top/poly-kit/commit/efbe09b197d7c40ab55da2478681828a61a1fe20))
+* **uxp:** rename run/resume --config to --cli-config ([b0c484e](https://github.com/hop-top/poly-kit/commit/b0c484ef4fdba36dee862055a2e11f6e836817b1))
+
 ## [0.5.0-beta.20](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.19...kit/v0.5.0-beta.20) (2026-12-05)
 
 The hop-top team is happy to announce Kit 0.5.0-beta.20. This release includes maintenance release with bug fixes.
