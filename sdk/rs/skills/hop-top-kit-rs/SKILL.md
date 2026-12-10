@@ -68,7 +68,7 @@ you pass in (TLS is yours). Recount any feature with
 ## Smallest program
 
 [`cli-root.rs`](assets/snippets/cli-root/cli-root.rs): a kit root with a rendered list command. Test with
-`cargo test --features cli,config`; each feature alone: `scripts/check-rs-features.sh`.
+`cargo test --features cli,config`; each feature alone: `sdk/rs/scripts/check-rs-features.sh`.
 
 ## Traps
 
