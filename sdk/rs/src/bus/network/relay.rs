@@ -9,7 +9,9 @@ use futures_util::future::join_all;
 use super::adapter::{Inner, NetworkOrigin};
 use super::conn::{drain, is_capacity, read_next, too_big_reason, Link, Read, WsSource};
 use super::conn::{STATUS_GOING_AWAY, STATUS_TOO_BIG};
+use super::error::NetworkError;
 use super::wire::{decode_event, encode_event};
+use crate::bus::cloudevents::FrameFormat;
 use crate::bus::context::Context;
 use crate::bus::event::Event;
 use crate::bus::stream::is_reserved_topic;
@@ -33,7 +35,6 @@ impl Inner {
         if !self.filter.matches(e.topic.as_str()) {
             return;
         }
-        let frame = encode_event(&e, &origin);
         let links: Vec<Arc<Link>> = self
             .state()
             .conns
@@ -44,7 +45,26 @@ impl Inner {
             })
             .cloned()
             .collect();
-        join_all(links.iter().map(|l| self.forward(l, frame.clone()))).await;
+        // One encoding per negotiated format; a frame that cannot be
+        // encoded is reported and not sent, as in Go.
+        let mut frames: Vec<(FrameFormat, Option<String>)> = Vec::new();
+        let mut sends = Vec::new();
+        for l in &links {
+            if !frames.iter().any(|(f, _)| *f == l.format) {
+                let frame = match encode_event(l.format, &e, &origin) {
+                    Ok(frame) => Some(frame),
+                    Err(err) => {
+                        self.report_err(NetworkError::Encode(err.to_string())).await;
+                        None
+                    }
+                };
+                frames.push((l.format, frame));
+            }
+            if let Some((_, Some(frame))) = frames.iter().find(|(f, _)| *f == l.format) {
+                sends.push(self.forward(l, frame.clone()));
+            }
+        }
+        join_all(sends).await;
     }
 
     /// Writes one frame to `link`. The third failure in a row evicts the

@@ -1294,8 +1294,13 @@ net.connect(&Context::background(), "ws://hub:8080/bus")?; // or dial one
   axum handler. A second inbound link under an address already linked
   is refused with 1000 `duplicate`; behind a proxy, key links by the
   client's own address.
-- Not yet ported: stream semantics (remote subscribe, resume, outbox),
-  CloudEvents outbound frames, and the browser transport.
+- **Wire v2.** `NetworkOptions::frames(FrameFormat::CloudEvents)` sends
+  CloudEvents 1.0 structured-mode frames to every peer whose handshake
+  caps list them (kit frames to the rest); inbound frames are read in
+  either format. The dialer's auth frame carries its caps, and an
+  acceptor answers a dialer that sent caps with an extended ack.
+- Not yet ported: stream semantics (remote subscribe, resume, outbox)
+  and the browser transport.
 
 ### Not ported
 

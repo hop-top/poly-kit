@@ -177,7 +177,8 @@ where
 
 /// The same transcript from the dialer's side: a scripted acceptor plays
 /// the `recv` frames to a Rust dialer (with `OpenAuth`), checks the
-/// dialer's `send` frames, and the dialer's bus gets each event.
+/// dialer's `send` frames (it adds its caps and origin to the auth
+/// frame), and the dialer's bus gets each event.
 #[test]
 fn plain_ack_transcript_dialer_side() {
     use hop_top_kit::bus::network::NetworkOptions;
@@ -211,7 +212,14 @@ fn plain_ack_transcript_dialer_side() {
             for st in steps {
                 if let Some(want) = st.send {
                     let got = next_text(&mut ws).await.expect("dialer frame");
-                    assert_eq!(serde_json::from_str::<Value>(&got).unwrap(), want);
+                    let mut got: Value = serde_json::from_str(&got).unwrap();
+                    // The transcript's dialer predates caps: this one adds
+                    // its caps and origin to the auth frame, nothing else.
+                    if want.get("auth").is_some() {
+                        let o = got.as_object_mut().unwrap();
+                        assert!(o.remove("caps").is_some() && o.remove("origin").is_some());
+                    }
+                    assert_eq!(got, want);
                 } else if let Some(frame) = st.recv {
                     let out = st.bytes.unwrap_or_else(|| frame.to_string());
                     ws.send(Message::text(out)).await.unwrap();

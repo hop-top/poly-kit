@@ -21,6 +21,7 @@ use std::thread;
 use std::time::Duration;
 
 use bus_network_support::*;
+use hop_top_kit::bus::cloudevents::FrameFormat;
 use hop_top_kit::bus::network::{NetworkOptions, StaticTokenAuth};
 use serde_json::{json, Value};
 
@@ -120,6 +121,26 @@ impl GoNode {
     fn publish(&mut self, topic: &str, source: &str, payload: Value) {
         let cmd = json!({"cmd": "publish", "topic": topic, "source": source, "payload": payload});
         writeln!(self.stdin, "{cmd}").expect("gonode stdin");
+    }
+
+    /// Publishes with the CloudEvents-shaped members set.
+    fn publish_event(&mut self, e: &hop_top_kit::bus::Event) {
+        let cmd = json!({
+            "cmd": "publish", "topic": e.topic.as_str(), "source": e.source,
+            "payload": e.payload, "workspace_id": e.workspace_id,
+            "subject": e.subject, "extensions": e.extensions,
+        });
+        writeln!(self.stdin, "{cmd}").expect("gonode stdin");
+    }
+
+    /// The first delivery of `topic`, whole.
+    fn got(&self, topic: &str) -> Option<Value> {
+        self.got
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|v| v["topic"] == topic)
+            .cloned()
     }
 
     /// Events of `topic` from `source` the Go bus delivered.
@@ -384,4 +405,107 @@ fn mixed_relay_go_hub_with_auth() {
     if enabled() {
         mixed_relay_under_a_go_hub(Some("xlang-secret"));
     }
+}
+
+/// Wire v2 across languages: both ends ask for CloudEvents frames,
+/// negotiate them in the handshake, and an event with a workspace, a
+/// subject and extensions survives each way.
+#[test]
+fn go_hub_rust_client_negotiate_cloudevents() {
+    if !enabled() {
+        return;
+    }
+    let mut go = GoNode::hub(
+        "go-hub",
+        &["-token", "xlang-secret", "-frames", "cloudevents"],
+    );
+    let rs = Peer::new(opts("rs-client", Some("xlang-secret")).frames(FrameFormat::CloudEvents));
+    rs.connect(&go.url)
+        .expect("Rust client connects to the Go hub");
+    assert_eq!(
+        rs.net.link_state(&go.url).map(|s| s.format),
+        Some(FrameFormat::CloudEvents),
+        "the Go hub advertises CloudEvents, so the link negotiates them"
+    );
+    let (tx, rx) = mpsc::channel();
+    let tx = Mutex::new(tx);
+    rs.bus.subscribe(FROM_GO, move |e| {
+        let _ = tx.lock().unwrap().send(e.clone());
+        Ok(())
+    });
+
+    let sent = hop_top_kit::bus::Event::new(FROM_RS, "rs", json!({"n": 1}))
+        .with_workspace_id("ws_1")
+        .with_subject("deal/1")
+        .with_extension("traceid", "t-1")
+        .with_extension("retries", 2)
+        .with_extension("urgent", true);
+    publish(&rs.bus, sent.clone());
+    settle_exactly("Go hub gets the Rust event", 1, || go.count(FROM_RS, "rs"));
+    let got = go.got(FROM_RS).expect("delivered");
+    assert_eq!(got["workspace_id"], "ws_1");
+    assert_eq!(got["subject"], "deal/1");
+    assert_eq!(
+        got["extensions"],
+        json!({"traceid": "t-1", "retries": 2, "urgent": true})
+    );
+
+    let from_go = hop_top_kit::bus::Event::new(FROM_GO, "go", json!({"n": 2}))
+        .with_workspace_id("ws_2")
+        .with_subject("deal/2")
+        .with_extension("traceid", "t-2");
+    go.publish_event(&from_go);
+    let e = rx
+        .recv_timeout(WATCHDOG)
+        .expect("Rust client gets the Go event");
+    assert_eq!(e.workspace_id, "ws_2");
+    assert_eq!(e.subject, "deal/2");
+    assert_eq!(e.extensions, from_go.extensions);
+    assert_eq!(e.payload, json!({"n": 2}));
+}
+
+/// The reverse: a Rust hub and a Go client, both asking for CloudEvents.
+#[test]
+fn rust_hub_go_client_negotiate_cloudevents() {
+    if !enabled() {
+        return;
+    }
+    let hub = Hub::start(opts("rs-hub", Some("xlang-secret")).frames(FrameFormat::CloudEvents));
+    let mut go = GoNode::client(
+        "go-client",
+        &hub.url,
+        &["-token", "xlang-secret", "-frames", "cloudevents"],
+    );
+    let (tx, rx) = mpsc::channel();
+    let tx = Mutex::new(tx);
+    hub.bus.subscribe(FROM_GO, move |e| {
+        let _ = tx.lock().unwrap().send(e.clone());
+        Ok(())
+    });
+
+    let from_go = hop_top_kit::bus::Event::new(FROM_GO, "go", json!({"n": 1}))
+        .with_workspace_id("ws_1")
+        .with_subject("deal/1")
+        .with_extension("traceid", "t-1")
+        .with_extension("retries", 4);
+    go.publish_event(&from_go);
+    let e = rx
+        .recv_timeout(WATCHDOG)
+        .expect("Rust hub gets the Go event");
+    assert_eq!(
+        (e.workspace_id.as_str(), e.subject.as_str()),
+        ("ws_1", "deal/1")
+    );
+    assert_eq!(e.extensions, from_go.extensions);
+
+    let sent = hop_top_kit::bus::Event::new(FROM_RS, "rs", json!({"n": 2}))
+        .with_workspace_id("ws_2")
+        .with_extension("urgent", false);
+    publish(&hub.bus, sent);
+    settle_exactly("Go client gets the Rust event", 1, || {
+        go.count(FROM_RS, "rs")
+    });
+    let got = go.got(FROM_RS).expect("delivered");
+    assert_eq!(got["workspace_id"], "ws_2");
+    assert_eq!(got["extensions"], json!({"urgent": false}));
 }

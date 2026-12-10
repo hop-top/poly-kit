@@ -16,6 +16,7 @@ pub use super::options::NetworkOptions;
 use super::runtime::{self, TokioSpawn};
 use super::sync::{Signal, WaitGroup};
 use crate::bus::adapter::{async_handler, Adapter};
+use crate::bus::cloudevents::FrameFormat;
 use crate::bus::context::Context;
 use crate::bus::event::Event;
 use crate::bus::mem::SubscriptionId;
@@ -77,6 +78,9 @@ pub(crate) struct Inner {
     pub(crate) relay: bool,
     pub(crate) on_error: Option<ErrorFunc>,
     pub(crate) tls: Option<Arc<rustls::ClientConfig>>,
+    /// The configured outbound frame format; each link sends the one its
+    /// handshake negotiated.
+    pub(crate) frames: FrameFormat,
     state: Mutex<State>,
     pub(crate) closed: AtomicBool,
     /// Fired by close: stops listeners and reconnect loops.
@@ -231,6 +235,7 @@ impl NetworkAdapter {
             relay: opts.relay,
             on_error: opts.on_error,
             tls: opts.tls,
+            frames: opts.frames,
             state: Mutex::new(State::default()),
             closed: AtomicBool::new(false),
             closing: Signal::default(),

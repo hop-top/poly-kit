@@ -22,7 +22,10 @@ use super::conn::{
 };
 use super::runtime;
 use super::upgrade::check_upgrade;
-use super::wire::{parse_auth_frame, AUTH_OK};
+use super::wire;
+use crate::bus::stream::{
+    encode_ack, encode_session_error, negotiate, parse_auth_frame, AuthFrameError,
+};
 
 impl NetworkAdapter {
     /// Accepts peers on `addr` (`host:port`; port 0 picks one) and
@@ -144,6 +147,7 @@ impl Inner {
     {
         let (mut sink, mut source) = split(ws);
         let mut origin = String::new();
+        let mut format = self.frames;
         if let Some(auth) = &self.auth {
             let first = tokio::select! {
                 r = read_next(&mut source) => Some(r),
@@ -153,9 +157,13 @@ impl Inner {
                 close_raw(sink, source, STATUS_POLICY, "auth required").await;
                 return;
             };
-            let Some(hello) = parse_auth_frame(&msg) else {
-                close_raw(sink, source, STATUS_POLICY, "invalid auth").await;
-                return;
+            let (hello, refused) = match parse_auth_frame(&msg) {
+                Ok(hello) => (hello, None),
+                Err(AuthFrameError::InvalidAuth(_)) => {
+                    close_raw(sink, source, STATUS_POLICY, "invalid auth").await;
+                    return;
+                }
+                Err(AuthFrameError::Session { frame, error }) => (*frame, Some(error)),
             };
             // The authenticator is caller code and may block: keep it off
             // the network thread.
@@ -167,8 +175,28 @@ impl Inner {
                 close_raw(sink, source, STATUS_POLICY, "auth failed").await;
                 return;
             }
+            if let Some(e) = refused {
+                // A malformed session: the dialer is told why, then closed.
+                let frame = String::from_utf8_lossy(&encode_session_error(&e)).into_owned();
+                let _ = tokio::time::timeout(WRITE_TIMEOUT, sink.send(Message::text(frame))).await;
+                close_raw(sink, source, STATUS_POLICY, "invalid session").await;
+                return;
+            }
+            // This acceptor serves links without streams: the ack names
+            // no stream, so a stream-capable dialer reads the link as a
+            // legacy one. Frame formats still negotiate.
+            let mine = wire::caps(0);
+            format = negotiate(&mine, hello.caps.as_ref(), true, self.frames).1;
             origin = hello.origin;
-            let ack = tokio::time::timeout(WRITE_TIMEOUT, sink.send(Message::text(AUTH_OK)));
+            let ack = String::from_utf8_lossy(&encode_ack(
+                hello.caps.is_some(),
+                &mine,
+                &self.origin_id,
+                None,
+                None,
+            ))
+            .into_owned();
+            let ack = tokio::time::timeout(WRITE_TIMEOUT, sink.send(Message::text(ack)));
             if !matches!(ack.await, Ok(Ok(()))) {
                 close_raw(sink, source, STATUS_INTERNAL, "ack write failed").await;
                 return;
@@ -185,7 +213,7 @@ impl Inner {
                 Entry::Occupied(_) => Err((STATUS_NORMAL, "duplicate")),
                 Entry::Vacant(slot) => {
                     let sink = sink.take().expect("sink is taken once");
-                    let link = Link::new(slot.key().clone(), false, sink, origin);
+                    let link = Link::new(slot.key().clone(), false, sink, origin, format);
                     slot.insert(Arc::clone(&link));
                     self.tasks.add();
                     Ok(link)

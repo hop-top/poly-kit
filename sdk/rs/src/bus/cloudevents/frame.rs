@@ -1,6 +1,6 @@
 //! Network event frames in both formats. Mirrors the frame codec of
 //! `go/runtime/bus/network_frame.go` for links without stream offsets;
-//! the network adapter itself is not ported yet.
+//! the network adapter negotiates the format per peer.
 
 use std::collections::BTreeMap;
 use std::fmt;
