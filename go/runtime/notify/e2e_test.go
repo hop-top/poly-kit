@@ -16,10 +16,8 @@ package notify_test
 // osascript / notify-send if needed in the future.
 //
 // Stability target: clean under `go test -race -count=100`. TeeBus
-// fan-out is synchronous w.r.t. the publisher (see
-// go/runtime/bus/sink.go TeeBus.Publish: each sink's Drain is called
-// inline before Publish returns), so all assertions can run after
-// Publish returns without polling.
+// delivers to sinks from per-sink workers, so each test closes the
+// TeeBus (which drains the sink queues) before asserting; no polling.
 
 import (
 	"bytes"
@@ -116,6 +114,16 @@ func (m *recordingMailer) count() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return len(m.messages)
+}
+
+// flushTee closes tee, draining every sink queue so sinks can be inspected.
+func flushTee(t *testing.T, tee *bus.TeeBus) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := tee.Close(ctx); err != nil {
+		t.Fatalf("tee.Close: %v", err)
+	}
 }
 
 // errCapture records sink errors emitted by TeeBus's onErr callback.
@@ -324,8 +332,8 @@ func TestE2E_AllSinksWiredThroughTeeBus(t *testing.T) {
 		}
 	}
 
-	// All sinks should have completed (TeeBus.Publish drains
-	// synchronously). Assert per-sink counts and content.
+	// Close drains every sink queue. Assert per-sink counts and content.
+	flushTee(t, tee)
 	if got := pagesServer.count(); got != wantPages {
 		t.Errorf("pages webhook saw %d events, want %d", got, wantPages)
 	}
@@ -426,6 +434,8 @@ func TestE2E_GuardrailScenarios(t *testing.T) {
 		t.Fatalf("Publish: %v", err)
 	}
 
+	flushTee(t, tee)
+
 	// Redactor sink: 1 request, secret masked.
 	if got := redactorServer.count(); got != 1 {
 		t.Fatalf("redactor server saw %d requests, want 1", got)
@@ -506,6 +516,8 @@ func TestE2E_DefaultsToSeverityInfo(t *testing.T) {
 			t.Fatalf("Publish %q: %v", ev.Topic, err)
 		}
 	}
+
+	flushTee(t, tee)
 
 	if got := warnFloor.count(); got != 0 {
 		t.Errorf("warn-floor sink saw %d events, want 0 (Info < Warn floor)", got)

@@ -57,6 +57,7 @@ Verified by `example_test.go` in this directory.
 - Qualifiers (`Reason`, `Mechanism`, `Property`, `Circumstance`) travel
   in the payload, never in the topic string.
 - After `Close`, `Publish` returns `ErrBusClosed`.
+- `TeeBus` sinks: each sink has its own bounded queue (`WithSinkQueue`, default 1024) and worker goroutine. `Publish` and `PublishAcked` enqueue and return; a slow or hung sink never delays the publisher or other sinks. A full queue drops the event for that sink and reports `*SinkError` wrapping `ErrSinkOverflow` through `onErr` (called from worker goroutines: keep it concurrency-safe). Per-sink order is publish order. `Close` drains the queues until its ctx or `WithSinkCloseTimeout` (default 5s) expires, then abandons any sink still busy (`ErrSinkAbandoned`, its Drain ctx canceled, sink not closed). Build with `NewTeeBusWith(b, sinks, onErr, opts...)`. A `Drain` that ignores its ctx and never returns keeps its goroutine past `Close`.
 - `NewEvent` mints an `evt_` TypeID. CloudEvents: `type` = topic,
   `workspaceid` = `WorkspaceID`, extensions `[a-z0-9]+` (string, bool,
   int32). Network frames default to the kit format;

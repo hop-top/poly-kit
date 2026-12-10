@@ -86,6 +86,9 @@ func TestPublishAcked_TeeDrainsSinksOnlyWhenPublished(t *testing.T) {
 	inner.Subscribe("acme.veto", func(context.Context, Event) error { return errors.New("no") })
 	waitAck(t, localAcked(context.Background(), tee, "acme.ok"))
 	waitAck(t, localAcked(context.Background(), tee, "acme.veto"))
+	if err := tee.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	if sink.n != 1 {
 		t.Fatalf("sink drained %d events, want 1", sink.n)
 	}

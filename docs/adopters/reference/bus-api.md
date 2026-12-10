@@ -358,15 +358,41 @@ sink, err := bus.NewJSONLSinkFile("/tmp/events.jsonl") // sink owns the file
 
 ### TeeBus
 
-Wraps a Bus and fans published events to sinks. Sink errors
-reported via `ErrFunc` callback, never block publisher.
+Wraps a Bus and fans published events to sinks. Delivery is
+decoupled from the publisher: every sink owns a bounded queue and one
+worker goroutine (started on first publish), so a slow or hung sink
+never delays `Publish`, `PublishAcked` or the other sinks.
 
-`onErr` is variadic and optional. `Close` closes the wrapped bus, then
-every sink, and returns the first error.
+- `Publish` hands the event to the wrapped bus, then enqueues it for
+  each sink and returns. `PublishAcked` does the same after the ack; it
+  does not wait for sinks.
+- Order: each sink sees events in publish order; sinks run
+  concurrently with each other. A sink's `Drain` calls never overlap.
+- `Drain` receives a context with the publisher's values but not its
+  cancellation (the publish has returned). It is canceled when `Close`
+  abandons the sink.
+- Overflow: when a sink's queue is full the event is dropped for that
+  sink and `onErr` receives a `*SinkError` (sink index and value)
+  wrapping `ErrSinkOverflow`. Other sinks still get the event.
+- `onErr` receives sink errors from worker goroutines; it must be safe
+  for concurrent use. It is optional; errors are dropped without it.
+- `Close` closes the wrapped bus, stops accepting sink events, waits for
+  the queues to drain until its ctx is done or the close timeout
+  passes, then closes the sinks. A sink still busy at the deadline is
+  abandoned: its `Drain` ctx is canceled, it is not closed, and
+  `ErrSinkAbandoned` (as `*SinkError`) is reported and returned. A
+  `Drain` that ignores its ctx and never returns leaves its worker
+  goroutine running after `Close`; this is the only goroutine that can
+  outlive it. Otherwise the first sink `Close` error is returned.
+- Because delivery is asynchronous, tests that inspect a sink must
+  `Close` the TeeBus (or otherwise flush) first.
 
 ```go
 tee := bus.NewTeeBus(b, []bus.Sink{jsonlSink})          // errors dropped
 tee := bus.NewTeeBus(b, []bus.Sink{jsonlSink}, onErr)   // errors reported
+tee := bus.NewTeeBusWith(b, sinks, onErr,
+    bus.WithSinkQueue(4096),                             // default 1024
+    bus.WithSinkCloseTimeout(2*time.Second))             // default 5s
 tee.Publish(ctx, event)
 ```
 

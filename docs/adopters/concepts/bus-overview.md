@@ -41,7 +41,9 @@ The bus ships three adapters and a sink interface:
   publisher.
 
 Sinks are added via `TeeBus`; they're side-effect processors, not
-subscribers — slow sinks don't back up the bus.
+subscribers. Each sink drains from its own bounded queue, so a slow or
+hung sink never backs up the bus; a full queue drops events for that
+sink and reports `ErrSinkOverflow`.
 
 ## When to reach for it
 
