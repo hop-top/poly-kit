@@ -12,6 +12,26 @@ import { Registry, defaultRegistry } from './registry';
 /** Internal stash mapping a Commander program → Registry. */
 const registryStash = new WeakMap<Command, Registry>();
 
+/**
+ * Commands that dispatch `--format` themselves (they accept formats or
+ * aliases beyond the output registry). The root's format check skips a
+ * command that is in this set or sits below one.
+ */
+const ownFormat = new WeakSet<Command>();
+
+/** Marks cmd as owning its `--format` dispatch; see ownsFormat. */
+export function markOwnFormat(cmd: Command): void {
+  ownFormat.add(cmd);
+}
+
+/** True when cmd or one of its ancestors was marked with markOwnFormat. */
+export function ownsFormat(cmd: Command): boolean {
+  for (let c: Command | null = cmd; c; c = (c as { parent?: Command | null }).parent ?? null) {
+    if (ownFormat.has(c)) return true;
+  }
+  return false;
+}
+
 /** Returns the Registry attached to cmd (walks parents) or defaultRegistry. */
 export function registryFor(cmd: Command): Registry {
   for (let c: Command | null = cmd; c; c = (c as { parent?: Command | null }).parent ?? null) {

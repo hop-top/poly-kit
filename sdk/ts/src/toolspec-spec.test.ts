@@ -130,6 +130,23 @@ describe("registerSpecCommand formats", () => {
     );
   });
 
+  it("accepts adapter formats under a kit root and reports an unknown one once", async () => {
+    const mk = (): Command => {
+      const { program } = createCLI({ name: "kitspec", version: "1.0.0", description: "t" });
+      registerSpecCommand(program, "1.0", {});
+      return program;
+    };
+    for (const f of ["kit-manifest", "kit", "manifest", "json"]) {
+      const r = await run(mk(), ["spec", "--format", f]);
+      expect(r.exitCode, `${f}: ${r.err}`).toBeUndefined();
+      expect(r.out).not.toBe("");
+    }
+    const bad = await run(mk(), ["spec", "--format", "bogus"]);
+    expect(bad.exitCode).toBe(1);
+    expect(bad.err.match(/unknown --format "bogus"/g)).toHaveLength(1);
+    expect(bad.err).not.toContain("unknown output format");
+  });
+
   it("adds a local --format when the program has none", async () => {
     const { program } = fixtureProgram();
     registerSpecCommand(program, "0.1");

@@ -9,6 +9,7 @@ import type { EventEmitter } from "events";
 import { Command, Option } from "commander";
 import * as yaml from "js-yaml";
 import { EXIT_CONFLICT, EXIT_GENERIC } from "./output/error.js";
+import { markOwnFormat } from "./output/flags.js";
 import { render as renderOutput, type Format } from "./output.js";
 import {
   annotationsOf,
@@ -127,6 +128,8 @@ export function registerSpecCommand(
   if (!program.options.some((o) => o.long === "--format")) {
     spec.option("--format <format>", "Output format");
   }
+  // spec resolves --format against its own adapters and aliases.
+  markOwnFormat(spec);
   (spec as Annotated).annotations = {
     "kit/side-effect": "read",
     "kit/idempotent": "yes",
