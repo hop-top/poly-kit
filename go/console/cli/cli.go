@@ -742,6 +742,15 @@ func New(cfg Config, opts ...func(*Root)) *Root {
 		}
 	})
 
+	if !cfg.Disable.Format {
+		hooks = append(hooks, func(cmd *cobra.Command, _ []string) error {
+			if e := output.ValidateFormatFlag(cmd); e != nil {
+				return e
+			}
+			return nil
+		})
+	}
+
 	if !cfg.Disable.Progress {
 		hooks = append(hooks, func(cmd *cobra.Command, _ []string) error {
 			cmd.SetContext(progress.WithReporter(

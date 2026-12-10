@@ -1,6 +1,7 @@
 package output
 
 import (
+	"fmt"
 	"strings"
 	"sync"
 
@@ -146,4 +147,28 @@ func resolveCols(cmd *cobra.Command, v *viper.Viper) []string {
 		}
 	}
 	return out
+}
+
+// ValidateFormatFlag checks the --format value visible to cmd against the
+// formatter registry that cmd's tree was registered with. It returns nil
+// when the flag is absent, unset, or names a registered formatter, and a
+// usage error (exit 2) listing the valid formats otherwise. Commands that
+// render without Dispatch/Render never reach the registry lookup, so the
+// root runs this before any command so an unknown value cannot fall back
+// silently to the default rendering.
+func ValidateFormatFlag(cmd *cobra.Command) *Error {
+	pf := cmd.Flags().Lookup(flagFormat)
+	if pf == nil {
+		pf = commandFlag(cmd, flagFormat)
+	}
+	if pf == nil || !pf.Changed {
+		return nil
+	}
+	name := pf.Value.String()
+	registry := registryFor(cmd)
+	if _, ok := registry.Lookup(name); ok {
+		return nil
+	}
+	return UsageError(fmt.Sprintf("unknown output format %q (valid: %s)",
+		name, strings.Join(registry.Keys(), ", ")))
 }

@@ -12,6 +12,7 @@ root's only, so a leaf-local ``--policy`` is never the delegation policy.
 
 from __future__ import annotations
 
+import json
 import sys
 from typing import Any
 
@@ -20,7 +21,8 @@ import typer.core
 
 from hop_top_kit import gate as _gate
 from hop_top_kit import sideeffect
-from hop_top_kit.output.error import CLIError, render_error
+from hop_top_kit.output.error import CLIError, render_error, usage_error
+from hop_top_kit.output.registry import default_registry
 
 #: Root children kit owns: help and completion dispatch no handler of the author's.
 BUILTIN_ROOT_COMMANDS = frozenset({"help", "completion"})
@@ -74,6 +76,7 @@ def _wrap(cmd: Any, path: tuple[str, ...], gate: _gate.Gate) -> None:
             confirm_token=str(ctx.params.get("confirm_token") or ctx.meta.get(_TOKEN_META) or ""),
         )
         try:
+            _check_format(leaf.format)
             return gate.run(leaf, _globals(ctx), lambda: orig_invoke(ctx))
         except CLIError as e:
             render_error(sys.stderr, leaf.format, e)
@@ -81,6 +84,13 @@ def _wrap(cmd: Any, path: tuple[str, ...], gate: _gate.Gate) -> None:
 
     cmd.invoke = invoke
     setattr(cmd, _GATED_ATTR, True)
+
+
+def _check_format(fmt: str) -> None:
+    """Refuse an unregistered ``--format`` instead of falling back silently."""
+    if fmt and default_registry.lookup(fmt) is None:
+        valid = ", ".join(default_registry.keys())
+        raise usage_error(f"unknown output format {json.dumps(fmt)} (valid: {valid})")
 
 
 def _stash_token(ctx: Any, param: Any, value: Any) -> Any:

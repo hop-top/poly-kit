@@ -619,7 +619,7 @@ function writeErr(program: Command, s: string): void {
  * Renders `e` once on stderr in the active `--format` and exits with its
  * code, through commander's exit path so `exitOverride` still applies.
  */
-function refuse(program: Command, e: CliError): never {
+export function refuse(program: Command, e: CliError): never {
   const chunks: string[] = [];
   renderError({ write: (c: string) => chunks.push(c) }, activeFormat(program), e);
   writeErr(program, chunks.join(''));
