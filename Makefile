@@ -1,7 +1,7 @@
 .PHONY: api audit-php build builtins-sync check check-go-version check-mirror-sync check-template-sources clients \
 	clients-php clients-rs clients-test clients-ts job-integration-hatchet job-integration-restate \
 	job-integration-temporal job-test lint lint-all lint-config lint-docs lint-go lint-links lint-lock-php \
-	check-rs-features check-toolchain-parity lint-actions-pinned lint-adr-refs lint-internal-refs lint-lock-py lint-php lint-port-commits lint-py lint-readmes lint-rs lint-sdk-paths lint-sdk-paths-all lint-templates lint-ts openapi \
+	check-rs-features check-toolchain-parity lint-actions-pinned lint-adr-refs lint-internal-refs lint-json-dup-keys lint-lock-py lint-php lint-port-commits lint-py lint-readmes lint-rs lint-sdk-paths lint-sdk-paths-all lint-templates lint-ts openapi \
 	preflight promote promote-beta promote-rc promote-open-line proto proto-check proto-rs proto-rs-check refresh-pii-rules \
 	refresh-rules refresh-secret-rules setup test test-go test-go-integration test-go-race test-hook test-lint-scripts \
 	completion-regen test-parity test-parity-api test-parity-webhook test-parity-authn test-parity-breaker test-parity-bus test-parity-blob test-parity-bus-network test-parity-cli-root test-parity-completion test-parity-completion-spec test-parity-config test-parity-cascade test-parity-consent test-parity-kv test-parity-oauth-token test-parity-i18n test-parity-llm test-parity-mcp test-parity-netpolicy test-parity-rpc test-parity-redact test-parity-retry test-parity-statemachine test-parity-taxonomy test-parity-typeid test-parity-upgrade test-parity-cli test-parity-engine \
@@ -725,7 +725,7 @@ test-parity-i18n: ## i18n-v1 fixtures: schema validation, vendored suite integri
 export LINT_ALL LINT_BASE LINT_HEAD LINT_BASE_REF
 LINT_CHANGED := scripts/lint-changed.sh
 
-lint: check-toolchain-parity lint-go lint-ts lint-py lint-php lint-rs lint-lock-py lint-lock-php audit-php lint-docs lint-readmes lint-config lint-links lint-sdk-paths lint-adr-refs lint-internal-refs lint-actions-pinned ## Run all linters on changed files (lint-all: whole tree)
+lint: check-toolchain-parity lint-go lint-ts lint-py lint-php lint-rs lint-lock-py lint-lock-php audit-php lint-docs lint-readmes lint-config lint-links lint-sdk-paths lint-adr-refs lint-internal-refs lint-json-dup-keys lint-actions-pinned ## Run all linters on changed files (lint-all: whole tree)
 
 lint-all: ## Run all linters on the whole tree
 	@$(MAKE) --no-print-directory lint LINT_ALL=1
@@ -1003,6 +1003,11 @@ lint-internal-refs: ## Guard against references to documents and paths outside t
 lint-port-commits: ## Fail when a port-scoped feat/fix/perf commit touches Go-owned files (commit range)
 	@scripts/lint-port-commits.sh
 
+# The release-please config and manifest repeat no JSON key: parsers keep
+# the last duplicate, so an earlier `extra-files` list is never stamped.
+lint-json-dup-keys: ## Fail on duplicate keys in the release-please config and manifest
+	@scripts/lint-json-dup-keys.py
+
 # Every workflow and composite-action `uses:` is pinned to a full commit
 # SHA, version in a trailing comment; Dependabot keeps them current.
 # Second pass: the workflow templates adopters get (kit init, scaffold.sh,
@@ -1192,7 +1197,8 @@ test-lint-scripts: ## Run bats tests for repo lint and sync scripts
 		.github/tests/toolchain-parity.bats .github/tests/lint-actions-pinned.bats \
 		.github/tests/gitignore-hop-copy.bats .github/tests/changed-files.bats \
 		.github/tests/test-scope.bats .github/tests/lint-readmes.bats \
-		.github/tests/lint-port-commits.bats
+		.github/tests/lint-port-commits.bats \
+		.github/tests/lint-json-dup-keys.bats
 
 # Every *.bats suite in the repo, discovered by git ls-files: the targets
 # above plus the template-script suites (templates/shared and its builtins

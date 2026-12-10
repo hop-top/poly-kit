@@ -262,6 +262,9 @@ jobs:
       - name: port-commits-lint
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: make lint-port-commits
+      - name: json-dup-keys-lint
+        if: ${{ !cancelled() }}
+        run: make lint-json-dup-keys
       - name: toolchain-parity
         if: ${{ !cancelled() }}
         run: make check-toolchain-parity

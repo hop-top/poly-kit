@@ -224,16 +224,6 @@
       "extra-files": [
         {
           "type": "generic",
-          "path": "/templates/cli-py/pyproject.toml.tmpl"
-        },
-        {
-          "type": "generic",
-          "path": "/internal/template/builtins/cli-py/pyproject.toml.tmpl"
-        }
-      ],
-      "extra-files": [
-        {
-          "type": "generic",
           "path": "/templates/cli-rs/Cargo.toml.tmpl"
         },
         {
