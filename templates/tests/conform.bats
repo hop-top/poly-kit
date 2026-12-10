@@ -507,9 +507,10 @@ EOF
 # --remote
 # ----------------------------------------------------------
 
-# remote_setup: project $d with a github origin, and a copy of the
-# templates dir and a stub backend (KIT_BRANCH_PROTECTION_CMD)
-# recording its arguments to $BP_LOG (never touches gh or the network).
+# remote_setup: project $d with a github origin, a copy of the
+# templates dir, a `gh` shim (GH_PRIVATE=true|false answers the
+# private query) and a stub org script (KIT_BRANCH_PROTECTION_CMD)
+# recording its arguments to $BP_LOG. Never touches the network.
 remote_setup() {
   d="$TEST_DIR/proj"
   create_go_project "$d"
@@ -519,10 +520,14 @@ remote_setup() {
   BP_LOG="$TEST_DIR/bp.log"
   : > "$BP_LOG"
   export BP_LOG
+  mkdir -p "$TEST_DIR/bin"
+  printf '#!/usr/bin/env bash\necho "${GH_PRIVATE:-false}"\n' > "$TEST_DIR/bin/gh"
+  chmod +x "$TEST_DIR/bin/gh"
+  PATH="$TEST_DIR/bin:$PATH"
   cat > "$TEST_DIR/bp-stub" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$BP_LOG"
-echo "SET: $1"
+echo "CREATE: ${@: -1}"
 STUB
   chmod +x "$TEST_DIR/bp-stub"
   export KIT_BRANCH_PROTECTION_CMD="$TEST_DIR/bp-stub"
@@ -536,7 +541,7 @@ STUB
   [[ "$output" != *"Branch protection"* ]]
 }
 
-@test "conform: --remote applies protection to the origin slug" {
+@test "conform: --remote applies rulesets to the origin slug" {
   remote_setup
   run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh --remote
   echo "$output"
@@ -550,35 +555,46 @@ STUB
   [ "$(cat "$BP_LOG")" = "hop-top/testapp" ]
 }
 
-@test "conform: --remote passes override flags through" {
+@test "conform: --remote passes org script flags through" {
   remote_setup
-  run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh \
-    --remote --reviewers 2 --strict --require-codeowners --checks a,b
+  run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh --remote \
+    --checks a,b --add-check c --add-check d --bypass-user 7 --only conventional-commits
   echo "$output"
   [ "$(cat "$BP_LOG")" = \
-    "hop-top/testapp --reviewers 2 --strict --require-codeowners --checks a,b" ]
+    "--checks a,b --add-check c --add-check d --bypass-user 7 --only conventional-commits hop-top/testapp" ]
 }
 
-@test "conform: override flags without --remote are rejected" {
+@test "conform: pass-through flags without --remote are rejected" {
   remote_setup
-  run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh --strict
+  run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh --checks a
   [ "$status" -eq 1 ]
   [ ! -s "$BP_LOG" ]
 }
 
-@test "conform: --remote under --dry-run does not apply" {
+@test "conform: --remote under --dry-run calls the script with --dry-run" {
   remote_setup
   run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh \
     --remote --dry-run
-  [ ! -s "$BP_LOG" ]
+  [ "$(cat "$BP_LOG")" = "--dry-run hop-top/testapp" ]
 }
 
-@test "conform: --remote failure becomes a review item" {
+@test "conform: --remote skips private repos with a warning, not a failure" {
   remote_setup
-  printf '#!/usr/bin/env bash\necho "FAILED: $1 (nope)"; exit 1\n' > "$TEST_DIR/bp-stub"
+  GH_PRIVATE=true run "$T/conform.sh" --path "$d" --no-tlc \
+    --no-managed-refresh --remote
+  echo "$output"
+  [ ! -s "$BP_LOG" ]
+  # skipped, not a review item (exit 2 here comes from unrelated review items)
+  ! sed -n '/^## Needs Review/,$p' "$d/conform-report.md" | grep -q "Branch protection"
+  [[ "$output" == *"private"*"apply-rulesets.sh hop-top/testapp"* ]]
+}
+
+@test "conform: --remote script failure becomes a review item" {
+  remote_setup
+  printf '#!/usr/bin/env bash\necho "error: boom"; exit 1\n' > "$TEST_DIR/bp-stub"
   run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh --remote
   [ "$status" -eq 2 ]
-  assert_file_contains "$d/conform-report.md" "branch protection failed"
+  assert_file_contains "$d/conform-report.md" "apply-rulesets failed"
 }
 
 @test "conform: --remote without a github origin is a review item" {
@@ -589,11 +605,11 @@ STUB
   [ ! -s "$BP_LOG" ]
 }
 
-@test "conform: --remote with no backend configured is a review item" {
+@test "conform: --remote with no pin and no script is a review item" {
   remote_setup
-  unset KIT_BRANCH_PROTECTION_CMD
+  unset KIT_BRANCH_PROTECTION_CMD KIT_RULESETS_REF
   run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh --remote
   [ "$status" -eq 2 ]
   [ ! -s "$BP_LOG" ]
-  assert_file_contains "$d/conform-report.md" "No branch-protection backend"
+  assert_file_contains "$d/conform-report.md" "Cannot obtain the org ruleset script"
 }

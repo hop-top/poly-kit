@@ -592,14 +592,26 @@ _remote_slug() {
   esac
 }
 
-# Branch protection backend seam: $KIT_BRANCH_PROTECTION_CMD, an
-# executable run as `CMD <owner/name> [--reviewers N] [--strict]
-# [--require-codeowners] [--checks a,b]`; it prints one status line
-# ("SET: ...", "UPDATED: ...", "FAILED: ...") and exits 0 on
-# success. Unset = no backend wired: reported as a review item,
-# nothing is sent to GitHub.
-# Expects REMOTE_REVIEWERS, REMOTE_STRICT,
-# REMOTE_REQUIRE_CODEOWNERS, REMOTE_CHECKS (conform.sh).
+# Org ruleset script (hop-top/.github scripts/apply-rulesets.sh),
+# fetched at a pinned ref. $KIT_RULESETS_REF is the pin (a release
+# tag of hop-top/.github). $KIT_BRANCH_PROTECTION_CMD overrides the
+# fetch with a local executable of the same CLI (tests, air-gapped).
+_remote_rulesets_cmd() {
+  if [ -n "${KIT_BRANCH_PROTECTION_CMD:-}" ]; then
+    printf '%s\n' "$KIT_BRANCH_PROTECTION_CMD"
+    return 0
+  fi
+  [ -n "${KIT_RULESETS_REF:-}" ] || return 1
+  local dir="${TMPDIR:-/tmp}/kit-rulesets-$$"
+  rm -rf "$dir"
+  git clone -q --depth 1 --branch "$KIT_RULESETS_REF" \
+    "${KIT_RULESETS_REPO:-https://github.com/hop-top/.github.git}" \
+    "$dir" >/dev/null 2>&1 || return 1
+  printf '%s\n' "$dir/scripts/apply-rulesets.sh"
+}
+
+# Expects REMOTE_ARGS (--checks/--add-check/--bypass-user/--only
+# pairs, from conform.sh).
 _remote_branch_protection() {
   local title="Branch protection (remote)"
   local slug
@@ -610,30 +622,37 @@ _remote_branch_protection() {
     return 0
   fi
 
-  if [ "$DRY_RUN" = true ]; then
-    log_skipped "$title" "dry-run: would apply ruleset to $slug"
+  # Org rulesets need a paid plan; private repos are out of scope
+  # until they go public.
+  local private
+  private="$(gh api "repos/$slug" --jq .private 2>/dev/null || true)"
+  if [ "$private" = "true" ]; then
+    echo "Warning: $slug is private; skipping branch rulesets." >&2
+    echo "  Once public: apply-rulesets.sh $slug (hop-top/.github)" >&2
+    log_skipped "$title" \
+      "$slug is private; once public run scripts/apply-rulesets.sh $slug from hop-top/.github"
     return 0
   fi
 
-  if [ -z "${KIT_BRANCH_PROTECTION_CMD:-}" ]; then
+  local cmd
+  if ! cmd="$(_remote_rulesets_cmd)"; then
     log_review "$title" \
-      "No branch-protection backend configured (set KIT_BRANCH_PROTECTION_CMD); $slug not changed." S P2
+      "Cannot obtain the org ruleset script (set KIT_RULESETS_REF to a hop-top/.github tag, or KIT_BRANCH_PROTECTION_CMD); $slug not changed." S P2
     return 0
   fi
 
   local args=()
-  [ -n "${REMOTE_REVIEWERS:-}" ] && args+=(--reviewers "$REMOTE_REVIEWERS")
-  [ "${REMOTE_STRICT:-false}" = true ] && args+=(--strict)
-  [ "${REMOTE_REQUIRE_CODEOWNERS:-false}" = true ] &&
-    args+=(--require-codeowners)
-  [ -n "${REMOTE_CHECKS:-}" ] && args+=(--checks "$REMOTE_CHECKS")
+  [ "$DRY_RUN" = true ] && args+=(--dry-run)
+  [ ${#REMOTE_ARGS[@]} -gt 0 ] && args+=("${REMOTE_ARGS[@]}")
 
   local out rc=0
-  out="$("$KIT_BRANCH_PROTECTION_CMD" "$slug" ${args[@]+"${args[@]}"})" || rc=$?
+  out="$("$cmd" ${args[@]+"${args[@]}"} "$slug" 2>&1)" || rc=$?
   echo "$out"
-  if [ "$rc" -eq 0 ]; then
-    log_applied "$title" "$out"
+  if [ "$rc" -ne 0 ]; then
+    log_review "$title" "apply-rulesets failed (exit $rc): $out" S P1
+  elif [ "$DRY_RUN" = true ]; then
+    log_skipped "$title" "dry-run diff for $slug: $out"
   else
-    log_review "$title" "branch protection failed: $out" S P1
+    log_applied "$title" "$out"
   fi
 }

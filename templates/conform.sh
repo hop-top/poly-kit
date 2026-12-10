@@ -30,10 +30,7 @@ TRACK_ID="kit-conform"
 NO_TLC=false
 NO_MANAGED_REFRESH=false
 REMOTE=false
-REMOTE_REVIEWERS=""
-REMOTE_STRICT=false
-REMOTE_REQUIRE_CODEOWNERS=false
-REMOTE_CHECKS=""
+REMOTE_ARGS=()
 
 # --- Usage ---------------------------------------------
 
@@ -65,18 +62,20 @@ Flags:
                          step (only run additive-merge
                          checks)
   -r, --remote           After the local actions, apply
-                         remote (GitHub) settings: the
-                         default-main branch ruleset on
-                         the origin repo. Needs gh and
-                         admin rights. Default: off
-  --reviewers N          Required approving reviews
+                         remote (GitHub) settings: the org
+                         branch rulesets on the origin repo
+                         (hop-top/.github apply-rulesets.sh).
+                         Needs gh and admin rights; private
+                         repos are skipped. With --dry-run it
+                         diffs only. Default: off
+  --checks a,b,c         Replace required status checks
                          (with --remote)
-  --strict               Require up-to-date branches
+  --add-check NAME       Add a required status check;
+                         repeatable (with --remote)
+  --bypass-user ID       Add a user bypass actor; repeatable
                          (with --remote)
-  --require-codeowners   Require code-owner review
-                         (with --remote)
-  --checks a,b,c         Required status checks
-                         (with --remote)
+  --only NAME            Apply one ruleset template;
+                         repeatable (with --remote)
   -h, --help             Show this help
 USAGE
   exit 0
@@ -117,22 +116,9 @@ while [ $# -gt 0 ]; do
       REMOTE=true
       shift
       ;;
-    --reviewers)
+    --checks | --add-check | --bypass-user | --only)
       require_arg "$1" "${2:-}"
-      REMOTE_REVIEWERS="$2"
-      shift 2
-      ;;
-    --strict)
-      REMOTE_STRICT=true
-      shift
-      ;;
-    --require-codeowners)
-      REMOTE_REQUIRE_CODEOWNERS=true
-      shift
-      ;;
-    --checks)
-      require_arg "$1" "${2:-}"
-      REMOTE_CHECKS="$2"
+      REMOTE_ARGS+=("$1" "$2")
       shift 2
       ;;
     -h | --help)
@@ -146,12 +132,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-if [ "$REMOTE" != true ] &&
-  { [ -n "$REMOTE_REVIEWERS" ] || [ -n "$REMOTE_CHECKS" ] ||
-    [ "$REMOTE_STRICT" = true ] ||
-    [ "$REMOTE_REQUIRE_CODEOWNERS" = true ]; }; then
-  echo "Error: --reviewers/--strict/--require-codeowners/" >&2
-  echo "  --checks require --remote" >&2
+if [ "$REMOTE" != true ] && [ ${#REMOTE_ARGS[@]} -gt 0 ]; then
+  echo "Error: ${REMOTE_ARGS[0]} requires --remote" >&2
   exit 1
 fi
 

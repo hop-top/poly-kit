@@ -28,8 +28,8 @@ conform.sh [flags]
 | `--track-id ID` | `kit-conform` | tlc track ID |
 | `--no-tlc` | — | Skip tlc track creation |
 | `--no-managed-refresh` | — | Skip the `kit init --update` step; run only the additive-merge checks below |
-| `-r`, `--remote` | off | After the local actions, run remote (GitHub) actions: branch protection on the `origin` repo. Needs a backend command in `KIT_BRANCH_PROTECTION_CMD` (run as `CMD owner/name [flags]`); without one the step is a review item |
-| `--reviewers N`, `--strict`, `--require-codeowners`, `--checks a,b` | — | Passed through to the branch-protection backend; require `--remote` |
+| `-r`, `--remote` | off | After the local actions, apply the org branch rulesets to the `origin` repo with `scripts/apply-rulesets.sh` from hop-top/.github, cloned at the tag in `KIT_RULESETS_REF` (or the local script named by `KIT_BRANCH_PROTECTION_CMD`). Needs `gh` and admin rights. Private repos are skipped with a warning naming the command to run once public. With `--dry-run` the script runs with its own `--dry-run` (diff only); otherwise it applies. Without a pin or script the step is a review item |
+| `--checks a,b`, `--add-check NAME`, `--bypass-user ID`, `--only NAME` | — | Passed through to `apply-rulesets.sh` (last three repeatable); require `--remote` |
 | `-h, --help` | — | Show help |
 
 ## Managed blocks
