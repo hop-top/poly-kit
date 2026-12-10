@@ -199,7 +199,7 @@ func TestUnauthenticatedRemoteMCPIsRefused(t *testing.T) {
 // TestMCPServesBesideTheOthersUnderTheSupervisor pins that
 // `serve --enable mcp` runs it on its own listener beside api.
 func TestMCPServesBesideTheOthersUnderTheSupervisor(t *testing.T) {
-	run := startServe(t, options{}, "--enable", "mcp", "--mcp-addr", "127.0.0.1:0")
+	run := startServe(t, options{}, "--enable", "mcp", "--addr", "127.0.0.1:0", "--mcp-addr", "127.0.0.1:0")
 	run.waitReady(t, "api")
 	endpoint := run.waitReady(t, mcpserve.ServiceName).Address
 	run.waitSupervisorReady(t)
