@@ -158,7 +158,7 @@ func TestSpecCommandCrossLangFixture(t *testing.T) {
 	}{
 		{"toolspec-spec.json", []string{"spec", "--format", "json"}},
 		{"toolspec-spec.default.json", []string{"spec"}},
-		{"toolspec-spec.include-deprecated.json", []string{"spec", "--format", "kit-manifest", "--include-deprecated"}},
+		{"toolspec-spec.include-deprecated.json", []string{"spec", "--dialect", "kit-manifest", "--include-deprecated"}},
 		{"toolspec-spec.version.json", []string{"spec", "--version"}},
 		{"toolspec-spec.coverage.json", []string{"spec", "coverage", "--format", "json"}},
 	} {

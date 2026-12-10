@@ -23,10 +23,7 @@ const (
 )
 
 func resolveFormat(cmd *cobra.Command) string {
-	if f := cmd.Flag("format"); f != nil && f.Changed {
-		return f.Value.String()
-	}
-	return formatText
+	return output.ExplicitFormat(cmd, formatText)
 }
 
 // errNoConfig is the sentinel returned by `path` when no rung in the

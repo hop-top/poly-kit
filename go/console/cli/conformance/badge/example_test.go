@@ -14,7 +14,7 @@ func ExampleCmd() {
 	defer os.Remove(out)
 
 	cmd := badge.Cmd()
-	cmd.SetArgs([]string{"--emit-seed", "--output", out})
+	cmd.SetArgs([]string{"--emit-seed", "--out", out})
 	cmd.SetOut(os.Stderr)
 	if err := cmd.Execute(); err != nil {
 		fmt.Println("error:", err)

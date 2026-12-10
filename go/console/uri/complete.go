@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 
+	"hop.top/kit/go/console/output"
+
 	"github.com/spf13/cobra"
 
 	"hop.top/cite/scheme"
@@ -17,6 +19,7 @@ func completeCmd(cfg Config) *cobra.Command {
 		Long:  "Print completion candidates from configured URI vanity aliases or registered type completers.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			f.Format = output.ExplicitFormat(cmd, formatLines)
 			policy, err := resolvePolicy(cfg.Policy, f.PolicyFile)
 			if err != nil {
 				return err
@@ -40,7 +43,6 @@ func completeCmd(cfg Config) *cobra.Command {
 	cmd.Flags().StringVar(&f.Prefix, "prefix", "", "Prefix passed to the registered completer")
 	cmd.Flags().StringVar(&f.Input, "input", "", "Partial URI used for vanity alias completion")
 	cmd.Flags().StringVar(&f.PolicyFile, "policy", "", "Path to URI policy JSON/YAML file")
-	cmd.Flags().StringVar(&f.Format, "format", formatLines, "Output format: lines|json|yaml|table")
 	annotateRead(cmd)
 	// --input renders vanity rows, --type completion rows.
 	setOutputSchemaAnyOf(cmd, &[]vanityRow{}, &[]completionRow{})

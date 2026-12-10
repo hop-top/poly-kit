@@ -973,9 +973,9 @@ arguments are read. Schema 1.2's `required` and `choices` come from
 `makeOptionMandatory()` and `.choices()`, `variadic` from either
 source.
 
-- `--format kit-manifest|manifest|json` emits the Go manifest
+- `--dialect kit-manifest|manifest` emits the Go manifest
   byte-for-byte (pinned by
-  `sdk/tests/cross-lang/fixtures/toolspec-spec*.json`); `yaml` emits
+  `sdk/tests/cross-lang/fixtures/toolspec-spec*.json`); `--format yaml` emits
   the same document; `table|csv|text` emit nothing, as Go does.
 - `--version` prints the schema version (always the kit-owned
   latest); `--include-deprecated` lists deprecated

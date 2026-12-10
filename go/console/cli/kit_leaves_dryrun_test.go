@@ -75,7 +75,7 @@ func kitLeafDryRunCases(sandbox string, pid int) map[string]kitLeafCase {
 		"ktool token key revoke":             run("token", "key", "revoke", "k1", "--service", "api"),
 		"ktool uri handler generate":         run("uri", "handler", "generate", "--platform", "linux", "--output", filepath.Join(out, "x.desktop")),
 		"ktool breaker reset":                run("breaker", "reset", "--all", "--yes"),
-		"ktool conformance badge":            run("conformance", "badge", "--emit-seed", "--output", filepath.Join(out, "badge.json")),
+		"ktool conformance badge":            run("conformance", "badge", "--emit-seed", "--out", filepath.Join(out, "badge.json")),
 		"ktool conformance grade":            run("conformance", "grade", out, "--service", "http://127.0.0.1:1"),
 		"ktool conformance svc serve":        run("conformance", "svc", "serve", "--scenarios-root", out, "--claims-db", filepath.Join(out, "claims.db")),
 		"ktool conformance svc token mint":   run("conformance", "svc", "token", "mint", "--claims-db", filepath.Join(out, "claims.db"), "--scope", "grade:x"),

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -16,6 +17,7 @@ import (
 func runCmd(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	cmd := conformance.Cmd()
+	output.RegisterFlags(cmd, viper.New())
 	buf := &bytes.Buffer{}
 	cmd.SetOut(buf)
 	cmd.SetErr(buf)

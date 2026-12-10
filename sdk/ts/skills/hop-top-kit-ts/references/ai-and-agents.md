@@ -40,6 +40,6 @@ are `partial`: Evidence names the gap (no Google or Ollama adapter here). Read i
 
 - Commands describe themselves with `kit/*` annotations (`kit/side-effect`, `kit/args`,
   `kit/exit-codes`, `kit/output-schema`). Register once, after every command exists.
-- `spec --format kit-manifest` emits Go's manifest byte for byte; `spec coverage --min N`
+- `spec --dialect kit-manifest` emits Go's manifest byte for byte; `spec coverage --min N`
   exits 4 below `N`. The `mcp` format and Go's curation options are not ported.
 - Reflecting a command tree at runtime and invoking other agent CLIs are Go-only (coverage).

@@ -38,7 +38,7 @@ import (
 // publish a contract the command never made.
 //
 // go/ai/toolspec/adapters/mcp.go renders the same rules statically
-// for `<tool> spec --format mcp`; the static/live parity test holds
+// for `<tool> spec --dialect mcp`; the static/live parity test holds
 // the two together.
 
 // mcpArgsProperty is the inputSchema property that carries a leaf's

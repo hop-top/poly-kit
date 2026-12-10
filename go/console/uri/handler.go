@@ -20,6 +20,7 @@ func handlerIDCmd(defaults HandlerConfig) *cobra.Command {
 		Long:  "Print the stable language-scoped URI handler artifact identity.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			f.Format = output.ExplicitFormat(cmd, formatText)
 			spec := f.spec()
 			id, err := spec.HandlerID()
 			if err != nil {
@@ -47,6 +48,7 @@ func handlerGenerateCmd(defaults HandlerConfig) *cobra.Command {
 		Long:  "Generate an OS-specific URI handler snippet for Linux, macOS/iOS, or Windows.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			f.Format = output.ExplicitFormat(cmd, formatText)
 			spec := f.spec()
 			snippet, err := generate.Snippet(f.Platform, spec)
 			if err != nil {
@@ -108,7 +110,6 @@ func installHandlerFlags(cmd *cobra.Command, f *handlerFlags, includeGenerate bo
 	cmd.Flags().StringVar(&f.Version, "version", f.Version, "Optional app version metadata")
 	cmd.Flags().StringVar(&f.Channel, "channel", f.Channel, "Optional release channel metadata")
 	cmd.Flags().StringVar(&f.DisplayName, "display-name", f.DisplayName, "Optional human display name")
-	cmd.Flags().StringVar(&f.Format, "format", formatText, "Output format: text|json|yaml|table")
 	if includeGenerate {
 		cmd.Flags().StringVar(&f.Platform, "platform", f.Platform, "Target platform: linux|macos|ios|windows")
 		cmd.Flags().StringVar(&f.Output, "output", f.Output, "Output file path, or - for stdout")

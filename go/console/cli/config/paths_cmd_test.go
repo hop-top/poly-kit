@@ -8,11 +8,13 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
 	kitcliconfig "hop.top/kit/go/console/cli/config"
+	"hop.top/kit/go/console/output"
 )
 
 // fakeChain returns a deterministic four-rung resolution chain. Only
@@ -29,6 +31,9 @@ func fakeChain(cwd string) []kitcliconfig.ResolvedPath {
 
 func runCmd(t *testing.T, cmd *cobra.Command, args ...string) (string, string, error) {
 	t.Helper()
+	if cmd.PersistentFlags().Lookup("format") == nil {
+		output.RegisterFlags(cmd, viper.New())
+	}
 	out := &bytes.Buffer{}
 	errBuf := &bytes.Buffer{}
 	cmd.SetOut(out)

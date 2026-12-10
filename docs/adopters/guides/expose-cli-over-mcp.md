@@ -9,7 +9,7 @@ socket.
 
 Developers with a kit CLI who want LLM hosts — Claude Desktop, Claude
 Code, IDE agents, gateway-fronted fleets — to call their commands as
-MCP tools. For the *static* tool descriptors `<tool> spec --format mcp`
+MCP tools. For the *static* tool descriptors `<tool> spec --dialect mcp`
 renders, see the
 [toolspec adopter guide](../integrations/toolspec-adopter-guide.md)
 instead — that path never executes anything. It publishes the same
@@ -926,7 +926,7 @@ capabilities not supported:
 - [secure-remote-serving.md](secure-remote-serving.md) — `Auth`, the
   permission gate, the audit trail
 - [toolspec adopter guide](../integrations/toolspec-adopter-guide.md)
-  — static MCP descriptors (`<tool> spec --format mcp`)
+  — static MCP descriptors (`<tool> spec --dialect mcp`)
 - [cmdsurface reference](../reference/cmdsurface.md) — the bridge and
   the deprecation schedule
 - MCP specification:

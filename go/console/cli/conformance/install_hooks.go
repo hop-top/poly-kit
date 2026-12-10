@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/output"
 )
 
 // Marker strings the installer writes into each shim and recognizes
@@ -50,7 +51,6 @@ func installHooksCmd() *cobra.Command {
 	var (
 		dryRun bool
 		force  bool
-		format string
 		root   string
 	)
 	cmd := &cobra.Command{
@@ -67,14 +67,13 @@ without --force. `,
 				// tagged dry-run).
 				dryRun: cli.IsDryRun(cmd),
 				force:  force,
-				format: format,
+				format: output.ExplicitFormat(cmd, "human"),
 				root:   root,
 			})
 		},
 	}
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "preview changes without writing files")
 	cmd.Flags().BoolVar(&force, "force", false, "overwrite a non-kit-managed pre-commit hook")
-	cmd.Flags().StringVar(&format, "format", "human", "output format: `human|json`")
 	cmd.Flags().StringVar(&root, "root", "", "repository root (default: git toplevel or cwd)")
 	_ = cmd.Flags().MarkHidden("root")
 	return cmd

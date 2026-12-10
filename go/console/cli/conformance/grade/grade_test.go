@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/viper"
+
 	"hop.top/kit/go/conformance/client"
 	"hop.top/kit/go/conformance/scenario"
 	"hop.top/kit/go/console/output"
@@ -36,6 +38,7 @@ func TestGradeLeafSuccess(t *testing.T) {
 
 	dir := makeCassetteDir(t)
 	cmd := Cmd()
+	output.RegisterFlags(cmd, viper.New())
 	var stdout, stderr bytes.Buffer
 	cmd.SetOut(&stdout)
 	cmd.SetErr(&stderr)
@@ -73,6 +76,7 @@ func TestGradeLeafFailMapsExitCode(t *testing.T) {
 
 	dir := makeCassetteDir(t)
 	cmd := Cmd()
+	output.RegisterFlags(cmd, viper.New())
 	var stdout, stderr bytes.Buffer
 	cmd.SetOut(&stdout)
 	cmd.SetErr(&stderr)
@@ -125,6 +129,7 @@ func TestGradeLeafFailShowsAssertionTraces(t *testing.T) {
 		t.Helper()
 		dir := makeCassetteDir(t)
 		cmd := Cmd()
+		output.RegisterFlags(cmd, viper.New())
 		var stdout, stderr bytes.Buffer
 		cmd.SetOut(&stdout)
 		cmd.SetErr(&stderr)
@@ -168,6 +173,7 @@ func TestGradeLeafFailShowsAssertionTraces(t *testing.T) {
 func TestGradeLeafMissingService(t *testing.T) {
 	dir := makeCassetteDir(t)
 	cmd := Cmd()
+	output.RegisterFlags(cmd, viper.New())
 	cmd.SetOut(&bytes.Buffer{})
 	cmd.SetErr(&bytes.Buffer{})
 	cmd.SetContext(context.Background())
@@ -203,6 +209,7 @@ func TestGradeLeafCIFlipsToJSON(t *testing.T) {
 	t.Setenv("CI", "true")
 	dir := makeCassetteDir(t)
 	cmd := Cmd()
+	output.RegisterFlags(cmd, viper.New())
 	var stdout bytes.Buffer
 	cmd.SetOut(&stdout)
 	cmd.SetErr(&bytes.Buffer{})
@@ -232,6 +239,7 @@ func TestGradeLeafBadFormat(t *testing.T) {
 
 	dir := makeCassetteDir(t)
 	cmd := Cmd()
+	output.RegisterFlags(cmd, viper.New())
 	cmd.SetOut(&bytes.Buffer{})
 	cmd.SetErr(&bytes.Buffer{})
 	cmd.SetContext(context.Background())
@@ -249,6 +257,7 @@ func TestGradeLeafBadFormat(t *testing.T) {
 func TestGradeLeafBadTier(t *testing.T) {
 	dir := makeCassetteDir(t)
 	cmd := Cmd()
+	output.RegisterFlags(cmd, viper.New())
 	cmd.SetOut(&bytes.Buffer{})
 	cmd.SetErr(&bytes.Buffer{})
 	cmd.SetContext(context.Background())

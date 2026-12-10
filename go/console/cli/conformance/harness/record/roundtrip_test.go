@@ -9,6 +9,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/spf13/viper"
+	"hop.top/kit/go/console/output"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -67,6 +70,7 @@ func gradeCassette(t *testing.T, cassetteDir, service, token string) (map[string
 	t.Helper()
 	verdictFile := filepath.Join(t.TempDir(), "verdict.json")
 	cmd := grade.Cmd()
+	output.RegisterFlags(cmd, viper.New())
 	buf := &bytes.Buffer{}
 	cmd.SetOut(buf)
 	cmd.SetErr(buf)

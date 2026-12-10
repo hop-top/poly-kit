@@ -3,7 +3,7 @@ package cmdsurface
 // This surface and go/ai/toolspec/adapters/mcp.go emit the SAME tool
 // shape — one MCP tool per leaf command, dotted names, the same
 // inputSchema — from two projections: this one for live MCP exec,
-// that one for the static `<tool> spec --format mcp` descriptor.
+// that one for the static `<tool> spec --dialect mcp` descriptor.
 //
 // The code is duplicated rather than shared because go/console/cli
 // imports this package, so reaching for toolspec's cli walker here
