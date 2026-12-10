@@ -95,3 +95,22 @@ func TestRunTLCInit_Success(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, skipped, "tlc on PATH must not report skipped")
 }
+
+func TestRunTLCInit_AlreadyInitializedElsewhere(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-stub tlc not portable to Windows")
+	}
+	for _, msg := range []string{
+		"GENERIC: already initialized at /x/.tlc/config.yaml; re-run with: tlc init --force",
+		"tlc init: .Tlc directory already exists",
+	} {
+		stubDir := t.TempDir()
+		stub := "#!/bin/sh\necho '" + msg + "' >&2\nexit 4\n"
+		require.NoError(t, os.WriteFile(filepath.Join(stubDir, "tlc"), []byte(stub), 0o755))
+		t.Setenv("PATH", stubDir)
+
+		skipped, err := runTLCInit(context.Background(), t.TempDir())
+		require.NoError(t, err, msg)
+		assert.True(t, skipped, msg)
+	}
+}
