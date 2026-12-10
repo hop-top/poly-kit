@@ -44,6 +44,9 @@ func NewWithClient(c *api.Client, mount, prefix string) *Store {
 func (s *Store) path(key string) string { return s.prefix + key }
 
 func isNotFound(err error) bool {
+	if errors.Is(err, api.ErrSecretNotFound) {
+		return true
+	}
 	var re *api.ResponseError
 	if errors.As(err, &re) && re.StatusCode == 404 {
 		return true
