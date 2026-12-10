@@ -56,7 +56,6 @@ Pass the manifest with --toolspec <file>, or --toolspec - for stdin.`,
 		},
 	}
 	cmd.Flags().StringVar(&path, "toolspec", "", "manifest file from `<tool> spec --format json` (- for stdin)")
-	output.RegisterFlags(cmd, v)
 	return cmd
 }
 

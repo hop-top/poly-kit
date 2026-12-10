@@ -8,15 +8,18 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"hop.top/kit/go/console/cli/conformance"
+	"hop.top/kit/go/console/output"
 )
 
 func runVerifyToolspec(t *testing.T, args ...string) (stdout *bytes.Buffer, err error) {
 	t.Helper()
 	root := conformance.Cmd()
+	output.RegisterFlags(root, viper.New())
 	root.SetArgs(append([]string{"verify-toolspec"}, args...))
 	stdout = &bytes.Buffer{}
 	root.SetOut(stdout)
