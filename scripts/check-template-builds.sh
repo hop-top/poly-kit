@@ -17,7 +17,8 @@
 # that uses new kit API cannot build against the old pin there. Every
 # change is therefore checked in --source mode: the template must build
 # against the kit it ships with. --pin runs where the pin is meaningful:
-# on the release PR and after the release is published (the publish
+# on the kit release PR (port release PRs keep the old pin) and after the
+# release is published (the publish
 # workflow), where it proves the published tag builds from the proxy.
 #
 # --pin skips (exit 0, notice on stderr) while the pin is a release the

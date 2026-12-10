@@ -380,7 +380,10 @@ jobs:
         with:
           go-version-file: go.mod
       - run: make check-template-builds
-      - if: startsWith(github.head_ref, 'release-please--')
+      # Only the Go kit release PR bumps the template pin; port release
+      # PRs keep the previous pin while the template may already use
+      # newer kit API.
+      - if: github.head_ref == 'release-please--branches--next--components--kit' || github.head_ref == 'release-please--branches--main--components--kit'
         run: make check-template-builds-pin
 
   # ── Test ───────────────────────────────────────────────────────
