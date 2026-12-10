@@ -15,11 +15,18 @@
 //! # Wire
 //!
 //! JSON text frames, the same as Go's links without streams: an optional
-//! auth frame `{"auth":"<token>"}` answered by `{"type":"auth_ok"}`,
-//! then kit event frames `{topic, source, timestamp, payload, origin,
-//! workspace_id?, id?}`. Inbound CloudEvents frames are read too. A Go
-//! peer that speaks streams falls back to this, so Go and Rust peers mix
-//! in either role. Pinned by `contracts/bus-v1/streams/wire/plain_ack.jsonl`.
+//! auth frame `{"auth":"<token>", "caps":...}` answered by an ack, then
+//! event frames in the negotiated format: kit frames `{topic, source,
+//! timestamp, payload, origin, workspace_id?, id?}` or, wire v2,
+//! CloudEvents 1.0 structured-mode documents (see
+//! [`NetworkOptions::frames`]). Inbound frames are read in either
+//! format. The dialer's auth frame carries the caps of this adapter
+//! (both formats decoded, no stream links); an acceptor answers a dialer
+//! that sent caps with an extended ack naming its own, and a dialer that
+//! sent none with the plain `{"type":"auth_ok"}`. A format is used for a
+//! peer only when its caps list it, so Go and Rust peers mix in either
+//! role. Pinned by `contracts/bus-v1/streams/wire/plain_ack.jsonl` and
+//! `contracts/bus-v1/cloudevents`.
 //!
 //! # Behaviour, as in Go
 //!
@@ -38,7 +45,7 @@
 //! - Close sends 1001 to every peer and waits for the readers.
 //! - The adapter publishes its own events on the local bus, never
 //!   forwarded: `kit.runtime.link.connected` (`peer`, `stream` empty,
-//!   `resume` `unsupported`, `format` `kit`) when an outbound link comes
+//!   `resume` `unsupported`, `format` the negotiated one) when an outbound link comes
 //!   up, `kit.runtime.link.disconnected` (`peer`, `final`, `code` when
 //!   known: `auth`, `timeout`) when one goes down or a handshake is
 //!   refused (once per change of code), and
@@ -63,8 +70,8 @@
 //!   transport); [`NetworkOptions::tls_config`] takes a rustls config,
 //!   which Android needs. Feature `bus-network-webpki-roots` adds
 //!   Mozilla's roots to the defaults.
-//! - Not yet ported: streams (resume, subscriptions, outbox, positions),
-//!   CloudEvents outbound frames and binary CloudEvents data inbound.
+//! - Not yet ported: streams (resume, subscriptions, outbox, positions)
+//!   and binary CloudEvents data inbound.
 //!   Inbound frames on the adapter's own topics are dropped, as Go does.
 
 mod accept;

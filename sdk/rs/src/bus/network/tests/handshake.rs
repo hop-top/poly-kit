@@ -108,9 +108,7 @@ pub(super) fn scripted_acceptor(
 /// An ack other than `auth_ok` is a refusal: 1008 `auth rejected`.
 #[test]
 fn dialer_refuses_an_ack_other_than_auth_ok() {
-    let (addr, rx) = scripted_acceptor(Some(
-        r#"{"type":"session_error","code":"bad_request","message":"x"}"#,
-    ));
+    let (addr, rx) = scripted_acceptor(Some(r#"{"type":"nope"}"#));
     let b = NetworkAdapter::new(
         DynBus::new(),
         NetworkOptions::new().auth(StaticTokenAuth::new("tok")),
@@ -125,6 +123,29 @@ fn dialer_refuses_an_ack_other_than_auth_ok() {
         b.link_state(&format!("ws://{addr}/")).map(|s| s.code),
         Some("auth".to_string())
     );
+    close(&b);
+}
+
+/// A `session_error` ack refuses the session: final, with the acceptor's
+/// code, and closed with 1008 `invalid session`.
+#[test]
+fn dialer_reports_a_session_error_as_final() {
+    let (addr, rx) = scripted_acceptor(Some(
+        r#"{"type":"session_error","code":"bad_request","message":"x"}"#,
+    ));
+    let b = NetworkAdapter::new(
+        DynBus::new(),
+        NetworkOptions::new().auth(StaticTokenAuth::new("tok")),
+    );
+    let bb = b.clone();
+    let err = within(move || bb.connect(&Context::background(), &format!("ws://{addr}/")))
+        .expect_err("refused");
+    assert!(matches!(err, NetworkError::Session(_)), "{err:?}");
+    assert!(err.is_final());
+    let frames = rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert_eq!(frames[1], r#"close Some((1008, "invalid session"))"#);
+    let st = b.link_state(&format!("ws://{addr}/")).expect("registered");
+    assert_eq!((st.code.as_str(), st.is_final), ("bad_request", true));
     close(&b);
 }
 
@@ -150,13 +171,18 @@ fn dialer_times_out_a_silent_acceptor() {
         "bus: network auth failed: no ack before the timeout"
     );
     let frames = rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert_eq!(frames.len(), 2, "{frames:?}");
+    assert_eq!(frames[1], r#"close Some((1008, "auth ack timeout"))"#);
+    // The first frame carries the token and this side's caps: it decodes
+    // both frame formats and takes no stream link.
+    let hello: serde_json::Value = serde_json::from_str(&frames[0]).unwrap();
+    assert_eq!(hello["auth"], "tok");
     assert_eq!(
-        frames,
-        vec![
-            r#"{"auth":"tok"}"#.to_string(),
-            r#"close Some((1008, "auth ack timeout"))"#.to_string()
-        ]
+        hello["caps"]["frames"],
+        serde_json::json!(["kit", "cloudevents"])
     );
+    assert_eq!(hello["caps"]["streams"], 0);
+    assert_eq!(hello["origin"], b.origin_id());
     assert_eq!(
         b.link_state(&format!("ws://{addr}/")).map(|s| s.code),
         Some("timeout".to_string())

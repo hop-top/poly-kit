@@ -9,6 +9,7 @@ use super::error::NetworkError;
 use super::filter::TopicFilter;
 #[cfg(doc)]
 use super::NetworkAdapter;
+use crate::bus::cloudevents::FrameFormat;
 
 /// Options for a [`NetworkAdapter`]: Go's `NetworkOption`s. Later calls
 /// win.
@@ -21,6 +22,7 @@ pub struct NetworkOptions {
     pub(crate) relay: bool,
     pub(crate) on_error: Option<ErrorFunc>,
     pub(crate) tls: Option<Arc<rustls::ClientConfig>>,
+    pub(crate) frames: FrameFormat,
 }
 
 /// Receives errors the adapter cannot return to a caller.
@@ -55,6 +57,20 @@ impl NetworkOptions {
     /// The handshake credentials for both directions: Go's `WithAuth`.
     pub fn auth(mut self, a: impl Authenticator + 'static) -> Self {
         self.auth = Some(Arc::new(a));
+        self
+    }
+
+    /// The outbound frame format: Go's `WithFrameFormat`. The default is
+    /// [`FrameFormat::Kit`], the only format every peer reads.
+    /// [`FrameFormat::CloudEvents`] (CloudEvents 1.0 structured mode, wire
+    /// v2) is sent to a peer only once its handshake advertises that it
+    /// decodes it; a peer that did not advertise it, or that sent no
+    /// handshake at all behind an authenticator, gets kit frames. Without
+    /// an authenticator there is no handshake and the configured format
+    /// goes out as it is, so use it only once every peer decodes it.
+    /// Inbound frames are read in either format whatever this says.
+    pub fn frames(mut self, f: FrameFormat) -> Self {
+        self.frames = f;
         self
     }
 
@@ -96,6 +112,7 @@ impl fmt::Debug for NetworkOptions {
             .field("backoff", &self.backoff)
             .field("origin_id", &self.origin_id)
             .field("auth", &self.auth.is_some())
+            .field("frames", &self.frames)
             .field("relay", &self.relay)
             .field("error_func", &self.on_error.is_some())
             .field("tls_config", &self.tls.is_some())

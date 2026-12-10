@@ -4,9 +4,11 @@
 //
 //   - stdout: {"event":"ready","url":...} once serving or connected, then
 //     {"event":"got","topic":...,"source":...,"payload":...} for every
-//     event its bus delivers, local publishes included;
+//     event its bus delivers, local publishes included (plus
+//     workspace_id, subject and extensions when the event has them);
 //   - stdin: {"cmd":"publish","topic":...,"source":...,"payload":...}
-//     publishes on its bus; {"cmd":"quit"} or EOF closes and exits.
+//     publishes on its bus (workspace_id, subject and extensions are
+//     optional); {"cmd":"quit"} or EOF closes and exits.
 //
 // The Rust side drives it from tests/bus_network_crosslang.rs.
 package main
@@ -29,10 +31,13 @@ import (
 )
 
 type command struct {
-	Cmd     string `json:"cmd"`
-	Topic   string `json:"topic"`
-	Source  string `json:"source"`
-	Payload any    `json:"payload"`
+	Cmd         string         `json:"cmd"`
+	Topic       string         `json:"topic"`
+	Source      string         `json:"source"`
+	Payload     any            `json:"payload"`
+	WorkspaceID string         `json:"workspace_id"`
+	Subject     string         `json:"subject"`
+	Extensions  map[string]any `json:"extensions"`
 }
 
 var outMu sync.Mutex
@@ -58,6 +63,7 @@ func run() error {
 	origin := flag.String("origin", "", "origin id")
 	token := flag.String("token", "", "shared auth token")
 	relay := flag.Bool("relay", false, "hub: relay between peers")
+	frames := flag.String("frames", "kit", "outbound frame format: kit or cloudevents")
 	flag.Parse()
 
 	b := bus.New()
@@ -69,13 +75,30 @@ func run() error {
 		opts = append(opts, bus.WithAuth(&bus.StaticTokenAuth{Token_: *token}))
 	}
 	opts = append(opts, bus.WithRelay(*relay))
+	switch *frames {
+	case "kit":
+	case "cloudevents":
+		opts = append(opts, bus.WithFrameFormat(bus.FrameCloudEvents))
+	default:
+		return errors.New("unknown -frames " + *frames)
+	}
 	n := bus.NewNetworkAdapter(b, opts...)
 
 	b.Subscribe("#", func(_ context.Context, e bus.Event) error {
 		if strings.HasPrefix(string(e.Topic), "kit.runtime.") {
 			return nil
 		}
-		emit(map[string]any{"event": "got", "topic": string(e.Topic), "source": e.Source, "payload": e.Payload})
+		got := map[string]any{"event": "got", "topic": string(e.Topic), "source": e.Source, "payload": e.Payload}
+		if e.WorkspaceID != "" {
+			got["workspace_id"] = e.WorkspaceID
+		}
+		if e.Subject != "" {
+			got["subject"] = e.Subject
+		}
+		if len(e.Extensions) > 0 {
+			got["extensions"] = e.Extensions
+		}
+		emit(got)
 		return nil
 	})
 
@@ -111,7 +134,15 @@ func run() error {
 			break
 		}
 		if c.Cmd == "publish" {
-			_ = b.Publish(context.Background(), bus.NewEvent(bus.Topic(c.Topic), c.Source, c.Payload))
+			e := bus.NewEvent(bus.Topic(c.Topic), c.Source, c.Payload)
+			// JSON numbers decode as float64; extensions take integers.
+			for k, v := range c.Extensions {
+				if f, ok := v.(float64); ok && f == float64(int(f)) {
+					c.Extensions[k] = int(f)
+				}
+			}
+			e.WorkspaceID, e.Subject, e.Extensions = c.WorkspaceID, c.Subject, c.Extensions
+			_ = b.Publish(context.Background(), e)
 		}
 	}
 	_ = n.Close()

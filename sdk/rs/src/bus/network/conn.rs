@@ -20,10 +20,12 @@ use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 use tokio_tungstenite::WebSocketStream;
 
 use super::sync::Signal;
+use crate::bus::cloudevents::FrameFormat;
 use crate::bus::context::{CancelHandle, Context};
 
 pub(crate) const STATUS_NORMAL: u16 = 1000;
 pub(crate) const STATUS_GOING_AWAY: u16 = 1001;
+pub(crate) const STATUS_PROTOCOL: u16 = 1002;
 pub(crate) const STATUS_POLICY: u16 = 1008;
 pub(crate) const STATUS_TOO_BIG: u16 = 1009;
 pub(crate) const STATUS_INTERNAL: u16 = 1011;
@@ -122,6 +124,8 @@ pub(crate) struct Link {
     pub(crate) id: u64,
     pub(crate) addr: String,
     pub(crate) outbound: bool,
+    /// The frame format negotiated for this link's outbound events.
+    pub(crate) format: FrameFormat,
     sink: tokio::sync::Mutex<WsSink>,
     /// Fired once the link is closing: Go's `l.ctx` canceled.
     pub(crate) closing: Signal,
@@ -140,13 +144,20 @@ pub(crate) struct Link {
 }
 
 impl Link {
-    pub(crate) fn new(addr: String, outbound: bool, sink: WsSink, origin: String) -> Arc<Link> {
+    pub(crate) fn new(
+        addr: String,
+        outbound: bool,
+        sink: WsSink,
+        origin: String,
+        format: FrameFormat,
+    ) -> Arc<Link> {
         let (ctx, ctx_cancel) = Context::background().with_cancel();
         static NEXT: AtomicU64 = AtomicU64::new(1);
         Arc::new(Link {
             id: NEXT.fetch_add(1, Ordering::Relaxed),
             addr,
             outbound,
+            format,
             sink: tokio::sync::Mutex::new(sink),
             closing: Signal::default(),
             ctx,

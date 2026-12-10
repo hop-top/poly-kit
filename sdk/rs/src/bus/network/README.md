@@ -15,6 +15,7 @@ offline marker is `hop_top_kit::netpolicy`.
 - you serve with axum → `any(net.axum_handler())` (feature `bus-network-axum`)
 - peers must prove a shared secret → `NetworkOptions::auth(StaticTokenAuth::new(t))`, or `auth_from_env(&names)`
 - a hub bridges several peers → `NetworkOptions::relay(true)`; only some topics may leave → `TopicFilter`
+- you want CloudEvents frames on the wire (wire v2) → `NetworkOptions::frames(FrameFormat::CloudEvents)`; peers that do not advertise it keep getting kit frames
 - you run your own tokio runtime → `TokioSpawn` is the `Spawn` for `subscribe_async`
 - you dial `wss://` on Android, or trust your own CA → `NetworkOptions::tls_config(Arc<rustls::ClientConfig>)`
 - you watch links come and go → subscribe `kit.runtime.link.#`; unreturned errors → `NetworkOptions::error_func`
@@ -35,9 +36,12 @@ bus_a.publish(&Event::new("crm.sales.deal.created", "crm", json!({"id": 1})))?; 
 
 - Feature `bus-network`: tokio (current-thread runtime on one `kit-bus-network` thread), tokio-tungstenite,
   rustls on ring with the platform roots. Native only; the wasm32 core (`bus`, `netpolicy`) pulls none of it.
-- Wire: Go's links without streams. Auth frame `{"auth":"<token>"}`, ack exactly `{"type":"auth_ok"}`,
-  kit event frames out, kit or CloudEvents frames in. Pinned by
-  [`contracts/bus-v1/streams/wire/plain_ack.jsonl`](../../../../../contracts/bus-v1/streams/wire/README.md).
+- Wire: Go's links without streams. Auth frame `{"auth":"<token>"}` plus this side's caps, ack the plain
+  `{"type":"auth_ok"}` to a dialer without caps and an extended ack (caps, origin) to one with them.
+  Event frames go out in the format the handshake negotiates (`NetworkOptions::frames`: kit by default,
+  CloudEvents wire v2 when the peer's caps list it), in either format in. Pinned by
+  [`contracts/bus-v1/streams/wire/plain_ack.jsonl`](../../../../../contracts/bus-v1/streams/wire/README.md)
+  and [`contracts/bus-v1/cloudevents`](../../../../../contracts/bus-v1/cloudevents/README.md).
 - Connect checks the context's `NetPolicy` before dialing; offline is remembered for reconnects.
 - Auth ack within 10 s; refusals close 1008, internal failures 1011. Writes time out after 5 s; three
   failures in a row evict a link. Reads are limited to 32768 bytes (1009). Close sends 1001.
@@ -50,7 +54,7 @@ bus_a.publish(&Event::new("crm.sales.deal.created", "crm", json!({"id": 1})))?; 
 - Relay skips the arrival link; empty origins take the link's; a duplicate inbound address gets 1000.
 - TLS: platform roots by default (none on Android: pass `tls_config`); `bus-network-webpki-roots` adds
   Mozilla's.
-- Not yet ported: streams, CloudEvents outbound frames, binary CloudEvents data, the browser transport.
+- Not yet ported: streams, binary CloudEvents data, the browser transport.
 - Parity: Go's network tests ported by name in `tests/bus_network*.rs`; Go and Rust peers mixed in
   `tests/bus_network_crosslang.rs` (`make test-parity-bus-network`).
 

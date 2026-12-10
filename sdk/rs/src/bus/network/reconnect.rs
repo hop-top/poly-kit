@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::adapter::{Inner, State};
+use super::error::NetworkError;
 use super::runtime;
 use crate::util::retry::SplitMix64;
 
@@ -177,7 +178,9 @@ impl Inner {
             }
             let (dial_ctx, _cancel) = ctx.with_timeout(DIAL_TIMEOUT);
             let done = tokio::select! {
-                r = self.connect(dial_ctx, addr.to_string(), true) => r.is_ok(),
+                r = self.connect(dial_ctx, addr.to_string(), true) => {
+                    r.as_ref().map_or_else(NetworkError::is_final, |()| true)
+                }
                 () = self.closing.wait() => true,
             };
             let max = self.reconnect.max_attempts;

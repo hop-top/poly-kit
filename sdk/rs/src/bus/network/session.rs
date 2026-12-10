@@ -12,15 +12,17 @@ use tokio_tungstenite::{client_async_tls_with_config, Connector};
 use super::adapter::{policy, Inner};
 use super::conn::{
     close_raw, read_next, split, ws_config, Link, Read, WsSink, WsSource, STATUS_GOING_AWAY,
-    STATUS_INTERNAL, STATUS_NORMAL, STATUS_POLICY,
+    STATUS_INTERNAL, STATUS_NORMAL, STATUS_POLICY, STATUS_PROTOCOL,
 };
 use super::ctx::done;
 use super::error::NetworkError;
 use super::runtime;
-use super::wire::{auth_frame, is_auth_ok};
+use super::wire;
+use crate::bus::cloudevents::FrameFormat;
 use crate::bus::context::Context;
 use crate::bus::stream::{
-    LinkResume, LinkState, REASON_UNSUPPORTED, TOPIC_LINK_CONNECTED, TOPIC_STREAM_INVALIDATED,
+    encode_auth_frame, negotiate, parse_ack, Ack, AckError, LinkResume, LinkState,
+    REASON_UNSUPPORTED, TOPIC_LINK_CONNECTED, TOPIC_STREAM_INVALIDATED,
 };
 use crate::netpolicy::PolicyError;
 use serde_json::json;
@@ -56,7 +58,7 @@ impl Inner {
         if !from_loop {
             self.register(&addr);
         }
-        let (sink, source) = match self.handshake(&ctx, sink, source).await {
+        let (sink, source, format) = match self.handshake(&ctx, sink, source).await {
             Ok(halves) => halves,
             Err(e) => return Err(self.handshake_failed(&addr, e).await),
         };
@@ -81,7 +83,7 @@ impl Inner {
                 Err((STATUS_NORMAL, "duplicate", Ok(())))
             } else {
                 let sink = sink.take().expect("sink is taken once");
-                let link = Link::new(addr.clone(), true, sink, String::new());
+                let link = Link::new(addr.clone(), true, sink, String::new(), format);
                 st.conns.insert(addr.clone(), Arc::clone(&link));
                 // A fresh state also clears Final and the code of an
                 // earlier refused handshake.
@@ -91,6 +93,7 @@ impl Inner {
                 peer.state = LinkState {
                     connected: true,
                     resume: Some(LinkResume::Unsupported),
+                    format,
                     ..LinkState::default()
                 };
                 self.tasks.add();
@@ -118,7 +121,7 @@ impl Inner {
             inner
                 .publish_local(
                     TOPIC_LINK_CONNECTED,
-                    json!({"peer": addr, "stream": "", "resume": LinkResume::Unsupported.as_str(), "format": "kit"}),
+                    json!({"peer": addr, "stream": "", "resume": LinkResume::Unsupported.as_str(), "format": format.to_string()}),
                 )
                 .await;
             if reconnect {
@@ -136,16 +139,18 @@ impl Inner {
         Ok(())
     }
 
-    /// Sends the auth frame and waits for the ack, when an authenticator
-    /// is set.
+    /// Sends the auth frame (with this adapter's caps) and waits for the
+    /// ack, when an authenticator is set. Returns the frame format the
+    /// peer's caps negotiate: the configured one when the peer decodes
+    /// it, kit otherwise.
     async fn handshake(
         &self,
         ctx: &Context,
         mut sink: WsSink,
         mut source: WsSource,
-    ) -> Result<(WsSink, WsSource), NetworkError> {
+    ) -> Result<(WsSink, WsSource, FrameFormat), NetworkError> {
         let Some(auth) = &self.auth else {
-            return Ok((sink, source));
+            return Ok((sink, source, self.frames));
         };
         // The authenticator is caller code and may block: keep it off the
         // network thread.
@@ -160,8 +165,12 @@ impl Inner {
                 return Err(NetworkError::Token(Arc::from(e)));
             }
         };
+        let mine = wire::caps(0);
+        let frame = encode_auth_frame(&token, Some(&mine), &self.origin_id, "", None);
         let sent = tokio::select! {
-            r = sink.send(Message::text(auth_frame(&token))) => r.map_err(|e| e.to_string()),
+            r = sink.send(Message::text(String::from_utf8_lossy(&frame).into_owned())) => {
+                r.map_err(|e| e.to_string())
+            }
             e = done(ctx) => Err(e.to_string()),
         };
         if let Err(e) = sent {
@@ -175,11 +184,24 @@ impl Inner {
             _ = done(ctx) => None,
         };
         match ack {
-            Some(Read::Data(d)) if is_auth_ok(&d) => Ok((sink, source)),
-            Some(Read::Data(_)) => {
-                close_raw(sink, source, STATUS_POLICY, "auth rejected").await;
-                Err(NetworkError::AuthFailed)
-            }
+            Some(Read::Data(d)) => match parse_ack(&d, mine.streams) {
+                Ok(Ack::AuthOk(a)) => {
+                    let (_, format) = negotiate(&mine, a.caps.as_ref(), true, self.frames);
+                    Ok((sink, source, format))
+                }
+                Ok(Ack::SessionError(e)) => {
+                    close_raw(sink, source, STATUS_POLICY, "invalid session").await;
+                    Err(NetworkError::Session(e))
+                }
+                Err(AckError::Protocol(p)) => {
+                    close_raw(sink, source, STATUS_PROTOCOL, "protocol error").await;
+                    Err(NetworkError::Protocol(p))
+                }
+                Err(AckError::Rejected) => {
+                    close_raw(sink, source, STATUS_POLICY, "auth rejected").await;
+                    Err(NetworkError::AuthFailed)
+                }
+            },
             // The acceptor refused us.
             Some(Read::Closed(Some(STATUS_POLICY))) => Err(NetworkError::AuthFailed),
             _ => {
@@ -200,9 +222,11 @@ impl Inner {
             source: Box::new(err.clone()),
         })
         .await;
-        let code = match err {
-            NetworkError::AckTimeout => "timeout",
-            NetworkError::AuthFailed => "auth",
+        let (code, is_final) = match &err {
+            NetworkError::AckTimeout => ("timeout".to_string(), false),
+            NetworkError::AuthFailed => ("auth".to_string(), false),
+            NetworkError::Session(e) => (e.code.clone(), true),
+            NetworkError::Protocol(_) => ("protocol".to_string(), true),
             _ => return err,
         };
         let publish = {
@@ -212,16 +236,19 @@ impl Inner {
             match st.peers.get_mut(addr) {
                 None => true,
                 Some(p) => {
-                    let repeat = !p.state.connected && p.state.code == code && !p.state.is_final;
+                    let repeat = !is_final
+                        && !p.state.connected
+                        && p.state.code == code
+                        && !p.state.is_final;
                     p.state.connected = false;
-                    p.state.code = code.to_string();
-                    p.state.is_final = false;
+                    p.state.code = code.clone();
+                    p.state.is_final = is_final;
                     !repeat
                 }
             }
         };
         if publish {
-            self.publish_disconnected(addr, false, code).await;
+            self.publish_disconnected(addr, is_final, &code).await;
         }
         err
     }

@@ -5,6 +5,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::bus::context::ContextError;
+use crate::bus::stream::{ProtocolError, StreamError};
 use crate::netpolicy::{HostNotAllowedError, OfflineError};
 
 /// The error an authenticator returns. Any error type works; the adapter
@@ -48,6 +49,13 @@ pub enum NetworkError {
     Write(String),
     /// The caller's context was done during the handshake.
     Context(ContextError),
+    /// The acceptor refused the session (`session_error`). Final: the
+    /// address is not retried until the next explicit connect.
+    Session(StreamError),
+    /// The acceptor's reply broke the stream protocol. Final.
+    Protocol(ProtocolError),
+    /// An outbound frame could not be encoded, so it was not sent.
+    Encode(String),
     /// A failed handshake as the error callback reports it: Go's
     /// `bus: handshake with <addr>: <err>`, the address without its
     /// userinfo, query and fragment. The predicates look through it.
@@ -60,6 +68,16 @@ pub enum NetworkError {
 }
 
 impl NetworkError {
+    /// Whether a reconnect loop stops on this error: the acceptor refused
+    /// the session or broke the protocol, so retrying cannot help until
+    /// the next explicit connect.
+    pub(crate) fn is_final(&self) -> bool {
+        matches!(
+            self.inner(),
+            NetworkError::Session(_) | NetworkError::Protocol(_)
+        )
+    }
+
     /// Whether this is [`NetworkError::Closed`]: Go's
     /// `err == ErrBusClosed`.
     pub fn is_closed(&self) -> bool {
@@ -112,6 +130,9 @@ impl fmt::Display for NetworkError {
             NetworkError::AckTimeout => write!(f, "{AUTH_FAILED}: no ack before the timeout"),
             NetworkError::Token(e) => write!(f, "{e}"),
             NetworkError::Write(m) => write!(f, "failed to write auth frame: {m}"),
+            NetworkError::Session(e) => e.fmt(f),
+            NetworkError::Protocol(e) => e.fmt(f),
+            NetworkError::Encode(m) => f.write_str(m),
             NetworkError::Context(e) => write!(f, "{e}"),
             NetworkError::Handshake { addr, source } => {
                 write!(f, "bus: handshake with {addr}: {source}")
@@ -127,6 +148,8 @@ impl Error for NetworkError {
             NetworkError::HostNotAllowed(e) => Some(e),
             NetworkError::Token(e) => Some(e.as_ref()),
             NetworkError::Context(e) => Some(e),
+            NetworkError::Session(e) => Some(e),
+            NetworkError::Protocol(e) => Some(e),
             NetworkError::Handshake { source, .. } => Some(source.as_ref()),
             _ => None,
         }

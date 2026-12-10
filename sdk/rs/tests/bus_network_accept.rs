@@ -262,15 +262,52 @@ fn acceptor_closes_1008_auth_failed() {
 }
 
 #[test]
-fn acceptor_acks_with_the_exact_plain_ack_and_ignores_stream_caps() {
+fn acceptor_acks_a_dialer_without_caps_with_the_exact_plain_ack() {
     let hub = secret_hub();
-    let hello = r#"{"auth":"s3cret","caps":{"streams":1,"frames":["kit","cloudevents"]},"origin":"dialer","session":{"subscribe":["a.#"]}}"#;
     let url = hub.url.clone();
-    let (got, _) = raw_session(url, vec![hello.into()]);
+    let (got, _) = raw_session(url, vec![r#"{"auth":"s3cret","origin":"dialer"}"#.into()]);
     assert_eq!(
         got.first().map(String::as_str),
         Some(r#"{"type":"auth_ok"}"#)
     );
+}
+
+/// A dialer that sent caps gets the extended ack: this acceptor's caps
+/// (both frame formats, no streams) and origin, and no stream, so a
+/// stream-capable dialer reads the link as a legacy one.
+#[test]
+fn acceptor_answers_stream_caps_without_a_stream() {
+    let hub = secret_hub();
+    let hello = r#"{"auth":"s3cret","caps":{"streams":1,"frames":["kit","cloudevents"]},"origin":"dialer","session":{"subscribe":["a.#"]}}"#;
+    let url = hub.url.clone();
+    let (got, _) = raw_session(url, vec![hello.into()]);
+    let ack: serde_json::Value = serde_json::from_str(got.first().expect("an ack")).unwrap();
+    assert_eq!(ack["type"], "auth_ok");
+    assert_eq!(ack["origin"], "hub");
+    assert_eq!(
+        ack["caps"]["frames"],
+        serde_json::json!(["kit", "cloudevents"])
+    );
+    assert_eq!(ack["caps"]["streams"], 0, "{ack}");
+    assert!(
+        ack.get("stream").is_none() && ack.get("session").is_none(),
+        "{ack}"
+    );
+}
+
+/// A malformed session is refused with a `session_error`, then 1008.
+#[test]
+fn acceptor_refuses_a_malformed_session() {
+    let hub = secret_hub();
+    let hello = r#"{"auth":"s3cret","caps":{"streams":1},"session":{"subscribe":["a..b"]}}"#;
+    let url = hub.url.clone();
+    let (got, close) = raw_session(url, vec![hello.into()]);
+    let e: serde_json::Value = serde_json::from_str(got.first().expect("a refusal")).unwrap();
+    assert_eq!(
+        (e["type"].as_str(), e["code"].as_str()),
+        (Some("session_error"), Some("invalid_pattern"))
+    );
+    assert_eq!(close, Some((1008, "invalid session".into())));
 }
 
 #[test]
