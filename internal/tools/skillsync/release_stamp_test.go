@@ -124,6 +124,35 @@ func unregisteredStampFiles(cfg rpConfig, skillMD, plugin []string) []string {
 	return out
 }
 
+// unregisteredSkillsJSONEntries returns, one message per skill, every
+// skills.json entry no json extra-file of the owning package stamps.
+func unregisteredSkillsJSONEntries(cfg rpConfig, skillMD []string) []string {
+	var out []string
+	for _, rel := range skillMD {
+		pkg := ""
+		for p := range cfg.Packages {
+			if p != "." && strings.HasPrefix(rel, p+"/") && len(p) > len(pkg) {
+				pkg = p
+			}
+		}
+		if pkg == "" {
+			pkg = "."
+		}
+		name := path.Base(path.Dir(rel))
+		want := "$.skills[?(@.name=='" + name + "')].version"
+		found := false
+		for _, ef := range cfg.Packages[pkg].ExtraFiles {
+			if ef.Type == "json" && path.Clean(strings.TrimPrefix(ef.Path, "/")) == "skills.json" && ef.JSONPath == want {
+				found = true
+			}
+		}
+		if !found {
+			out = append(out, "skills.json: no json "+want+" extra-file of package "+pkg)
+		}
+	}
+	return out
+}
+
 func loadReleaseConfig(t *testing.T, root string) rpConfig {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(root, ".github", "release-please-config.json"))
@@ -145,7 +174,11 @@ func TestEverySkillFileIsStampedByItsComponent(t *testing.T) {
 	if len(skillMD) == 0 || len(plugin) == 0 {
 		t.Fatalf("found %d SKILL.md and %d plugin.json files; the walk is broken", len(skillMD), len(plugin))
 	}
-	if got := unregisteredStampFiles(loadReleaseConfig(t, root), skillMD, plugin); len(got) > 0 {
+	cfg := loadReleaseConfig(t, root)
+	if got := unregisteredSkillsJSONEntries(cfg, skillMD); len(got) > 0 {
+		t.Errorf("skills.json entries release-please does not stamp (add a json extra-file with the entry's jsonpath to the owning package):\n%s", strings.Join(got, "\n"))
+	}
+	if got := unregisteredStampFiles(cfg, skillMD, plugin); len(got) > 0 {
 		t.Errorf("skill files release-please does not stamp (add them to extra-files of the owning package in .github/release-please-config.json):\n%s", strings.Join(got, "\n"))
 	}
 }
@@ -198,6 +231,29 @@ func stampLikeRelease(t *testing.T, root, rel, version string) {
 	}
 }
 
+// stampSkillsJSON sets the version of one skills.json entry, as the json
+// extra-file registered for the skill does in a release PR.
+func stampSkillsJSON(t *testing.T, root, skill, version string) {
+	t.Helper()
+	p := filepath.Join(root, "skills.json")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f skillsFile
+	if err := json.Unmarshal(b, &f); err != nil {
+		t.Fatal(err)
+	}
+	for i := range f.Skills {
+		if f.Skills[i].Name == skill {
+			f.Skills[i].Version = version
+		}
+	}
+	if err := os.WriteFile(p, marshalJSON(f), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // A release PR rewrites the annotated lines with release-please's own regex;
 // the generated block must still be what the generator writes, for a
 // prerelease replacing a prerelease as much as for any other bump.
@@ -210,6 +266,7 @@ func TestReleaseStampingLeavesSyncCheckClean(t *testing.T) {
 	pj := "packages/ts/skills/acme-kit-ts/.claude-plugin/plugin.json"
 	for _, v := range []string{"1.1.0-alpha.1", "1.1.0-alpha.2", "1.1.0", "1.1.1"} {
 		stampLikeRelease(t, root, ts, v)
+		stampSkillsJSON(t, root, "acme-kit-ts", v)
 		edit(t, root, pj, `"version": "`+readJSON(t, root, pj)["version"].(string)+`"`, `"version": "`+v+`"`)
 		edit(t, root, "manifest.json", `"packages/ts": "`+readJSON(t, root, "manifest.json")["packages/ts"].(string)+`"`, `"packages/ts": "`+v+`"`)
 		if code, out, e := runCLI(t, root, "sync", "--check"); code != 0 {

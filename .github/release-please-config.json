@@ -114,6 +114,11 @@
           "jsonpath": "$.version"
         },
         {
+          "type": "json",
+          "path": "/skills.json",
+          "jsonpath": "$.skills[?(@.name=='hop-top-kit')].version"
+        },
+        {
           "type": "generic",
           "path": "skills/hop-top-kit-go/SKILL.md"
         },
@@ -121,6 +126,11 @@
           "type": "json",
           "path": "skills/hop-top-kit-go/.claude-plugin/plugin.json",
           "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "/skills.json",
+          "jsonpath": "$.skills[?(@.name=='hop-top-kit-go')].version"
         }
       ],
       "prerelease": true,
@@ -178,6 +188,11 @@
           "type": "json",
           "path": "skills/hop-top-kit-php/.claude-plugin/plugin.json",
           "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "/skills.json",
+          "jsonpath": "$.skills[?(@.name=='hop-top-kit-php')].version"
         }
       ],
       "prerelease": true,
@@ -226,6 +241,11 @@
           "type": "json",
           "path": "skills/hop-top-kit-rs/.claude-plugin/plugin.json",
           "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "/skills.json",
+          "jsonpath": "$.skills[?(@.name=='hop-top-kit-rs')].version"
         }
       ],
       "prerelease": true,
@@ -256,6 +276,11 @@
           "type": "json",
           "path": "skills/hop-top-kit-py/.claude-plugin/plugin.json",
           "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "/skills.json",
+          "jsonpath": "$.skills[?(@.name=='hop-top-kit-py')].version"
         }
       ],
       "prerelease": true,
@@ -285,6 +310,11 @@
           "type": "json",
           "path": "skills/hop-top-kit-ts/.claude-plugin/plugin.json",
           "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "/skills.json",
+          "jsonpath": "$.skills[?(@.name=='hop-top-kit-ts')].version"
         }
       ],
       "prerelease": true,

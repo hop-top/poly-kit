@@ -149,16 +149,10 @@ func (g *gen) pluginManifest(s *skill) ([]byte, error) {
 
 // channelFiles writes the repository-root files that list skills: skills.json
 // and the marketplace entries. Both list only skills that exist, in
-// ports.yaml order.
+// ports.yaml order. Each skills.json version follows the skill's stamped
+// metadata.version, so it tracks releases; the release manifest is the
+// fallback for a skill not yet stamped.
 func (g *gen) channelFiles() error {
-	var old skillsFile
-	if _, err := g.existingJSON(skillsFileName, &old); err != nil {
-		return err
-	}
-	prev := map[string]string{}
-	for _, e := range old.Skills {
-		prev[e.Name] = e.Version
-	}
 	list := skillsFile{Skills: []skillEntry{}}
 	entries := []marketEntry{}
 	var errs []error
@@ -166,7 +160,8 @@ func (g *gen) channelFiles() error {
 		if !s.Present {
 			continue
 		}
-		v := prev[s.Spec.Skill]
+		// the stamped metadata.version is the version release-please bumps
+		v := s.FM.Metadata.Version
 		if v == "" {
 			var err error
 			if v, err = g.releaseVersion(s); err != nil {
