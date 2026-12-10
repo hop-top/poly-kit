@@ -11,7 +11,7 @@ Exact details per API: signatures, flags, exit codes, config shapes, wire format
 - **Command surfaces (REST, RPC, socket wire, transports):** [`cmdsurface`](cmdsurface.md) · [`cmdreflect`](cmdreflect.md) · [`transport-api`](transport-api.md) · [`transportsvc`](transportsvc.md) · [`socket-wire`](socket-wire.md) · [`api-surfaces`](api-surfaces.md)
 - **MCP:** [`mcpsdk`](mcpsdk.md) · [`mcp-tasks`](mcp-tasks.md)
 - **Served middleware:** [`served-middleware`](served-middleware.md) · [`served-observability`](served-observability.md)
-- **Guardrails (paths, rate, egress, dry-run, mode, provenance):** [`scope`](scope.md) · [`breaker`](breaker.md) · [`redact`](redact.md) · [`sideeffect`](sideeffect.md) · [`stage`](stage.md) · [`provenance`](provenance.md)
+- **Guardrails (paths, rate, egress, dry-run, mode, provenance):** [`scope`](scope.md) · [`breaker`](breaker.md) · [`redact`](redact.md) · [`sideeffect`](sideeffect.md) · [`stage`](stage.md) · [`provenance`](provenance.md) · [`policy-identity`](policy-identity.md)
 - **Conformance and parity:** [`conformance`](conformance.md) · [`compliance-api`](compliance-api.md) · [`parity-contract`](parity-contract.md)
 - **Consent and telemetry:** [`consent-grants`](consent-grants.md) · [`telemetry`](telemetry.md) · [`telemetry-compliance`](telemetry-compliance.md)
 - **AI and agents:** [`llm`](llm.md) · [`judge`](judge.md) · [`prompt`](prompt.md) · [`toolspec-api`](toolspec-api.md) · [`uxp`](uxp.md)

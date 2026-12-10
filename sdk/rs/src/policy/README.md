@@ -13,9 +13,8 @@ stage-violated emit). Feature `policy`; builds on `domain`, wasm-safe.
 - a mutating operation needs a who-may-do-what gate outside Rust code →
   `parse_config(yaml)?`, `Engine::with_cel(&cfg)?`, `wire(&bus, Arc::new(engine))`
 - the actor comes from your auth layer → `with_principal(&ctx, Principal { .. })`;
-  without one the principal is anonymous (source `none`); the environment grants no
-  role unless the host opts in with `EngineBuilder::env_principal()` (source `env`,
-  refused together with `.server_mode()`)
+  without one it is anonymous; env roles need `EngineBuilder::env_principal()`
+  (refused with `.server_mode()`)
 - a rule reads a `--note` or host flags → `with_context_attrs(&ctx, ContextAttrs { .. })`
 - scopes have an operating mode → `stage_config()` (the shipped six rules),
   `.stage_resolver(..)`, and `.violation_publisher(..)` to hear denials
@@ -58,10 +57,8 @@ let unwire = wire(&bus, Arc::new(engine)); // vetoes ride the bus
   transition is `StateMachineError::Veto` with that text.
 - A stage-driven rule (its `when` mentions `stage` as a whole word) that denies emits
   `kit.runtime.stage.violated` with a `ViolationPayload` to the wired publisher.
-- A principal with `err` set (failed lookup) denies every veto-able topic with policy name
-  `kit.principal-resolution`, even when no rule matches. A Rust panic in a resolver is not
-  caught (Go converts it to the same denial).
-- No env-based disable switch exists; a host that skips the engine has no audit trail from kit.
+- A principal with `err` set denies every veto-able topic (`kit.principal-resolution`); a
+  resolver panic is not caught. See [policy identity](../../../../docs/adopters/reference/policy-identity.md).
 - `load_config` and the env opt-in are compiled off wasm32; everything else is pure.
 
 ## Differences from Go
