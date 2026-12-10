@@ -377,14 +377,11 @@ function manifestCommand(
  * so. Children are visited in name order and flags sorted by name,
  * as cobra and pflag do by default.
  *
- * @param _schemaVersion ignored; kit owns the schema version and
- * always emits LATEST_SCHEMA_VERSION.
- * @deprecated the schemaVersion parameter is ignored; kit owns the
- * schema version; will be removed in a future release.
+ * Kit owns the schema version: the manifest always carries
+ * LATEST_SCHEMA_VERSION.
  */
 export function buildManifest(
   program: CommanderCommand,
-  _schemaVersion: string,
   opts: BuildManifestOptions = {},
 ): Manifest {
   const m: Manifest = {
