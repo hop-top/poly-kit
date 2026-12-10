@@ -43,6 +43,8 @@ trap 'rm -rf "$tmp"' EXIT
 (cd "$root" && go build -o "$tmp/kit" ./cmd/kit)
 
 # Isolated config, data and cache dirs; the module cache is the caller's.
+# The isolated HOME has no git identity, so init's initial commit gets one
+# from the environment.
 # init bootstraps a tlc store when tlc is on PATH; CI has none, so run
 # without it.
 path=""
@@ -56,6 +58,8 @@ gomodcache="$(go env GOMODCACHE)"
   cd "$tmp/out"
   PATH="$path" HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/home/.config" \
     XDG_DATA_HOME="$tmp/home/.data" XDG_CACHE_HOME="$tmp/home/.cache" \
+    GIT_AUTHOR_NAME=CI GIT_AUTHOR_EMAIL=ci@example.com \
+    GIT_COMMITTER_NAME=CI GIT_COMMITTER_EMAIL=ci@example.com \
     "$tmp/kit" init demo --from "$root/templates/cli-go" --yes --no-github --no-push --hop=false \
       --runtime go --module example.com/demo --description demo \
       --author "CI" --email ci@example.com --account-type none >/dev/null
