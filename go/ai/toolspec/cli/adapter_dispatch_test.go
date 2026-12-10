@@ -237,7 +237,7 @@ func curationOpts() []speccli.RegisterOption {
 }
 
 func TestAdapterDispatch_KitManifestCarriesCuration(t *testing.T) {
-	for _, args := range [][]string{nil, {"--format", "json"}, {"--format", "kit-manifest"}} {
+	for _, args := range [][]string{nil, {"--format", "json"}, {"--dialect", "kit-manifest"}} {
 		r := fixtureRoot(t)
 		addLeaf(r.Cmd, "list", "list", kitcli.SideEffectRead, kitcli.IdempotencyYes)
 		stdout, stderr, err := runSpecWithOpts(t, r, curationOpts(), args...)
