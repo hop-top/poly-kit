@@ -43,6 +43,16 @@ import (
 // Fixtures
 // -----------------------------------------------------------------
 
+// testClient returns an *http.Client with a private transport.
+// httptest.Server.Close calls http.DefaultTransport.CloseIdleConnections,
+// which can break a live post made by a sink in a parallel test.
+func testClient(t *testing.T) *http.Client {
+	t.Helper()
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	t.Cleanup(tr.CloseIdleConnections)
+	return &http.Client{Transport: tr, Timeout: 5 * time.Second}
+}
+
 // recordingServer is an httptest.Server fixture that records every
 // request body it receives. Body capture is mutex-protected so the
 // race detector stays clean when the publisher and the assertion
@@ -175,7 +185,7 @@ func TestE2E_AllSinksWiredThroughTeeBus(t *testing.T) {
 
 	// pages sink: webhook → FilterSink (Critical+ AND breaker.# topic).
 	pages := notify.NewFilterSink(
-		webhooksink.New(pagesServer.URL()),
+		webhooksink.New(pagesServer.URL(), webhooksink.WithHTTPClient(testClient(t))),
 		notify.WithMinSeverity(notify.SeverityCritical),
 		notify.WithTopicPattern("kit.runtime.breaker.#"),
 	)
@@ -399,7 +409,7 @@ func TestE2E_GuardrailScenarios(t *testing.T) {
 		t.Fatalf("redact.AddRule: %v", err)
 	}
 
-	redactorSink := webhooksink.New(redactorServer.URL(), webhooksink.WithRedactor(red))
+	redactorSink := webhooksink.New(redactorServer.URL(), webhooksink.WithHTTPClient(testClient(t)), webhooksink.WithRedactor(red))
 
 	// Tripped breaker: unique name, registered for cleanup.
 	const breakerName = "notify-e2e-guardrails"
@@ -407,8 +417,8 @@ func TestE2E_GuardrailScenarios(t *testing.T) {
 	br := breaker.New(breakerName)
 	br.Trip("e2e: pre-test trip")
 
-	breakerSink := webhooksink.New(breakerServer.URL(), webhooksink.WithBreaker(br))
-	controlSink := webhooksink.New(controlServer.URL())
+	breakerSink := webhooksink.New(breakerServer.URL(), webhooksink.WithHTTPClient(testClient(t)), webhooksink.WithBreaker(br))
+	controlSink := webhooksink.New(controlServer.URL(), webhooksink.WithHTTPClient(testClient(t)))
 
 	errs := &errCapture{}
 
@@ -488,11 +498,11 @@ func TestE2E_DefaultsToSeverityInfo(t *testing.T) {
 	noFloor := newRecordingServer(t)
 
 	warnFloorSink := notify.NewFilterSink(
-		webhooksink.New(warnFloor.URL()),
+		webhooksink.New(warnFloor.URL(), webhooksink.WithHTTPClient(testClient(t))),
 		notify.WithMinSeverity(notify.SeverityWarn),
 	)
 	noFloorSink := notify.NewFilterSink(
-		webhooksink.New(noFloor.URL()),
+		webhooksink.New(noFloor.URL(), webhooksink.WithHTTPClient(testClient(t))),
 	)
 
 	b := bus.New()

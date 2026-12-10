@@ -32,6 +32,17 @@ func newEvent() bus.Event {
 	}
 }
 
+// testClient returns an *http.Client with a private transport. httptest
+// servers call http.DefaultTransport.CloseIdleConnections on Close; a
+// sink posting through the default transport from a parallel test can
+// have its live connection closed by another test's server shutdown.
+func testClient(t *testing.T, timeout time.Duration) *http.Client {
+	t.Helper()
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	t.Cleanup(tr.CloseIdleConnections)
+	return &http.Client{Transport: tr, Timeout: timeout}
+}
+
 func TestNew_DefaultsApply(t *testing.T) {
 	t.Parallel()
 
@@ -58,7 +69,7 @@ func TestDrain_Success(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	s := webhooksink.New(srv.URL)
+	s := webhooksink.New(srv.URL, webhooksink.WithHTTPClient(testClient(t, 5*time.Second)))
 	require.NoError(t, s.Drain(context.Background(), newEvent()))
 
 	assert.Equal(t, int32(1), atomic.LoadInt32(&hits))
@@ -79,7 +90,7 @@ func TestDrain_Non2xxIsError(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	s := webhooksink.New(srv.URL)
+	s := webhooksink.New(srv.URL, webhooksink.WithHTTPClient(testClient(t, 5*time.Second)))
 	err := s.Drain(context.Background(), newEvent())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "500")
@@ -96,7 +107,7 @@ func TestDrain_Non2xxBodyTruncatedTo512(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	s := webhooksink.New(srv.URL)
+	s := webhooksink.New(srv.URL, webhooksink.WithHTTPClient(testClient(t, 5*time.Second)))
 	err := s.Drain(context.Background(), newEvent())
 	require.Error(t, err)
 	// The error message should contain at most ~512 bytes of body.
@@ -134,7 +145,7 @@ func TestWithAuthBearer_AddsHeader(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	s := webhooksink.New(srv.URL, webhooksink.WithAuthBearer("s3cr3t"))
+	s := webhooksink.New(srv.URL, webhooksink.WithHTTPClient(testClient(t, 5*time.Second)), webhooksink.WithAuthBearer("s3cr3t"))
 	require.NoError(t, s.Drain(context.Background(), newEvent()))
 	assert.Equal(t, "Bearer s3cr3t", got)
 }
@@ -150,6 +161,7 @@ func TestWithHeader_AllowsMultiple(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	s := webhooksink.New(srv.URL,
+		webhooksink.WithHTTPClient(testClient(t, 5*time.Second)),
 		webhooksink.WithHeader("X-Trace", "abc"),
 		webhooksink.WithHeader("X-Channel", "alerts"),
 		webhooksink.WithHeader("X-Trace", "def"), // duplicate key should accumulate
@@ -173,7 +185,7 @@ func TestSlackTemplate_ProducesValidJSON(t *testing.T) {
 	tmpl, err := webhooksink.SlackTemplate("alert: {{.Topic}}")
 	require.NoError(t, err)
 
-	s := webhooksink.New(srv.URL, webhooksink.WithTemplate(tmpl))
+	s := webhooksink.New(srv.URL, webhooksink.WithHTTPClient(testClient(t, 5*time.Second)), webhooksink.WithTemplate(tmpl))
 	require.NoError(t, s.Drain(context.Background(), newEvent()))
 
 	var got struct {
@@ -197,7 +209,7 @@ func TestRedactor_RunsOnRenderedBody(t *testing.T) {
 	_, err := r.AddRule("aws-access-key", `AKIA[0-9A-Z]{16}`, "")
 	require.NoError(t, err)
 
-	s := webhooksink.New(srv.URL, webhooksink.WithRedactor(r))
+	s := webhooksink.New(srv.URL, webhooksink.WithHTTPClient(testClient(t, 5*time.Second)), webhooksink.WithRedactor(r))
 	require.NoError(t, s.Drain(context.Background(), newEvent()))
 
 	body := string(gotBody)
@@ -221,7 +233,7 @@ func TestBreaker_OpenCircuitShortCircuits(t *testing.T) {
 	b := breaker.New(breakerName)
 	b.Trip("test")
 
-	s := webhooksink.New(srv.URL, webhooksink.WithBreaker(b))
+	s := webhooksink.New(srv.URL, webhooksink.WithHTTPClient(testClient(t, 5*time.Second)), webhooksink.WithBreaker(b))
 	err := s.Drain(context.Background(), newEvent())
 	require.Error(t, err)
 	assert.True(t, errors.Is(err, breaker.ErrBrokenCircuit),
@@ -244,7 +256,7 @@ func TestBreaker_ClosedCircuitPasses(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	b := breaker.New(breakerName)
-	s := webhooksink.New(srv.URL, webhooksink.WithBreaker(b))
+	s := webhooksink.New(srv.URL, webhooksink.WithHTTPClient(testClient(t, 5*time.Second)), webhooksink.WithBreaker(b))
 
 	require.NoError(t, s.Drain(context.Background(), newEvent()))
 	assert.Equal(t, int32(1), atomic.LoadInt32(&hits))
@@ -267,7 +279,7 @@ func TestWithHTTPClient_OverrideRespectsBreakerWrap(t *testing.T) {
 	b.Trip("test")
 
 	// Caller supplies a client; breaker must still wrap its Transport.
-	custom := &http.Client{Timeout: 2 * time.Second}
+	custom := testClient(t, 2*time.Second)
 	s := webhooksink.New(srv.URL,
 		webhooksink.WithHTTPClient(custom),
 		webhooksink.WithBreaker(b),
