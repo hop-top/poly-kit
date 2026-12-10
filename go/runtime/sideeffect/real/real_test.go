@@ -49,8 +49,11 @@ func TestRealFS_WriteFileMkdirAllRenameRemove(t *testing.T) {
 	}
 }
 
+// Not parallel: exercises the zero-value HTTP, which uses
+// http.DefaultClient. httptest.Server.Close calls
+// http.DefaultTransport.CloseIdleConnections, so this test must not
+// overlap other tests that share the default transport.
 func TestRealHTTP_Do_DefaultClient(t *testing.T) {
-	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusTeapot)
 	}))
