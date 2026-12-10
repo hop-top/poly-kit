@@ -297,6 +297,28 @@ Conventional Commits, per the
 including which types are user-facing and the `ci:` rule. Nothing in
 this repo overrides it.
 
+Two rules keep the Go kit's release notes about the Go kit:
+
+- **Code and docs go in separate commits.** Code with its tests is one
+  commit (`feat`, `fix`, `perf`, ...); the docs it needs are another,
+  typed `docs(<scope>)`. `docs` is a hidden type, so documentation
+  never reaches the release notes of a package it does not describe.
+- **Port commits stay in the port's paths.** release-please files a
+  commit under every package whose files it touches, and the Go
+  package owns every path that is not a port's own. A `feat`, `fix` or
+  `perf` commit scoped to a port (`rs`, `ts`, `py`, `php`) that also
+  edits a Go-owned file (a shared doc such as
+  `docs/adopters/reference/capability-parity.md`, a root lockfile, a Go
+  test node under `sdk/tests/cross-lang/`) is listed in the Go kit's
+  notes too. Put those edits in their own `docs(<port>)`,
+  `test(<port>)` or `build(<port>)` commit. A lockfile bump that serves
+  one port is `build(deps)`, not `fix(deps)`.
+
+`make lint-port-commits` ([`scripts/lint-port-commits.sh`](scripts/lint-port-commits.sh))
+checks the commits of a change against the paths in
+`.github/release-please-config.json` and fails on a port commit that
+breaks the second rule; the `repo-lint` job runs it on pull requests.
+
 ## Releases
 
 Branch model, prerelease channels, and how a stable version is cut are
