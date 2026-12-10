@@ -30,7 +30,7 @@ var cliRSPinFiles = []string{
 // rsDocPinFiles are adopter docs whose install snippets require the
 // Rust kit SDK; the kit-rs release PR bumps them too.
 var rsDocPinFiles = []string{
-	"docs/adopters/reference/rs-sdk.md",
+	"sdk/rs/docs/rs-sdk.md",
 	"docs/adopters/guides/serve-mcp-from-any-sdk.md",
 }
 
