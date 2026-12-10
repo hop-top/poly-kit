@@ -396,10 +396,19 @@ the proxy, not local tags: the proxy is what a generated project's
 to the manifest's `kit` version.
 
 `make check-template-builds` (the `template-pin-build` CI job) renders the
-template and builds the project against the pinned release from the
-proxy, with no `replace`: the template may only import kit API that
-release has. It skips while the pin is a release the proxy does not serve
-yet (the release PR).
+template and builds the project against this tree's kit source (a
+`replace` to the repo root), as the `cmd/kit/init` e2e tests do: the
+template must build with the kit it ships with. The pin lags the source
+between releases, and a kit release PR bumps it, so a released kit always
+embeds a template pinned to itself; a template change that uses new kit
+API therefore passes on the development branch before any release.
+
+`make check-template-builds-pin` builds against the pinned release from
+the proxy, with no `replace`. It runs on the release PR and in the
+`publish` workflow once the `kit/v*` tag reaches the proxy, where it
+proves the published release builds a generated project. It skips while
+the pin is a release the proxy does not serve yet (the release PR before
+its tag).
 
 ### The skills' version stamps
 
