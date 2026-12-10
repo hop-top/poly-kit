@@ -13,7 +13,7 @@
 
 #![allow(dead_code)]
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
@@ -89,7 +89,11 @@ struct Shared {
     gate: Mutex<Gate>,
     gate_changed: Notify,
     drop_links: Notify,
+    /// Counts `drop_links` calls: `Notify::notify_waiters` is lost on a
+    /// link between two selects, the count is not.
+    drops: AtomicU64,
     tick: Notify,
+    ticks: AtomicU64,
     raw: Mutex<Vec<String>>,
     received: Mutex<Vec<Received>>,
     received_cv: Condvar,
@@ -123,7 +127,9 @@ impl StreamHub {
             gate: Mutex::new(Gate::default()),
             gate_changed: Notify::new(),
             drop_links: Notify::new(),
+            drops: AtomicU64::new(0),
             tick: Notify::new(),
+            ticks: AtomicU64::new(0),
             raw: Mutex::new(Vec::new()),
             received: Mutex::new(Vec::new()),
             received_cv: Condvar::new(),
@@ -217,12 +223,14 @@ impl StreamHub {
 
     /// Closes every link (1001), as a dropped connection.
     pub fn drop_links(&self) {
+        self.shared.drops.fetch_add(1, Ordering::SeqCst);
         self.shared.drop_links.notify_waiters();
     }
 
     /// Sends a position frame on every stream link, as the acceptor's
     /// heartbeat does on a quiet link.
     pub fn tick(&self) {
+        self.shared.ticks.fetch_add(1, Ordering::SeqCst);
         self.shared.tick.notify_waiters();
     }
 
@@ -269,6 +277,7 @@ impl StreamHub {
         self.shared.stopped.notify_waiters();
         // A permit for a waiter that has not registered yet.
         self.shared.stopped.notify_one();
+        self.shared.drops.fetch_add(1, Ordering::SeqCst);
         self.shared.drop_links.notify_waiters();
         if let Some(t) = self.thread.take() {
             let _ = t.join();
@@ -322,6 +331,9 @@ async fn serve(s: Arc<Shared>, ws: Ws) {
     let mut peer_origin = String::new();
     let mut stream = false;
     let mut cursor;
+    // Drops and ticks before this link existed are not its own.
+    let drops_seen = s.drops.load(Ordering::SeqCst);
+    let mut ticks_seen = s.ticks.load(Ordering::SeqCst);
     {
         let log = s.log.lock().unwrap_or_else(PoisonError::into_inner);
         cursor = log.head();
@@ -460,7 +472,13 @@ async fn serve(s: Arc<Shared>, ws: Ws) {
         appended.as_mut().enable();
         drop_links.as_mut().enable();
         tick.as_mut().enable();
-        // An append between the drain above and the registration.
+        // A drop or tick, an append between the drain above and the
+        // registration.
+        if s.drops.load(Ordering::SeqCst) != drops_seen {
+            close_with(&mut sink, 1001, "dropped").await;
+            return;
+        }
+        let pending_tick = s.ticks.load(Ordering::SeqCst) != ticks_seen;
         {
             let log = s.log.lock().unwrap_or_else(PoisonError::into_inner);
             if log.head() > cursor || s.raw.lock().unwrap().len() > raw_sent {
@@ -468,12 +486,21 @@ async fn serve(s: Arc<Shared>, ws: Ws) {
             }
         }
         tokio::select! {
+            () = std::future::ready(()), if pending_tick => {
+                ticks_seen = s.ticks.load(Ordering::SeqCst);
+                if stream {
+                    let id = s.log.lock().unwrap_or_else(PoisonError::into_inner).id().to_string();
+                    let p = encode_position(&PositionInfo { stream: id, offset: cursor });
+                    let _ = sink.send(Message::text(String::from_utf8_lossy(&p).into_owned())).await;
+                }
+            }
             () = &mut appended => {}
             () = &mut drop_links => {
                 close_with(&mut sink, 1001, "dropped").await;
                 return;
             }
             () = &mut tick => {
+                ticks_seen = s.ticks.load(Ordering::SeqCst);
                 if stream {
                     let id = s.log.lock().unwrap_or_else(PoisonError::into_inner).id().to_string();
                     let p = encode_position(&PositionInfo { stream: id, offset: cursor });
