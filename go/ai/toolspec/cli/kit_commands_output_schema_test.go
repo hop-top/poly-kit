@@ -167,6 +167,7 @@ func TestKitCommands_OutputMatchesSchema(t *testing.T) {
 		args  []string
 		setup func(t *testing.T, r *kitcli.Root) []string
 	}{
+		{name: "spec", args: []string{"spec", "--format", "json"}},
 		{name: "spec coverage", args: []string{"spec", "coverage"}},
 		{name: "alias", args: []string{"alias"}, setup: seedAlias},
 		{name: "alias list", args: []string{"alias", "list"}, setup: seedAlias},

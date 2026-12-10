@@ -481,8 +481,15 @@
             ]
           },
           "RawJSON": {
-            "type": "string",
-            "contentEncoding": "base64"
+            "oneOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "description": "Embedded JSON Schema document (object or boolean)."
           }
         }
       },
