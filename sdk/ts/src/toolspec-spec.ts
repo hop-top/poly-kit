@@ -92,10 +92,6 @@ function manifestYAML(m: Manifest): string {
  * - `--include-deprecated`: list deprecated commands too.
  *
  * Kit owns the schema version: every run emits LATEST_SCHEMA_VERSION.
- * The `_schemaVersion` argument is ignored.
- *
- * @deprecated the schemaVersion parameter is ignored; kit owns the
- * schema version; will be removed in a future release.
  *
  * commander parses a program's own options anywhere on the line, so
  * a program-level `--version` (commander `.version()`, which
@@ -107,7 +103,6 @@ function manifestYAML(m: Manifest): string {
  */
 export function registerSpecCommand(
   program: Command,
-  _schemaVersion: string,
   opts: RegisterSpecOptions = {},
 ): Command {
   const reserved = [...(opts.reserved ?? []), "spec"];
@@ -192,7 +187,7 @@ export function registerSpecCommand(
       );
     }
 
-    const manifest = buildManifest(program, resolved, {
+    const manifest = buildManifest(program, {
       includeDeprecated: local.includeDeprecated === true,
       reserved,
       invokedCommand: this,
