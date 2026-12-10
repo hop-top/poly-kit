@@ -17,6 +17,7 @@ package kitinit
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -28,7 +29,9 @@ import (
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
 	"hop.top/kit/go/console/cli"
+	"hop.top/kit/go/runtime/sideeffect"
 )
 
 // fixtureInitTemplate writes a small synthetic template with lowercase
@@ -232,7 +235,6 @@ func TestInit_Bootstrap_DryRun(t *testing.T) {
 	cmd.SetArgs([]string{
 		"mytool",
 		"--from=" + tplPath,
-		"--dry-run",
 		"--hop=false",
 		"--no-github",
 		"--no-push",
@@ -241,7 +243,9 @@ func TestInit_Bootstrap_DryRun(t *testing.T) {
 	cmd.SetOut(io.Discard)
 	cmd.SetErr(io.Discard)
 
-	require.NoError(t, cmd.Execute())
+	// The root --dry-run global tags the context; init declares no flag.
+	require.NoError(t, cmd.ExecuteContext(sideeffect.WithDryRun(context.Background(), true)))
+	assert.Nil(t, cmd.Flags().Lookup("dry-run"), "init must not declare its own --dry-run")
 
 	// Dry run skips mkdir entirely.
 	_, err := os.Stat(filepath.Join(work, "mytool"))
