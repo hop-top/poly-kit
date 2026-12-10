@@ -563,3 +563,77 @@ $(head -30 "$req")
 Action: create $py_dir/pyproject.toml with [project]
 deps. Consider uv for dependency management." M P2
 }
+
+# ==========================================================
+# Remote actions (opt-in via conform.sh --remote)
+# ==========================================================
+
+# Registry: each entry NAME runs _remote_NAME. Add a remote
+# step by appending here and defining the function.
+REMOTE_ACTIONS=(branch_protection)
+
+run_remote_actions() {
+  local name
+  for name in "${REMOTE_ACTIONS[@]}"; do
+    "_remote_$name"
+  done
+}
+
+# _remote_slug — owner/name of the origin remote ("" if none)
+_remote_slug() {
+  local url
+  url="$(git remote get-url origin 2>/dev/null)" || return 0
+  url="${url%.git}"
+  case "$url" in
+    *github.com[:/]*/*)
+      url="${url#*github.com[:/]}"
+      printf '%s\n' "$url"
+      ;;
+  esac
+}
+
+# Branch protection backend seam: $KIT_BRANCH_PROTECTION_CMD, an
+# executable run as `CMD <owner/name> [--reviewers N] [--strict]
+# [--require-codeowners] [--checks a,b]`; it prints one status line
+# ("SET: ...", "UPDATED: ...", "FAILED: ...") and exits 0 on
+# success. Unset = no backend wired: reported as a review item,
+# nothing is sent to GitHub.
+# Expects REMOTE_REVIEWERS, REMOTE_STRICT,
+# REMOTE_REQUIRE_CODEOWNERS, REMOTE_CHECKS (conform.sh).
+_remote_branch_protection() {
+  local title="Branch protection (remote)"
+  local slug
+  slug="$(_remote_slug)"
+  if [ -z "$slug" ]; then
+    log_review "$title" \
+      "No GitHub origin remote found; branch protection not applied." S P2
+    return 0
+  fi
+
+  if [ "$DRY_RUN" = true ]; then
+    log_skipped "$title" "dry-run: would apply ruleset to $slug"
+    return 0
+  fi
+
+  if [ -z "${KIT_BRANCH_PROTECTION_CMD:-}" ]; then
+    log_review "$title" \
+      "No branch-protection backend configured (set KIT_BRANCH_PROTECTION_CMD); $slug not changed." S P2
+    return 0
+  fi
+
+  local args=()
+  [ -n "${REMOTE_REVIEWERS:-}" ] && args+=(--reviewers "$REMOTE_REVIEWERS")
+  [ "${REMOTE_STRICT:-false}" = true ] && args+=(--strict)
+  [ "${REMOTE_REQUIRE_CODEOWNERS:-false}" = true ] &&
+    args+=(--require-codeowners)
+  [ -n "${REMOTE_CHECKS:-}" ] && args+=(--checks "$REMOTE_CHECKS")
+
+  local out rc=0
+  out="$("$KIT_BRANCH_PROTECTION_CMD" "$slug" ${args[@]+"${args[@]}"})" || rc=$?
+  echo "$out"
+  if [ "$rc" -eq 0 ]; then
+    log_applied "$title" "$out"
+  else
+    log_review "$title" "branch protection failed: $out" S P1
+  fi
+}
