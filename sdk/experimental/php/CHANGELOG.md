@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0-alpha.9](https://github.com/hop-top/poly-kit/compare/kit-php/v0.5.0-alpha.8...kit-php/v0.5.0-alpha.9) (2026-12-10)
+
+
+### Features
+
+* **skills:** map installed kit version to its release tag ([b87eb20](https://github.com/hop-top/poly-kit/commit/b87eb20630234aeec17b2a4ac0dfb1fa47f2a048))
+
+
+### Bug Fixes
+
+* **cli:** refuse unregistered --format value as usage error ([ac32848](https://github.com/hop-top/poly-kit/commit/ac328480d4ea06327b485d3d6809545b440ec6e2))
+
 ## [0.5.0-alpha.8](https://github.com/hop-top/poly-kit/compare/kit-php/v0.5.0-alpha.7...kit-php/v0.5.0-alpha.8) (2026-12-01)
 
 The hop-top team is happy to announce Kit's PHP SDK 0.5.0-alpha.8. This release includes new features.
