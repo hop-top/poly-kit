@@ -29,6 +29,11 @@ REPORT_FILE="conform-report.md"
 TRACK_ID="kit-conform"
 NO_TLC=false
 NO_MANAGED_REFRESH=false
+REMOTE=false
+REMOTE_REVIEWERS=""
+REMOTE_STRICT=false
+REMOTE_REQUIRE_CODEOWNERS=false
+REMOTE_CHECKS=""
 
 # --- Usage ---------------------------------------------
 
@@ -59,6 +64,19 @@ Flags:
   --no-managed-refresh   Skip the \`kit init --update\`
                          step (only run additive-merge
                          checks)
+  -r, --remote           After the local actions, apply
+                         remote (GitHub) settings: the
+                         default-main branch ruleset on
+                         the origin repo. Needs gh and
+                         admin rights. Default: off
+  --reviewers N          Required approving reviews
+                         (with --remote)
+  --strict               Require up-to-date branches
+                         (with --remote)
+  --require-codeowners   Require code-owner review
+                         (with --remote)
+  --checks a,b,c         Required status checks
+                         (with --remote)
   -h, --help             Show this help
 USAGE
   exit 0
@@ -95,6 +113,28 @@ while [ $# -gt 0 ]; do
       NO_MANAGED_REFRESH=true
       shift
       ;;
+    -r | --remote)
+      REMOTE=true
+      shift
+      ;;
+    --reviewers)
+      require_arg "$1" "${2:-}"
+      REMOTE_REVIEWERS="$2"
+      shift 2
+      ;;
+    --strict)
+      REMOTE_STRICT=true
+      shift
+      ;;
+    --require-codeowners)
+      REMOTE_REQUIRE_CODEOWNERS=true
+      shift
+      ;;
+    --checks)
+      require_arg "$1" "${2:-}"
+      REMOTE_CHECKS="$2"
+      shift 2
+      ;;
     -h | --help)
       usage
       ;;
@@ -105,6 +145,15 @@ while [ $# -gt 0 ]; do
       ;;
   esac
 done
+
+if [ "$REMOTE" != true ] &&
+  { [ -n "$REMOTE_REVIEWERS" ] || [ -n "$REMOTE_CHECKS" ] ||
+    [ "$REMOTE_STRICT" = true ] ||
+    [ "$REMOTE_REQUIRE_CODEOWNERS" = true ]; }; then
+  echo "Error: --reviewers/--strict/--require-codeowners/" >&2
+  echo "  --checks require --remote" >&2
+  exit 1
+fi
 
 # --- Navigate to project -------------------------------
 
@@ -301,6 +350,11 @@ run_copy_actions
 run_generated_actions
 run_merge_actions
 run_review_checks
+
+# Remote actions touch GitHub; opt-in only.
+if [ "$REMOTE" = true ]; then
+  run_remote_actions
+fi
 
 # --- Report --------------------------------------------
 

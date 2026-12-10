@@ -502,3 +502,98 @@ EOF
   assert_file_contains "$d/conform-report.md" \
     "kit binary not found"
 }
+
+# ----------------------------------------------------------
+# --remote
+# ----------------------------------------------------------
+
+# remote_setup: project $d with a github origin, and a copy of the
+# templates dir and a stub backend (KIT_BRANCH_PROTECTION_CMD)
+# recording its arguments to $BP_LOG (never touches gh or the network).
+remote_setup() {
+  d="$TEST_DIR/proj"
+  create_go_project "$d"
+  git -C "$d" remote add origin https://github.com/hop-top/testapp.git
+  T="$TEST_DIR/tpl"
+  cp -R "$SCRIPT_DIR" "$T"
+  BP_LOG="$TEST_DIR/bp.log"
+  : > "$BP_LOG"
+  export BP_LOG
+  cat > "$TEST_DIR/bp-stub" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >> "$BP_LOG"
+echo "SET: $1"
+STUB
+  chmod +x "$TEST_DIR/bp-stub"
+  export KIT_BRANCH_PROTECTION_CMD="$TEST_DIR/bp-stub"
+}
+
+@test "conform: remote off by default, never calls the backend" {
+  remote_setup
+  run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh
+  echo "$output"
+  [ ! -s "$BP_LOG" ]
+  [[ "$output" != *"Branch protection"* ]]
+}
+
+@test "conform: --remote applies protection to the origin slug" {
+  remote_setup
+  run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh --remote
+  echo "$output"
+  [ "$(cat "$BP_LOG")" = "hop-top/testapp" ]
+  assert_file_contains "$d/conform-report.md" "Branch protection (remote)"
+}
+
+@test "conform: -r is short for --remote" {
+  remote_setup
+  run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh -r
+  [ "$(cat "$BP_LOG")" = "hop-top/testapp" ]
+}
+
+@test "conform: --remote passes override flags through" {
+  remote_setup
+  run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh \
+    --remote --reviewers 2 --strict --require-codeowners --checks a,b
+  echo "$output"
+  [ "$(cat "$BP_LOG")" = \
+    "hop-top/testapp --reviewers 2 --strict --require-codeowners --checks a,b" ]
+}
+
+@test "conform: override flags without --remote are rejected" {
+  remote_setup
+  run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh --strict
+  [ "$status" -eq 1 ]
+  [ ! -s "$BP_LOG" ]
+}
+
+@test "conform: --remote under --dry-run does not apply" {
+  remote_setup
+  run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh \
+    --remote --dry-run
+  [ ! -s "$BP_LOG" ]
+}
+
+@test "conform: --remote failure becomes a review item" {
+  remote_setup
+  printf '#!/usr/bin/env bash\necho "FAILED: $1 (nope)"; exit 1\n' > "$TEST_DIR/bp-stub"
+  run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh --remote
+  [ "$status" -eq 2 ]
+  assert_file_contains "$d/conform-report.md" "branch protection failed"
+}
+
+@test "conform: --remote without a github origin is a review item" {
+  remote_setup
+  git -C "$d" remote remove origin
+  run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh --remote
+  [ "$status" -eq 2 ]
+  [ ! -s "$BP_LOG" ]
+}
+
+@test "conform: --remote with no backend configured is a review item" {
+  remote_setup
+  unset KIT_BRANCH_PROTECTION_CMD
+  run "$T/conform.sh" --path "$d" --no-tlc --no-managed-refresh --remote
+  [ "$status" -eq 2 ]
+  [ ! -s "$BP_LOG" ]
+  assert_file_contains "$d/conform-report.md" "No branch-protection backend"
+}
