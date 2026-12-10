@@ -46,6 +46,7 @@ var pastTenseWhitelist = map[string]struct{}{
 	"lost":        {},
 	"found":       {},
 	"won":         {},
+	"timed_out":   {},
 }
 
 // ValidateTopic returns nil when t conforms to the kit 4-segment

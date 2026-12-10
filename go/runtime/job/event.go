@@ -16,18 +16,19 @@ type JobEvent struct {
 	Error    string `json:"error,omitempty"`
 }
 
-// Event topic constants.
+// Event topic constants. Each is a four-segment
+// source.category.object.action topic that passes bus.ValidateTopic.
 const (
-	TopicCreated       = "job.created"
-	TopicClaimed       = "job.claimed"
-	TopicSucceeded     = "job.succeeded"
-	TopicFailed        = "job.failed"
-	TopicTimeout       = "job.timeout"
-	TopicRetried       = "job.retried"
-	TopicCancelled     = "job.cancelled"
-	TopicStaleReleased = "job.stale_released"
-	TopicDeadLetter    = "job.dead_letter"
-	TopicHeartbeat     = "job.heartbeat"
+	TopicCreated       = "kit.runtime.job.created"
+	TopicClaimed       = "kit.runtime.job.claimed"
+	TopicSucceeded     = "kit.runtime.job.succeeded"
+	TopicFailed        = "kit.runtime.job.failed"
+	TopicTimeout       = "kit.runtime.job.timed_out"
+	TopicRetried       = "kit.runtime.job.retried"
+	TopicCancelled     = "kit.runtime.job.canceled"
+	TopicStaleReleased = "kit.runtime.job.stale_released"
+	TopicDeadLetter    = "kit.runtime.job.dead_lettered"
+	TopicHeartbeat     = "kit.runtime.job.heartbeat_recorded"
 )
 
 // EventSource is the source string engines pass to

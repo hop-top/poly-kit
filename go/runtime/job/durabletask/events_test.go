@@ -31,13 +31,13 @@ func (r *recPub) Publish(_ context.Context, topic, source string, payload any) e
 	return nil
 }
 
-// jobTopics returns only the job.* topics, in order.
+// jobTopics returns only the kit.runtime.job.* topics, in order.
 func (r *recPub) jobTopics() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var out []string
 	for _, e := range r.evs {
-		if strings.HasPrefix(e.topic, "job.") {
+		if strings.HasPrefix(e.topic, "kit.runtime.job.") {
 			out = append(out, e.topic)
 		}
 	}

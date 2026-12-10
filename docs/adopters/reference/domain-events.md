@@ -70,6 +70,24 @@ swallowed: they are notifications, not gates.
 | `PreTransitioned`  | `kit.runtime.state.pre_transitioned`      | sync, veto-able |
 | `PostTransitioned` | `kit.runtime.state.post_transitioned`     | fire-and-forget |
 
+## `go/runtime/job` — job lifecycle
+
+Constants `job.Topic*`; source `kit.runtime.job`; payload `job.JobEvent`.
+Published by the `mock` and `durabletask` engines, fire-and-forget.
+
+| Constant | Topic |
+|----------|-------|
+| `TopicCreated`       | `kit.runtime.job.created` |
+| `TopicClaimed`       | `kit.runtime.job.claimed` |
+| `TopicHeartbeat`     | `kit.runtime.job.heartbeat_recorded` |
+| `TopicSucceeded`     | `kit.runtime.job.succeeded` |
+| `TopicRetried`       | `kit.runtime.job.retried` |
+| `TopicFailed`        | `kit.runtime.job.failed` |
+| `TopicDeadLetter`    | `kit.runtime.job.dead_lettered` |
+| `TopicTimeout`       | `kit.runtime.job.timed_out` |
+| `TopicCancelled`     | `kit.runtime.job.canceled` |
+| `TopicStaleReleased` | `kit.runtime.job.stale_released` |
+
 ## `go/core/stage`
 
 `stage.Topics`, defaults in `stage.DefaultTopics`. Validated by
