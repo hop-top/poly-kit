@@ -2,6 +2,7 @@ package sqlite_test
 
 import (
 	"context"
+	"database/sql"
 	"path/filepath"
 	"testing"
 	"time"
@@ -138,4 +139,43 @@ func TestOpen_PersistsAcrossOpens(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, hit, "data must survive Close+Open")
 	assert.Equal(t, []byte("survives"), got.Output)
+}
+
+func TestOpen_RoundTrip_FingerprintAndError(t *testing.T) {
+	s, err := sqlite.Open(filepath.Join(t.TempDir(), "idem.db"), idemstore.DefaultTTL)
+	require.NoError(t, err)
+	defer s.Close()
+	ctx := context.Background()
+
+	require.NoError(t, s.Record(ctx, "k", idemstore.Result{
+		ExitCode: 4, Output: []byte("o"), Fingerprint: "fp", Error: []byte(`{"code":"CONFLICT"}`),
+	}))
+	got, hit, err := s.Lookup(ctx, "k")
+	require.NoError(t, err)
+	require.True(t, hit)
+	assert.Equal(t, 4, got.ExitCode)
+	assert.Equal(t, "fp", got.Fingerprint)
+	assert.JSONEq(t, `{"code":"CONFLICT"}`, string(got.Error))
+}
+
+func TestOpen_MigratesEarlierSchema(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "idem.db")
+	db, err := sql.Open("sqlite", path)
+	require.NoError(t, err)
+	_, err = db.Exec(`create table idempotency (
+	  key text primary key, exit_code integer not null,
+	  output blob not null, recorded text not null);
+	  insert into idempotency values ('old', 0, x'6f6b', '` +
+		time.Now().UTC().Format(time.RFC3339Nano) + `')`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	s, err := sqlite.Open(path, idemstore.DefaultTTL)
+	require.NoError(t, err)
+	defer s.Close()
+	got, hit, err := s.Lookup(context.Background(), "old")
+	require.NoError(t, err)
+	require.True(t, hit)
+	assert.Empty(t, got.Fingerprint, "a record from before the field has none")
+	require.NoError(t, s.Record(context.Background(), "new", idemstore.Result{Output: []byte("o"), Fingerprint: "f"}))
 }

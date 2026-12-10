@@ -56,8 +56,14 @@ create table if not exists idempotency (
   key        text primary key,
   exit_code  integer not null,
   output     blob not null,
-  recorded   text not null
+  recorded   text not null,
+  fingerprint text not null default '',
+  error      blob
 );`); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("idemstore: migrate: %w", err)
+	}
+	if err := migrate(db); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("idemstore: migrate: %w", err)
 	}
@@ -67,6 +73,41 @@ create table if not exists idempotency (
 	_, _ = s.purge(context.Background(), now, -1)
 	s.nextPurge = now.Add(s.purgeEvery)
 	return s, nil
+}
+
+// migrate adds the columns a database created by an earlier version
+// lacks.
+func migrate(db *sql.DB) error {
+	have := map[string]bool{}
+	rows, err := db.Query(`select name from pragma_table_info('idempotency')`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		have[name] = true
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if !have["fingerprint"] {
+		if _, err := db.Exec(`alter table idempotency add column fingerprint text not null default ''`); err != nil {
+			return err
+		}
+	}
+	if !have["error"] {
+		if _, err := db.Exec(`alter table idempotency add column error blob`); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 type store struct {
@@ -134,10 +175,12 @@ func (s *store) Lookup(ctx context.Context, key string) (idemstore.Result, bool,
 		exitCode int
 		output   []byte
 		recorded string
+		fp       string
+		errEnv   []byte
 	)
 	err := s.db.QueryRowContext(ctx,
-		`select exit_code, output, recorded from idempotency where key = ?`, key,
-	).Scan(&exitCode, &output, &recorded)
+		`select exit_code, output, recorded, fingerprint, error from idempotency where key = ?`, key,
+	).Scan(&exitCode, &output, &recorded, &fp, &errEnv)
 	if errors.Is(err, sql.ErrNoRows) {
 		return idemstore.Result{}, false, nil
 	}
@@ -160,6 +203,9 @@ func (s *store) Lookup(ctx context.Context, key string) (idemstore.Result, bool,
 		ExitCode: exitCode,
 		Output:   output,
 		Recorded: rec,
+
+		Fingerprint: fp,
+		Error:       errEnv,
 	}, true, nil
 }
 
@@ -168,13 +214,16 @@ func (s *store) Record(ctx context.Context, key string, r idemstore.Result) erro
 		r.Recorded = s.now().UTC()
 	}
 	_, err := s.db.ExecContext(ctx,
-		`insert into idempotency (key, exit_code, output, recorded)
-		 values (?, ?, ?, ?)
+		`insert into idempotency (key, exit_code, output, recorded, fingerprint, error)
+		 values (?, ?, ?, ?, ?, ?)
 		 on conflict(key) do update set
 		   exit_code=excluded.exit_code,
 		   output=excluded.output,
-		   recorded=excluded.recorded`,
+		   recorded=excluded.recorded,
+		   fingerprint=excluded.fingerprint,
+		   error=excluded.error`,
 		key, r.ExitCode, r.Output, r.Recorded.UTC().Format(time.RFC3339Nano),
+		r.Fingerprint, r.Error,
 	)
 	if err != nil {
 		return fmt.Errorf("idemstore: record: %w", err)

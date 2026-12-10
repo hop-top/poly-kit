@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"hop.top/kit/go/console/cli"
 	"hop.top/kit/go/console/cli/idemstore"
+	"hop.top/kit/go/console/output"
 )
 
 // runnableLeaf builds a runnable cobra command with no annotations.
@@ -222,13 +223,10 @@ func TestRunE_IdempotencyKey_Replays_OnHit(t *testing.T) {
 	store := idemstore.Memory()
 	defer store.Close()
 
-	// Pre-seed: pretend a prior invocation recorded "first-output".
-	require.NoError(t, store.Record(context.Background(), "k2",
-		idemstore.Result{
-			Key:      "k2",
-			ExitCode: 0,
-			Output:   []byte("first-output"),
-		}))
+	first, _, err := runIdempCmd(t, store,
+		[]string{"do", "--idempotency-key", "k2"}, "first-output", nil)
+	require.NoError(t, err)
+	assert.Equal(t, "first-output", first)
 
 	// Second invocation: RunE would write "second-output" but
 	// replay should short-circuit it back to "first-output".
@@ -237,6 +235,96 @@ func TestRunE_IdempotencyKey_Replays_OnHit(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "first-output", stdout,
 		"hit must replay recorded output, not orig RunE's payload")
+}
+
+func TestRunE_IdempotencyKey_Replays_FailureKeepsExit(t *testing.T) {
+	store := idemstore.Memory()
+	defer store.Close()
+
+	boom := output.WrapError(errors.New("boom"), output.CodeNotFound, output.ExitNotFound)
+	_, _, err := runIdempCmd(t, store,
+		[]string{"do", "--idempotency-key", "kf"}, "partial", boom)
+	require.Error(t, err)
+
+	// Retry: the handler would now succeed; replay must still fail
+	// with the original exit code and code.
+	stdout, _, err := runIdempCmd(t, store,
+		[]string{"do", "--idempotency-key", "kf"}, "changed", nil)
+	require.Error(t, err, "a replayed failure must not exit 0")
+	assert.Equal(t, "partial", stdout)
+	var oe *output.Error
+	require.True(t, errors.As(err, &oe))
+	assert.Equal(t, output.ExitNotFound, oe.ExitCode)
+	assert.Equal(t, output.CodeNotFound, oe.Code)
+	assert.Contains(t, oe.Message, "boom")
+}
+
+func TestRunE_IdempotencyKey_Replays_UntypedFailure(t *testing.T) {
+	store := idemstore.Memory()
+	defer store.Close()
+
+	_, _, err := runIdempCmd(t, store,
+		[]string{"do", "--idempotency-key", "ku"}, "", errors.New("plain"))
+	require.Error(t, err)
+	_, _, err = runIdempCmd(t, store,
+		[]string{"do", "--idempotency-key", "ku"}, "", nil)
+	require.Error(t, err)
+	var oe *output.Error
+	require.True(t, errors.As(err, &oe))
+	assert.Equal(t, 1, oe.ExitCode)
+}
+
+func TestRunE_IdempotencyKey_DifferentArgs_Conflict(t *testing.T) {
+	store := idemstore.Memory()
+	defer store.Close()
+
+	_, _, err := runIdempCmd(t, store,
+		[]string{"do", "alpha", "--idempotency-key", "kc"}, "one", nil)
+	require.NoError(t, err)
+
+	stdout, _, err := runIdempCmd(t, store,
+		[]string{"do", "beta", "--idempotency-key", "kc"}, "two", nil)
+	require.Error(t, err)
+	assert.Empty(t, stdout, "a conflict replays nothing and runs nothing")
+	var oe *output.Error
+	require.True(t, errors.As(err, &oe))
+	assert.Equal(t, output.CodeConflict, oe.Code)
+	assert.Equal(t, output.ExitConflict, oe.ExitCode)
+
+	// The original request still replays.
+	stdout, _, err = runIdempCmd(t, store,
+		[]string{"do", "alpha", "--idempotency-key", "kc"}, "three", nil)
+	require.NoError(t, err)
+	assert.Equal(t, "one", stdout)
+}
+
+func TestRunE_IdempotencyKey_DifferentFlags_Conflict(t *testing.T) {
+	store := idemstore.Memory()
+	defer store.Close()
+
+	_, _, err := runIdempCmd(t, store,
+		[]string{"do", "--idempotency-key", "kd", "--format", "json"}, "one", nil)
+	require.NoError(t, err)
+	_, _, err = runIdempCmd(t, store,
+		[]string{"do", "--idempotency-key", "kd", "--format", "yaml"}, "two", nil)
+	require.Error(t, err)
+	var oe *output.Error
+	require.True(t, errors.As(err, &oe))
+	assert.Equal(t, output.CodeConflict, oe.Code)
+}
+
+func TestRunE_IdempotencyKey_LegacyRecord_Reruns(t *testing.T) {
+	store := idemstore.Memory()
+	defer store.Close()
+
+	// A record without a fingerprint predates request matching: it
+	// cannot be checked against this request, so the run proceeds.
+	require.NoError(t, store.Record(context.Background(), "kl",
+		idemstore.Result{Key: "kl", ExitCode: 1, Output: []byte("old")}))
+	stdout, _, err := runIdempCmd(t, store,
+		[]string{"do", "--idempotency-key", "kl"}, "fresh", nil)
+	require.NoError(t, err)
+	assert.Equal(t, "fresh", stdout)
 }
 
 func TestRunE_IdempotencyKey_Empty_Bypasses(t *testing.T) {

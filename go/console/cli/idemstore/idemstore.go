@@ -40,6 +40,16 @@ type Result struct {
 	// Recorded is when the original invocation completed and the
 	// envelope was persisted.
 	Recorded time.Time `json:"recorded"`
+	// Fingerprint identifies the request the key was first used for
+	// (command path, arguments and flags, less the key itself). Replay
+	// compares it with the retry's: a key reused for a different
+	// request is a conflict, not a replay. Empty on a record that
+	// predates the field; such a record is never replayed.
+	Fingerprint string `json:"fingerprint,omitempty"`
+	// Error is the serialized error envelope of a failed run, empty
+	// for a run that succeeded. Replay returns it with ExitCode, so a
+	// retry sees the original failure.
+	Error []byte `json:"error,omitempty"`
 }
 
 // Store is the kit-managed idempotency-key persistence interface.
