@@ -352,6 +352,23 @@ jobs:
       - run: templates/test-e2e.sh
       - run: templates/test-apply-org-rulesets.sh
 
+  # A project generated from the cli-go template, built against the kit
+  # release the template pins (module proxy, no replace): the template may
+  # only import API that release has. Skips while the pin is a release not
+  # yet on the proxy (the release PR).
+  template-pin-build:
+    needs: changes
+    if: needs.changes.outputs.templates == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - run: make check-template-builds
+
   # ── Test ───────────────────────────────────────────────────────
   go-test:
     needs: changes
@@ -1045,7 +1062,7 @@ jobs:
   # The failed jobs carry the red; this job fails only when it cannot
   # report.
   nightly-report:
-    needs: [changes, go-lint, ts-lint, py-lint, rs-lint, repo-lint, bats-tests, templates-e2e, go-test, go-race, ts-test, ts-node-floor, py-test, py-floor, rs-test, rs-engine-test, rs-toolchains, rs-wasm, rs-mobile, rs-features, php-test, parity]
+    needs: [changes, go-lint, ts-lint, py-lint, rs-lint, repo-lint, bats-tests, templates-e2e, template-pin-build, go-test, go-race, ts-test, ts-node-floor, py-test, py-floor, rs-test, rs-engine-test, rs-toolchains, rs-wasm, rs-mobile, rs-features, php-test, parity]
     if: ${{ github.event_name == 'schedule' && !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1117,7 +1134,7 @@ jobs:
   # cancellation and passes success and skipped.
   ci-ok:
     if: always()
-    needs: [changes, go-lint, ts-lint, py-lint, rs-lint, repo-lint, bats-tests, templates-e2e, go-test, go-race, ts-test, ts-node-floor, py-test, py-floor, rs-test, rs-engine-test, rs-toolchains, rs-wasm, rs-mobile, rs-features, php-test, parity, nightly-report]
+    needs: [changes, go-lint, ts-lint, py-lint, rs-lint, repo-lint, bats-tests, templates-e2e, template-pin-build, go-test, go-race, ts-test, ts-node-floor, py-test, py-floor, rs-test, rs-engine-test, rs-toolchains, rs-wasm, rs-mobile, rs-features, php-test, parity, nightly-report]
     uses: hop-top/.github/.github/workflows/ci-gate.yml@895393467cd6c819fb07a2ad88ca3e60e620be9a # v0.20.0
     with:
       needs: ${{ toJSON(needs) }}

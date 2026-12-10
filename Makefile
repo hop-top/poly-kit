@@ -1160,6 +1160,12 @@ check-skills: check-skills-sync lint-skills ## Skills gate: generated content in
 check-template-kit-pin: ## Fail when the cli-go template's kit pin lags proxy.golang.org by more than one release
 	@go run ./internal/tools/check-kit-pin
 
+# Builds a project generated from the cli-go template against the kit release
+# it pins (module proxy, no replace). Needs network.
+.PHONY: check-template-builds
+check-template-builds: ## Build a generated cli-go project against the kit release the template pins
+	@scripts/check-template-builds.sh
+
 test-templates: ## Run bats tests for template scripts
 	bats templates/tests/lib.bats templates/tests/conform.bats
 
