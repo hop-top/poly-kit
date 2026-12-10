@@ -42,7 +42,7 @@ const specCommandAnnotation = "kit/spec-command"
 // the tool's full machine-readable capability manifest. Adopters call
 // it once after registering all commands:
 //
-//	if err := cli.RegisterSpecCommand(root, "1.0"); err != nil {
+//	if err := cli.RegisterSpecCommand(root); err != nil {
 //	    return err
 //	}
 //
@@ -50,9 +50,6 @@ const specCommandAnnotation = "kit/spec-command"
 // [toolspec.LatestSchemaVersion], distinct from the binary's semver
 // (root.Config.Version). Neither a harness request nor the adopter
 // can lower it.
-//
-// The schemaVersion parameter is deprecated: ignored; kit owns the
-// schema version; will be removed in a future release.
 //
 // The returned error is non-nil only when adapter registration fails
 // (e.g. WithFormatAdapter supplies an adapter whose Name() or
@@ -74,7 +71,7 @@ const specCommandAnnotation = "kit/spec-command"
 // The subcommand is tagged kit/side-effect=read + kit/idempotent=yes so
 // it passes Root.Validate. It also carries the kit/spec-command
 // annotation so the deprecation-warning middleware skips it.
-func RegisterSpecCommand(root *kitcli.Root, _ string, opts ...RegisterOption) error {
+func RegisterSpecCommand(root *kitcli.Root, opts ...RegisterOption) error {
 	if root == nil || root.Cmd == nil {
 		return nil
 	}
@@ -202,7 +199,7 @@ func runSpec(cmd *cobra.Command, root *kitcli.Root, cfg *registerConfig) error {
 	// without info-loss through ToolSpec. Other adapters consume
 	// the curated ToolSpec built from WalkCobra.
 	if adapter.Name() == adapters.KitManifest().Name() {
-		manifest := BuildManifest(root, schemaVersion, includeDeprecated)
+		manifest := BuildManifest(root, includeDeprecated)
 		renderOpts = append(renderOpts,
 			adapters.WithCustom(adapters.CustomKeyKitManifestPrebuilt, manifest))
 	}
@@ -246,11 +243,8 @@ func renderVersionOnly(cmd *cobra.Command, format string, payload any, schemaVer
 //
 // The returned manifest is a value (not a pointer) consistent with
 // BuildManifest's signature; callers wanting to mutate it copy first.
-//
-// The schemaVersion parameter is deprecated: ignored; kit owns the
-// schema version; will be removed in a future release.
-func EmitManifest(root *kitcli.Root, schemaVersion string) toolspec.Manifest {
-	return BuildManifest(root, schemaVersion, false)
+func EmitManifest(root *kitcli.Root) toolspec.Manifest {
+	return BuildManifest(root, false)
 }
 
 // BuildManifest reflects root.Cmd and returns the toolspec.Manifest
@@ -266,10 +260,7 @@ func EmitManifest(root *kitcli.Root, schemaVersion string) toolspec.Manifest {
 // includeDeprecated controls whether deprecated leaves appear in the
 // returned slice; when false (default), they're filtered out so
 // agents don't latch onto soon-to-be-removed commands.
-//
-// The schemaVersion parameter is deprecated: ignored; kit owns the
-// schema version; will be removed in a future release.
-func BuildManifest(root *kitcli.Root, _ string, includeDeprecated bool) toolspec.Manifest {
+func BuildManifest(root *kitcli.Root, includeDeprecated bool) toolspec.Manifest {
 	if root == nil || root.Cmd == nil {
 		return toolspec.Manifest{
 			SchemaVersion: toolspec.LatestSchemaVersion,

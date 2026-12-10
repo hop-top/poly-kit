@@ -18,7 +18,7 @@ func runSpecOut(t *testing.T, args ...string) string {
 	t.Helper()
 	r := fixtureRoot(t)
 	addLeaf(r.Cmd, "list", "list things", kitcli.SideEffectRead, kitcli.IdempotencyYes)
-	require.NoError(t, speccli.RegisterSpecCommand(r, "0.1"))
+	require.NoError(t, speccli.RegisterSpecCommand(r))
 
 	var outBuf, errBuf bytes.Buffer
 	r.Cmd.SetOut(&outBuf)
@@ -32,8 +32,7 @@ func runSpecOut(t *testing.T, args ...string) string {
 // TestSpecCommand_KitOwnsSchemaVersion pins that the manifest label
 // is kit's, not the adopter's or the harness's: every run, the full
 // manifest and the --version probe alike, answers the latest version
-// whatever KIT_TOOLSPEC_SCHEMA holds and whatever (ignored, deprecated)
-// version the adopter passes to RegisterSpecCommand ("0.1" here).
+// whatever KIT_TOOLSPEC_SCHEMA holds.
 func TestSpecCommand_KitOwnsSchemaVersion(t *testing.T) {
 	for _, env := range []string{"", "1.0", "1.1", "1.2", "0.9", "9.9", "garbage"} {
 		t.Run("env="+env, func(t *testing.T) {
@@ -53,10 +52,10 @@ func TestSpecCommand_KitOwnsSchemaVersion(t *testing.T) {
 }
 
 // TestEmitManifest_CarriesLatest pins the in-process builders to the
-// same kit-owned label whatever (ignored, deprecated) version is passed.
+// same kit-owned label.
 func TestEmitManifest_CarriesLatest(t *testing.T) {
 	r := fixtureRoot(t)
-	assert.Equal(t, toolspec.LatestSchemaVersion, speccli.EmitManifest(r, "0.1").SchemaVersion)
-	assert.Equal(t, toolspec.LatestSchemaVersion, speccli.BuildManifest(r, "0.1", true).SchemaVersion)
-	assert.Equal(t, toolspec.LatestSchemaVersion, speccli.BuildManifest(nil, "0.1", false).SchemaVersion)
+	assert.Equal(t, toolspec.LatestSchemaVersion, speccli.EmitManifest(r).SchemaVersion)
+	assert.Equal(t, toolspec.LatestSchemaVersion, speccli.BuildManifest(r, true).SchemaVersion)
+	assert.Equal(t, toolspec.LatestSchemaVersion, speccli.BuildManifest(nil, false).SchemaVersion)
 }

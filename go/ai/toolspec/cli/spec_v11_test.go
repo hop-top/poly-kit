@@ -18,7 +18,7 @@ import (
 // assertions on the 1.1 schema additions.
 func runSpecJSON(t *testing.T, r *kitcli.Root) toolspec.Manifest {
 	t.Helper()
-	require.NoError(t, speccli.RegisterSpecCommand(r, "1.0"))
+	require.NoError(t, speccli.RegisterSpecCommand(r))
 
 	var outBuf, errBuf bytes.Buffer
 	r.Cmd.SetOut(&outBuf)
@@ -143,7 +143,7 @@ func TestSpecV11_ProjectsReservedAndDryRunOptOut(t *testing.T) {
 	})
 	// Register the spec command to take a reserved entry on the
 	// root.
-	require.NoError(t, speccli.RegisterSpecCommand(r, "1.0"))
+	require.NoError(t, speccli.RegisterSpecCommand(r))
 
 	// Adopter-side leaf — NOT reserved.
 	parent := &cobra.Command{Use: "foo", Short: "foo group"}
@@ -162,7 +162,7 @@ func TestSpecV11_ProjectsReservedAndDryRunOptOut(t *testing.T) {
 
 	// Drive directly through BuildManifest so we don't depend on
 	// register-then-execute timing.
-	m := speccli.BuildManifest(r, "1.0", false)
+	m := speccli.BuildManifest(r, false)
 
 	got := findEntry(m, "fixture", "foo", "destroy")
 	require.NotNil(t, got)
@@ -200,7 +200,7 @@ func TestSpecV11_DecodeFailureDropsField(t *testing.T) {
 	parent.AddCommand(leaf)
 	r.Cmd.AddCommand(parent)
 
-	m := speccli.BuildManifest(r, "1.0", false)
+	m := speccli.BuildManifest(r, false)
 	got := findEntry(m, "fixture", "foo", "noisy")
 	require.NotNil(t, got)
 	assert.Empty(t, got.Examples,
