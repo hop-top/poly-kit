@@ -14,18 +14,16 @@ publishing the manifest. Add this once, after registering all
 your commands:
 
 ```go
-cli.RegisterSpecCommand(root, "1.0") // version argument: ignored, deprecated
+cli.RegisterSpecCommand(root)
 ```
 
-The second argument is deprecated and ignored: kit owns the schema
-version and will remove the parameter in a future release. Pass any
-string.
+Kit owns the schema version; the call takes options only.
 
 Your binary now serves `<your-tool> spec --dialect kit-manifest`
 and harnesses can consume it. That's the whole adoption.
 
 TypeScript (commander) CLIs call
-`registerSpecCommand(program, "1.0")` from `@hop-top/kit/toolspec`
+`registerSpecCommand(program)` from `@hop-top/kit/toolspec`
 and get the same bytes; see the
 [TS API reference](../../../sdk/ts/docs/ts-api-reference.md#capability-manifest-spec).
 
@@ -131,8 +129,7 @@ cmd.Annotations = map[string]string{
 ## Schema versioning
 
 `schema_version` is the contract surface and kit owns it: you do not
-declare one. The version argument of `cli.RegisterSpecCommand` is
-ignored and deprecated. `cli.RegisterSpecCommand` always emits the newest layout
+declare one. `cli.RegisterSpecCommand` always emits the newest layout
 (`toolspec.LatestSchemaVersion`), independent of your binary's semver
 and of your own CLI API version. Semver describes the binary's
 behaviour; `schema_version` describes the manifest layout.
@@ -158,7 +155,7 @@ Beyond the auto-walked tree, RegisterSpecCommand accepts curation
 options to layer richer knowledge on top:
 
 ```go
-cli.RegisterSpecCommand(root, "1.0",
+cli.RegisterSpecCommand(root,
     cli.WithErrorPatterns([]toolspec.ErrorPattern{...}),
     cli.WithWorkflows([]toolspec.Workflow{...}),
     cli.WithStateIntrospection(&toolspec.StateIntrospection{
@@ -183,7 +180,7 @@ If you ship to a community that consumes a non-kit format (OpenAPI,
 LangChain tools, your-corp-internal-format), publish it:
 
 ```go
-cli.RegisterSpecCommand(root, "1.0",
+cli.RegisterSpecCommand(root,
     cli.WithFormatAdapter(myCorpAdapter()),
 )
 ```
