@@ -51,14 +51,14 @@ func callBuildFlagSet(t *testing.T, argv []string) *FlagSet {
 		runtimeFlag []string
 		tierFlag    int
 		noGitHubFlag, noPushFlag, hopFlag,
-		dryRunFlag, forceFlag, yesFlag bool
+		forceFlag, yesFlag bool
 	)
 	return buildFlagSet(cmd,
 		&fromFlag, &moduleFlag, runtimeFlag, &tierFlag, &modeFlag,
 		&accountTypeFlag, &orgFlag, &visibilityFlag, &noGitHubFlag,
 		&noPushFlag, &licenseFlag, &hopFlag, &defaultBranchFlag,
 		authorFlag, &emailFlag, &themeFlag, &descriptionFlag,
-		&dryRunFlag, &forceFlag, &yesFlag,
+		&forceFlag, &yesFlag,
 		&withGH, &withoutGH,
 		&withPrePr, &withoutPrePr,
 		&withPostPr, &withoutPostPr,

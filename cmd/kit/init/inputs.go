@@ -122,7 +122,6 @@ type FlagSet struct {
 	Hop      *bool
 	NoGitHub *bool
 	NoPush   *bool
-	DryRun   *bool
 	Force    *bool
 	Yes      *bool
 
@@ -170,7 +169,6 @@ func Gather(
 	// defaults.yaml hook for these (they are session knobs, not template
 	// vars). Capture them up front.
 	in.Yes = derefBool(flags.Yes, false)
-	in.DryRun = derefBool(flags.DryRun, false)
 	// Inputs.JSON is now populated by the caller from viper("format")
 	// after Gather returns (cli-parity-guide.md §"Global Flags" — the init-local
 	// --json flag was removed in favor of `--format json`).

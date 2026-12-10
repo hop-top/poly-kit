@@ -60,7 +60,6 @@ func InitCmd(root *cli.Root) *cobra.Command {
 		emailFlag                    string
 		themeFlag                    string
 		descriptionFlag              string
-		dryRunFlag                   bool
 		forceFlag                    bool
 		yesFlag                      bool
 		withPrePrHookFlag            bool
@@ -202,7 +201,7 @@ func InitCmd(root *cli.Root) *cobra.Command {
 				&accountTypeFlag, &orgFlag, &visibilityFlag, &noGitHubFlag,
 				&noPushFlag, &licenseFlag, &hopFlag, &defaultBranchFlag,
 				authorFlag, &emailFlag, &themeFlag, &descriptionFlag,
-				&dryRunFlag, &forceFlag, &yesFlag,
+				&forceFlag, &yesFlag,
 				&withGitHubWorkflowsFlag, &withoutGitHubWorkflowsFlag,
 				&withPrePrHookFlag, &withoutPrePrHookFlag,
 				&withGithookPostPROpenFlag, &withoutGithookPostPROpenFlag,
@@ -225,10 +224,8 @@ func InitCmd(root *cli.Root) *cobra.Command {
 				return err
 			}
 			inputs.Mode = mode
-			// Pilot for the runtime/sideeffect seam: route the kit-global --dry-run flag
-			// (sideeffect.IsDryRun ctx tag) into the existing
-			// per-leaf in.DryRun field. The two flags compose: either
-			// path enables dry-run; both enable dry-run too.
+			// Route the kit-global --dry-run flag (sideeffect.IsDryRun
+			// ctx tag) into the per-leaf in.DryRun field.
 			if sideeffect.IsDryRun(ctx) {
 				inputs.DryRun = true
 			}
@@ -294,7 +291,6 @@ func InitCmd(root *cli.Root) *cobra.Command {
 	f.StringVar(&emailFlag, "email", "", "Author email (defaults to git config user.email)")
 	f.StringVar(&themeFlag, "theme", "daylight", "Theme")
 	f.StringVar(&descriptionFlag, "description", "", "Project description")
-	f.BoolVar(&dryRunFlag, "dry-run", false, "Show what would be written without touching disk")
 	f.BoolVar(&forceFlag, "force", false, "Bypass non-destructive guards (does not overwrite existing files)")
 	f.BoolVarP(&yesFlag, "yes", "y", false, "Non-interactive: skip wizard prompts")
 	f.BoolVar(&withPrePrHookFlag, "with-githook-pre-pr", true,
@@ -340,8 +336,7 @@ func InitCmd(root *cli.Root) *cobra.Command {
 	// (docs/adopters/reference/sideeffect.md). The tier-driven policy drives --dry-run support off
 	// this tier: write|destructive leaves accept --dry-run by
 	// default, so the kit-global --dry-run reaches RunE without an
-	// explicit opt-in. The pre-existing local --dry-run flag still
-	// works; both flags compose to enable dry-run.
+	// explicit opt-in; init declares no --dry-run of its own.
 	cli.SetSideEffect(cmd, cli.SideEffectWrite)
 	cli.SetIdempotency(cmd, cli.IdempotencyConditional)
 	cli.SetTopLevelVerb(cmd)
@@ -415,7 +410,7 @@ func buildFlagSet(
 	defaultBranch *string,
 	author []string,
 	email, theme, description *string,
-	dryRun, force, yes *bool,
+	force, yes *bool,
 	withGitHubWorkflows, withoutGitHubWorkflows *bool,
 	withPrePrHook, withoutPrePrHook *bool,
 	withGithookPostPROpen, withoutGithookPostPROpen *bool,
@@ -479,9 +474,6 @@ func buildFlagSet(
 	}
 	if c("description") {
 		fs.Description = description
-	}
-	if c("dry-run") {
-		fs.DryRun = dryRun
 	}
 	if c("force") {
 		fs.Force = force
