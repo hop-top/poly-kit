@@ -44,4 +44,4 @@ await m.run();
 
 ## See also
 
-- [`docs/adopters/reference/ts-api-reference.md`](../../../../../docs/adopters/reference/ts-api-reference.md)
+- [`sdk/ts/docs/ts-api-reference.md`](../../../docs/ts-api-reference.md)

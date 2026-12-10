@@ -76,5 +76,5 @@ $app->run(new ArrayInput(['command' => 'items', '--cols' => ['count,name']]));
 
 ## See also
 
-- [Output formatting](../../../../../docs/adopters/reference/php-sdk.md#output-formatting)
+- [Output formatting](../../docs/php-sdk.md#output-formatting)
 - [Go reference: `go/console/output`](../../../../../go/console/output/README.md)

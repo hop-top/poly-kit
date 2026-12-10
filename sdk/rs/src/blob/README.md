@@ -65,7 +65,7 @@ assert_eq!(keys, vec!["reports/2026.txt".to_string()]);
 
 ## S3 backend
 
-Feature `blob-s3`: `s3::S3Store`, a port of Go's `blob/s3`, signs S3 REST calls itself (SigV4, no AWS SDK) and sends them through the netpolicy guarded client, so `--offline` and the allowlist apply; the HTTP seam is `s3::Transport` (`S3Store::with_transport`). Semantics, differences from Go and the test cassettes (replayed by default, re-recorded against a local S3): [Rust SDK reference](../../../../docs/adopters/reference/rs-sdk.md#blob-s3-backend); usage and credentials: [blob guide](../../../../docs/adopters/guides/store-files-with-blob.md#rust).
+Feature `blob-s3`: `s3::S3Store`, a port of Go's `blob/s3`, signs S3 REST calls itself (SigV4, no AWS SDK) and sends them through the netpolicy guarded client, so `--offline` and the allowlist apply; the HTTP seam is `s3::Transport` (`S3Store::with_transport`). Semantics, differences from Go and the test cassettes (replayed by default, re-recorded against a local S3): [Rust SDK reference](../../docs/rs-sdk.md#blob-s3-backend); usage and credentials: [blob guide](../../../../docs/adopters/guides/store-files-with-blob.md#rust).
 
 ## Neighbours
 
@@ -74,5 +74,5 @@ Feature `blob-s3`: `s3::S3Store`, a port of Go's `blob/s3`, signs S3 REST calls 
 
 ## See also
 
-- Crate README, [blob writes are atomic](../../../../docs/adopters/reference/rs-sdk.md#blob-writes-are-atomic)
+- Crate README, [blob writes are atomic](../../docs/rs-sdk.md#blob-writes-are-atomic)
 - [`go/storage/blob`](../../../../go/storage/blob/README.md), the Go reference

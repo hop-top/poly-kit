@@ -35,4 +35,4 @@ your choice; kit does not pick one.
 `src/Serve/README.md`, `src/Mcp/README.md`, `src/Api/README.md` in the
 installed package. Guides:
 serve MCP from any SDK (`docs/adopters/guides/serve-mcp-from-any-sdk.md`);
-PHP SDK reference (`docs/adopters/reference/php-sdk.md`).
+PHP SDK reference (`sdk/experimental/php/docs/php-sdk.md`).

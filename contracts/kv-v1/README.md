@@ -56,4 +56,4 @@ The fixtures are edited by hand (int64 fields in `atomic.json` are decimal strin
 
 - [`go/storage/kv/README.md`](../../go/storage/kv/README.md)
 - [`sdk/rs/README.md`](../../sdk/rs/README.md)
-- [Python SDK reference, Storage](../../docs/adopters/reference/py-sdk.md#storage)
+- [Python SDK reference, Storage](../../sdk/py/docs/py-sdk.md#storage)

@@ -53,4 +53,4 @@ Consumers:
 
 ## See also
 
-- [Rust SDK reference](../../docs/adopters/reference/rs-sdk.md)
+- [Rust SDK reference](../../sdk/rs/docs/rs-sdk.md)

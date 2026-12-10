@@ -1,7 +1,7 @@
 # Events, jobs and runtime
 
 Open when components must react to events, state changes must replicate, or
-a tool notifies or records usage. Long form: Rust SDK reference (`docs/adopters/reference/rs-sdk.md#bus`).
+a tool notifies or records usage. Long form: Rust SDK reference (`sdk/rs/docs/rs-sdk.md#bus`).
 
 | Need | Feature | Notes |
 |------|---------|-------|

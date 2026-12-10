@@ -2,8 +2,8 @@
 
 Open when building commands, rendering output, shaping errors, or adding
 aliases, completion, prompts or TUI widgets in this port. Reference pages:
-Python SDK reference (`docs/adopters/reference/py-sdk.md`) and
-Python CLI API reference (`docs/adopters/reference/py-api-reference.md`).
+Python SDK reference (`sdk/py/docs/py-sdk.md`) and
+Python CLI API reference (`sdk/py/docs/py-api-reference.md`).
 
 ## Decisions
 

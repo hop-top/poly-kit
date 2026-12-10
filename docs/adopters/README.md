@@ -57,8 +57,8 @@ how kit itself is implemented.
 - [`reference/capability-index.md`](reference/capability-index.md) — every kit capability by area, with usage docs and its status in each SDK ([parity matrix](reference/capability-parity.md))
 - [`reference/go-primitives.md`](reference/go-primitives.md) — index of every Go primitive kit ships, grouped by what you are trying to do
 - [`reference/cli-api-reference.md`](reference/cli-api-reference.md) — Go CLI factory
-- [`reference/ts-api-reference.md`](reference/ts-api-reference.md) — TypeScript CLI factory
-- [`reference/py-api-reference.md`](reference/py-api-reference.md) — Python CLI factory
+- [`sdk/ts/docs/ts-api-reference.md`](../../sdk/ts/docs/ts-api-reference.md) — TypeScript CLI factory
+- [`sdk/py/docs/py-api-reference.md`](../../sdk/py/docs/py-api-reference.md) — Python CLI factory
 - [`reference/bus-api.md`](reference/bus-api.md) — bus types, methods, sinks
 - [`reference/served-middleware.md`](reference/served-middleware.md) — served middleware keys, order and refusals
 - [`reference/engine-protocol.md`](reference/engine-protocol.md) — HTTP/WS wire format

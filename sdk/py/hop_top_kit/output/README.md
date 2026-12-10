@@ -43,5 +43,5 @@ render(sys.stdout, "json", {"ok": True})
 ## See also
 
 - [`sdk/py/README.md`](../../README.md), section "Output formatting": quickstart with Typer, column ordering, `--template`, custom formatters
-- [`docs/adopters/reference/py-api-reference.md`](../../../../docs/adopters/reference/py-api-reference.md)
+- [`sdk/py/docs/py-api-reference.md`](../../docs/py-api-reference.md)
 - [`sdk/tests/cross-lang/README.md`](../../../tests/cross-lang/README.md): column-ordering harness

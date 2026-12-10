@@ -77,4 +77,4 @@ assert_eq!(res.exit_code, 0);
 - `hop_top_kit::output`: `CliError` and the exit-code taxonomy the outcomes map onto
 - `examples/serve.rs`: a service binding a real listener, driven by `tests/serve_command.rs`
 - [Migrate to served commands](../../../../docs/adopters/guides/migrate-to-served-commands.md)
-- [Crate README, Serve](../../../../docs/adopters/reference/rs-sdk.md#serve)
+- [Crate README, Serve](../../docs/rs-sdk.md#serve)

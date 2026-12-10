@@ -37,4 +37,4 @@ Package READMEs ship with the install: `src/Cli/README.md`,
 `src/Output/README.md`, `src/Output/Formatter/Builtin/README.md` (the
 `--format-opt` keys), `src/Uri/README.md`, all under `vendor/hop-top/kit/`.
 Long-form rules and worked examples:
-PHP SDK reference (`docs/adopters/reference/php-sdk.md`).
+PHP SDK reference (`sdk/experimental/php/docs/php-sdk.md`).

@@ -42,5 +42,5 @@ render(process.stdout, JSON_FORMAT, { ok: true });
 ## See also
 
 - [`sdk/ts/README.md`](../../README.md), section "Output formatting": flag surface, column-ordering rules, conformance status
-- [`docs/adopters/reference/ts-api-reference.md`](../../../../docs/adopters/reference/ts-api-reference.md)
+- [`sdk/ts/docs/ts-api-reference.md`](../../docs/ts-api-reference.md)
 - [`sdk/tests/cross-lang/README.md`](../../../tests/cross-lang/README.md): column-ordering harness

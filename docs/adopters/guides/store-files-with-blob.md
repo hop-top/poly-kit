@@ -195,7 +195,7 @@ backend implementing `Stater` also passes `blobtest.RunStat`.
 In Rust, `tests/blobtest/` ports that suite and runs it on `local` and on
 S3. The S3 run replays committed xrr cassettes, so `cargo test` needs no
 network; re-record against LocalStack with `XRR_MODE=record` (steps in the
-[Rust SDK reference](../reference/rs-sdk.md#blob-s3-backend)).
+[Rust SDK reference](../../../sdk/rs/docs/rs-sdk.md#blob-s3-backend)).
 
 ## See also
 

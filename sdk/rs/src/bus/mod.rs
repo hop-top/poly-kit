@@ -20,7 +20,7 @@
 //! remote subscribe, outbox); a stream acceptor and acknowledged
 //! publishes are not ported. The SQLite-backed adapter stays out. The
 //! plan and feature layout live in
-//! `docs/contributors/architecture/rust-bus-parity.md`.
+//! `sdk/rs/docs/rust-bus-parity.md`.
 //!
 //! See [`mem`] for sync dispatch, [`SharedBus`] for threads, draining
 //! close and re-entrancy, and [`async_dispatch`] for async subscribe,
