@@ -45,16 +45,19 @@ protocol constants come from the SDK rather than a parallel vocabulary.
 ```python
 from hop_top_kit.mcp import Bridge, Command, Result, mount_mcp
 
-root = Command(name="app", children=[
-    Command(
-        name="ping",
-        short="Ping the server",
-        run=lambda flags: Result(stdout="pong\n"),
-        annotations={"kit/side-effect": "read"},
-    ),
-])
+root = Command(
+    name="app",
+    children=[
+        Command(
+            name="ping",
+            short="Ping the server",
+            run=lambda flags: Result(stdout="pong\n"),
+            annotations={"kit/side-effect": "read"},
+        ),
+    ],
+)
 
-app = mount_mcp(Bridge(root))   # an ASGI callable
+app = mount_mcp(Bridge(root))  # an ASGI callable
 ```
 
 `mount_mcp` returns an `McpSurface`, which *is* the ASGI application —
@@ -255,8 +258,10 @@ import logging
 
 from hop_top_kit.mcp import AuditRecord, mount_mcp
 
+
 def audit(record: AuditRecord) -> None:
     logging.warning("%s refused: %s %s", record.path, record.error, record.extra)
+
 
 app = mount_mcp(Bridge(root), audit=audit)
 ```
@@ -359,17 +364,18 @@ from hop_top_kit.output.dispatch import dispatch
 from hop_top_kit.output.formatter import ColumnSpec
 
 app = typer.Typer()
-register_output_flags(app)        # wire the full flag suite
+register_output_flags(app)  # wire the full flag suite
+
 
 @app.command("list")
 def list_items(ctx: typer.Context) -> None:
     rows = [
         {"name": "alpha", "count": 1, "status": "ok"},
-        {"name": "beta",  "count": 2, "status": "warn"},
+        {"name": "beta", "count": 2, "status": "warn"},
     ]
     cols = [
-        ColumnSpec(header="name",   key="name",   priority=9),
-        ColumnSpec(header="count",  key="count",  priority=7),
+        ColumnSpec(header="name", key="name", priority=9),
+        ColumnSpec(header="count", key="count", priority=7),
         ColumnSpec(header="status", key="status", priority=5),
     ]
     dispatch(ctx, rows, columns=cols)
@@ -450,7 +456,7 @@ Worked example — the same rows under each rule:
 ```python
 rows = [
     {"count": 3, "status": "ready", "name": "alpha"},
-    {"count": 8, "status": "held",  "name": "beta"},
+    {"count": 8, "status": "held", "name": "beta"},
 ]
 cols = [
     ColumnSpec("name", "name", 9),
@@ -583,20 +589,26 @@ register against the default registry, or `override` a built-in:
 from hop_top_kit.output import default_registry
 from hop_top_kit.output.formatter import OptionSpec
 
+
 class MarkdownFormatter:
     key = "md"
     extensions = (".md",)
 
     def options(self):
         return [
-            OptionSpec(name="header-level", type="int", default=2,
-                       usage="leading '#' count for record headers"),
+            OptionSpec(
+                name="header-level",
+                type="int",
+                default=2,
+                usage="leading '#' count for record headers",
+            ),
         ]
 
     def render(self, out, data, opts, cols, columns=None):
         prefix = "#" * opts["header-level"]
         for it in data:
             out.write(f"{prefix} {it['name']}\n")
+
 
 default_registry.register(MarkdownFormatter())
 ```
@@ -638,22 +650,27 @@ from hop_top_kit.cli import annotate, create_app, is_dry_run
 from hop_top_kit.policy import default_policy_loader
 
 app, _ = create_app(
-    name="mytool", version="1.0.0", help="...",
-    policy_loader=default_policy_loader("mytool"),   # --policy <name>
+    name="mytool",
+    version="1.0.0",
+    help="...",
+    policy_loader=default_policy_loader("mytool"),  # --policy <name>
 )
 
+
 @app.command("rm")
-@annotate(side_effect="destructive")                  # needs --confirm
+@annotate(side_effect="destructive")  # needs --confirm
 def rm(): ...
+
 
 @app.command("purge")
 @annotate(side_effect="destructive", destructive_token=True)
-def purge(): ...                                      # needs --confirm-token
+def purge(): ...  # needs --confirm-token
+
 
 @app.command("add")
 @annotate(side_effect="write")
 def add():
-    if is_dry_run():                                  # kit applied --dry-run
+    if is_dry_run():  # kit applied --dry-run
         return preview()
 ```
 
@@ -753,6 +770,7 @@ marker:
 ```python
 from hop_top_kit.cli import is_offline
 
+
 @app.command()
 def sync():
     if is_offline():
@@ -770,9 +788,9 @@ harness) never inherits the first invocation's `--offline`.
 ```python
 from hop_top_kit import netpolicy
 
-netpolicy.set_offline(True)   # mark the process offline
-netpolicy.install()           # once, at start-up
-netpolicy.is_offline()        # consult
+netpolicy.set_offline(True)  # mark the process offline
+netpolicy.install()  # once, at start-up
+netpolicy.is_offline()  # consult
 ```
 
 `install()` guards the opener behind module-level
@@ -811,8 +829,8 @@ try:
     with urllib.request.urlopen(url, timeout=10) as resp:
         body = resp.read()
 except OfflineError:
-    body = None          # refused by --offline: degrade, don't retry
-except OSError as e:     # URLError included: attempted and failed
+    body = None  # refused by --offline: degrade, don't retry
+except OSError as e:  # URLError included: attempted and failed
     raise SystemExit(f"fetch failed: {e}")
 ```
 
@@ -847,7 +865,7 @@ process, use `offline_scope`:
 
 ```python
 with netpolicy.offline_scope():
-    fetch(url)           # refused
+    fetch(url)  # refused
 ```
 
 A scope reaches asyncio tasks and `asyncio.to_thread` started inside it,
@@ -897,7 +915,7 @@ common token prefixes (`sk-`, `gh{p,o,u,s,r}_`, `xoxb-`), and rewrites
 ```python
 from hop_top_kit.telemetry import Client
 
-c = Client()              # JSONL sink at ~/.kit-telemetry.jsonl
+c = Client()  # JSONL sink at ~/.kit-telemetry.jsonl
 c.record("my_event", {"k": 1})
 c.shutdown()
 ```
@@ -963,7 +981,9 @@ means `{}`.
 
 ```python
 part = llm.ContentPart(type=llm.PartType.IMAGE, source=llm.FileSource("cat.png"))
-msg = llm.Message(role="user", parts=[llm.ContentPart(type=llm.PartType.TEXT, text="What is this?"), part])
+msg = llm.Message(
+    role="user", parts=[llm.ContentPart(type=llm.PartType.TEXT, text="What is this?"), part]
+)
 ```
 
 `PartType` is `text`, `image`, `audio` or `video`. A part's media comes
@@ -1006,8 +1026,11 @@ stream = client.stream_with_tools(req, tools)
 for tok in stream:
     print(tok.thinking or tok.content, end="")
 turn = stream.outcome()
-msgs.append(llm.Message(role="assistant", content=turn.content,
-                        tool_calls=turn.tool_calls, thinking=turn.thinking))
+msgs.append(
+    llm.Message(
+        role="assistant", content=turn.content, tool_calls=turn.tool_calls, thinking=turn.thinking
+    )
+)
 ```
 
 Anthropic only: `Request.thinking` (budget at least 1024, below
@@ -1075,9 +1098,9 @@ spec = llm.Spec(
     api_key=key,
     params={"temperature": "0.2"},
 )
-provider = llm.resolve_spec(spec)    # as llm.resolve
-cfg = llm.load_config_spec(spec)     # as llm.load_config
-uri = spec.uri()                     # escaped; feeds apply_api_key etc.
+provider = llm.resolve_spec(spec)  # as llm.resolve
+cfg = llm.load_config_spec(spec)  # as llm.load_config
+uri = spec.uri()  # escaped; feeds apply_api_key etc.
 ```
 
 A `Spec` resolves as the URI it renders to, with the same guards (where a
@@ -1183,8 +1206,8 @@ after `complete` in both modes.
 
 ```python
 llm.resolve("routellm://private?base_url=http://localhost:6060")  # tier, HTTP
-llm.resolve("routellm://mf:0.7?base_url=http://localhost:6060")   # router-mf-0.7, HTTP
-llm.resolve("routellm://mf:0.7")                                  # in-process Controller
+llm.resolve("routellm://mf:0.7?base_url=http://localhost:6060")  # router-mf-0.7, HTTP
+llm.resolve("routellm://mf:0.7")  # in-process Controller
 ```
 
 ### RouteLLM wire mapping
@@ -1224,8 +1247,8 @@ from hop_top_kit.llm_toolnames import OPENAI_TOOL_NAMES, ToolNameMode, ToolNames
 
 OPENAI_TOOL_NAMES.sanitize("pane.open")  # "pane_open"
 names = ToolNames.build(OPENAI_TOOL_NAMES, ToolNameMode.SANITIZE, tools)
-wire_tools = names.defs(tools)            # send these
-calls = names.calls(wire_calls)           # original names back
+wire_tools = names.defs(tools)  # send these
+calls = names.calls(wire_calls)  # original names back
 ```
 
 A valid name goes out unchanged. Otherwise each run of other characters
@@ -1299,11 +1322,11 @@ whatever `busy_timeout` the connection has, and restores it afterwards.
 ```python
 from hop_top_kit import kv
 
-with kv.SqliteStore("cache.db") as store:      # or kv.open(kv.Config(backend="sqlite", path=...))
+with kv.SqliteStore("cache.db") as store:  # or kv.open(kv.Config(backend="sqlite", path=...))
     store.put("app/a", b"1")
     store.put_with_ttl("session", b"x", 3600)  # seconds or timedelta
     claimed = store.put_if_absent_with_ttl("job/42", b"me", 60)
-    store.list("app/")                          # ["app/a"]
+    store.list("app/")  # ["app/a"]
     spent, applied = store.increment("budget", 25, 100)  # ceiling 100
     swapped = store.compare_and_swap("cfg", store.get("cfg"), b"v2")
 ```
