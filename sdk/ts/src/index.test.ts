@@ -54,7 +54,7 @@ describe('exports map contract', () => {
 });
 
 describe('documented subpaths', () => {
-  const docs = ['README.md', '../../docs/adopters/reference/ts-api-reference.md'];
+  const docs = ['README.md', 'docs/ts-api-reference.md'];
 
   it.each(docs)('%s names only subpaths the exports map declares', (doc) => {
     const text = readFileSync(join(pkgDir, doc), 'utf8');
