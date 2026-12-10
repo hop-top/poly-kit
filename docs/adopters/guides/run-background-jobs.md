@@ -151,7 +151,7 @@ Pass `job.WithPublisher(pub)` to an engine constructor with any
 `domain.EventPublisher`. The `mock` and `durabletask` engines publish
 two families of events:
 
-- Lifecycle events on the `job.*` topics, source `kit.runtime.job`,
+- Lifecycle events on the `kit.runtime.job.*` topics, source `kit.runtime.job`,
   payload `job.JobEvent` (`JobID`, `Queue`, `Type`, `Status`,
   `WorkerID`, `Error`). Fire-and-forget: a publisher error never fails
   the operation.
@@ -161,18 +161,18 @@ two families of events:
 
 | Call | Topic |
 |------|-------|
-| `Enqueue` | `job.created` |
-| `Claim` | `job.claimed` |
-| `Heartbeat` | `job.heartbeat` |
-| `Complete` | `job.succeeded` |
-| `Fail`, retry scheduled | `job.retried` |
-| `Fail`, terminal | `job.failed`; also `job.dead_letter` when `Retry` was requested but attempts ran out |
-| `Timeout` | `job.timeout` |
-| `Cancel` | `job.cancelled` |
-| `ReleaseStaleClaims` | `job.stale_released`, once per released job |
+| `Enqueue` | `kit.runtime.job.created` |
+| `Claim` | `kit.runtime.job.claimed` |
+| `Heartbeat` | `kit.runtime.job.heartbeat_recorded` |
+| `Complete` | `kit.runtime.job.succeeded` |
+| `Fail`, retry scheduled | `kit.runtime.job.retried` |
+| `Fail`, terminal | `kit.runtime.job.failed`; also `kit.runtime.job.dead_lettered` when `Retry` was requested but attempts ran out |
+| `Timeout` | `kit.runtime.job.timed_out` |
+| `Cancel` | `kit.runtime.job.canceled` |
+| `ReleaseStaleClaims` | `kit.runtime.job.stale_released`, once per released job |
 
 The `temporal`, `hatchet` and `restate` engines do not publish the
-`job.*` lifecycle events. Topic grammar and catalog:
+`kit.runtime.job.*` lifecycle events. Topic grammar and catalog:
 [domain events](../reference/domain-events.md).
 
 ## Testing
