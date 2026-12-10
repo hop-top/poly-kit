@@ -2,7 +2,9 @@ package kitinit_test
 
 import (
 	"context"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -106,16 +108,43 @@ func TestCreate_GhMissing(t *testing.T) {
 	assert.Contains(t, msg, "https://cli.github.com")
 }
 
-func TestProtectMain_BuildsCorrectAPICall(t *testing.T) {
+// The embedded script must match templates/apply-org-rulesets.sh (the
+// copy scaffold.sh runs); `make sync-managed-assets` refreshes it.
+func TestApplyOrgRulesetsScript_MatchesTemplatesCopy(t *testing.T) {
+	want, err := os.ReadFile("../../../templates/apply-org-rulesets.sh")
+	require.NoError(t, err)
+	got, err := os.ReadFile("rulesets_assets/apply-org-rulesets.sh")
+	require.NoError(t, err)
+	assert.Equal(t, string(want), string(got),
+		"rulesets_assets/apply-org-rulesets.sh drifted; run make sync-managed-assets")
+}
+
+// A private repo is skipped by the script with the manual command; no
+// ruleset write happens and the call succeeds.
+func TestApplyOrgRulesets_PrivateRepoSkipped(t *testing.T) {
+	for _, tool := range []string{"jq", "tar"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s not available", tool)
+		}
+	}
 	logPath := setupStubGh(t)
-	err := kitinit.ProtectMain(context.Background(), "foo/bar")
+	t.Setenv("STUB_GH_OUT", "true")
+	var out strings.Builder
+	err := kitinit.ApplyOrgRulesets(context.Background(), "foo/bar", &out)
 	require.NoError(t, err)
 	log := readLog(t, logPath)
-	assert.Contains(t, log, "api -X PUT /repos/foo/bar/branches/main/protection")
-	assert.True(t,
-		strings.Contains(log, "required_pull_request_reviews") ||
-			strings.Contains(log, "enforce_admins"),
-		"expected required_pull_request_reviews or enforce_admins in log, got: %s", log)
+	assert.Contains(t, log, "api repos/foo/bar --jq .private")
+	assert.NotContains(t, log, "tarball")
+	assert.NotContains(t, log, "-X")
+	assert.Contains(t, out.String(), "private; branch rulesets skipped")
+	assert.Contains(t, out.String(), "apply-rulesets.sh foo/bar")
+}
+
+func TestApplyOrgRulesets_GhMissing(t *testing.T) {
+	t.Setenv("PATH", "/nonexistent")
+	err := kitinit.ApplyOrgRulesets(context.Background(), "foo/bar", io.Discard)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "gh not found")
 }
 
 func TestCreate_ParsesURL(t *testing.T) {

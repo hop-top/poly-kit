@@ -350,6 +350,7 @@ jobs:
           fetch-depth: 0
           filter: blob:none
       - run: templates/test-e2e.sh
+      - run: templates/test-apply-org-rulesets.sh
 
   # ── Test ───────────────────────────────────────────────────────
   go-test:

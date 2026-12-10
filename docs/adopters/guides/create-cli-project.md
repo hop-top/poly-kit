@@ -82,8 +82,12 @@ kit init mytool --from cli-go \
 ```
 
 `--account-type=org` requires `--org`. Module path becomes
-`github.com/acme/mytool`. Branch protection on `main` is enabled
-automatically.
+`github.com/acme/mytool`. After the initial push the org branch
+rulesets (no force-push or deletion on the default branch, `main` and
+`release/*`; pull request with code-owner review; Conventional Commits
+subjects) are applied from `hop-top/.github`. Private repos are skipped
+with a warning that prints the command to run once the repo is public.
+See [`templates/README.md`](../../../templates/README.md#branch-rulesets).
 
 ### TS, Python or Rust scaffolds
 

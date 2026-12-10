@@ -1261,6 +1261,9 @@ sync-managed-assets: ## Re-copy templates/shared/*.{sh,toml} into cmd/kit/init/m
 	    templates/shared/emit-env-example.sh \
 	    templates/shared/tool-versions.toml \
 	    cmd/kit/init/managed_assets/
+	@mkdir -p cmd/kit/init/rulesets_assets
+	@cp templates/apply-org-rulesets.sh cmd/kit/init/rulesets_assets/
+	@echo "  + rulesets_assets/apply-org-rulesets.sh"
 	@if [ -f templates/shared/apply-services.sh ]; then \
 	    cp templates/shared/apply-services.sh cmd/kit/init/managed_assets/ ; \
 	    echo "  + apply-services.sh"; \

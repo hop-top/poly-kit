@@ -1,7 +1,7 @@
 // Package kitinit — bootstrap.go drives the empty-cwd flow.
 // Validates name, resolves+parses the template, renders into <cwd>/<name>,
 // runs lifecycle hooks, initializes git, optionally creates the GitHub
-// repo + applies branch protection, then pushes. All side-effecting
+// repo, pushes, then applies the org branch rulesets. All side-effecting
 // steps are gated behind injectable runners (HookRunner, GitRunner,
 // GitHubRunner) so tests can swap stubs without touching the real
 // git/gh binaries.
@@ -44,11 +44,11 @@ type GitRunner interface {
 	Push(ctx context.Context, dir string) error
 }
 
-// GitHubRunner wraps github.go so tests can stub gh repo create + branch
-// protection without exec'ing gh.
+// GitHubRunner wraps github.go so tests can stub gh repo create + org
+// branch rulesets without exec'ing gh.
 type GitHubRunner interface {
 	Create(ctx context.Context, dir string, cfg RepoConfig) (RepoInfo, error)
-	ProtectMain(ctx context.Context, fullName string) error
+	ApplyOrgRulesets(ctx context.Context, fullName string, out io.Writer) error
 	CreateLabels(ctx context.Context, fullName string, labels []RepoLabel) error
 }
 
@@ -269,7 +269,7 @@ func runBootstrap(ctx context.Context, deps Deps, in Inputs) (Summary, error) {
 		completed = append(completed, "initial commit")
 	}
 
-	// 12. GitHub repo + branch protection (org only). Skipped when the
+	// 12. GitHub repo (org rulesets follow the push in step 13). Skipped when the
 	// local git scaffold was skipped (no repo to publish).
 	var ghSummary *GitHubSummary
 	if !hopSkipped && in.AccountType != "none" && !in.NoGitHub {
@@ -296,11 +296,6 @@ func runBootstrap(ctx context.Context, deps Deps, in Inputs) (Summary, error) {
 				Visibility: info.Visibility,
 			}
 		}
-		if in.AccountType == "org" && info.Repo != "" {
-			if err := deps.GitHub.ProtectMain(ctx, info.Repo); err != nil {
-				return Summary{}, fmt.Errorf("bootstrap: protect main: %w", err)
-			}
-		}
 		// The release-please config names two labels nothing else
 		// creates; the first release-please run fails without them.
 		// Not fatal: the repo exists by now, and the summary carries
@@ -323,6 +318,17 @@ func runBootstrap(ctx context.Context, deps Deps, in Inputs) (Summary, error) {
 		}
 		completed = append(completed, "push")
 		_ = completed // final step; kept for future post-push failures
+	}
+
+	// 13b. Org branch rulesets (org accounts, after the push so the
+	// initial push is not gated). Not fatal: the repo exists and is
+	// pushed; the warning carries what to run by hand.
+	if in.AccountType == "org" && ghSummary != nil && ghSummary.Repo != "" {
+		if in.NoPush {
+			fmt.Fprintf(out, "note: --no-push: org branch rulesets not applied to %s; apply them after pushing with templates/apply-org-rulesets.sh %s\n", ghSummary.Repo, ghSummary.Repo)
+		} else if err := deps.GitHub.ApplyOrgRulesets(ctx, ghSummary.Repo, out); err != nil {
+			fmt.Fprintf(out, "warn: org branch rulesets not applied: %v\n", err)
+		}
 	}
 
 	// 14. post_push hook.
@@ -483,8 +489,8 @@ func NewGitHubRunner() GitHubRunner { return defaultGitHubRunner{} }
 func (defaultGitHubRunner) Create(ctx context.Context, dir string, cfg RepoConfig) (RepoInfo, error) {
 	return Create(ctx, dir, cfg)
 }
-func (defaultGitHubRunner) ProtectMain(ctx context.Context, fullName string) error {
-	return ProtectMain(ctx, fullName)
+func (defaultGitHubRunner) ApplyOrgRulesets(ctx context.Context, fullName string, out io.Writer) error {
+	return ApplyOrgRulesets(ctx, fullName, out)
 }
 func (defaultGitHubRunner) CreateLabels(ctx context.Context, fullName string, labels []RepoLabel) error {
 	return CreateLabels(ctx, fullName, labels)
