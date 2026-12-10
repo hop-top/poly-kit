@@ -307,9 +307,7 @@ func (e *engine) registerRoutes(router *api.Router, root *cli.Root) {
 			}()
 		}
 
-		hub := api.NewHub()
-		go hub.Run(e.bg)
-		cr.Handle("GET", "/events", api.WSHandler(hub))
+		e.mountEventsHub(cr)
 
 		startedAt := time.Now()
 		cr.Handle("GET", "/health", func(w http.ResponseWriter, _ *http.Request) {
@@ -321,6 +319,23 @@ func (e *engine) registerRoutes(router *api.Router, root *cli.Root) {
 		})
 		cr.Handle("POST", "/shutdown", e.shutdown(root))
 		cr.Handle("GET", "/capabilities", cr.capabilities)
+	}
+}
+
+// mountEventsHub serves GET /events and bridges the document topics from
+// the bus onto the WebSocket hub, so a connected client receives each
+// document mutation. The bridge is async: a slow hub never holds up the
+// HTTP handler that published the event.
+func (e *engine) mountEventsHub(r routeRegistrar) {
+	hub := api.NewHub()
+	go hub.Run(e.bg)
+	r.Handle("GET", "/events", api.WSHandler(hub))
+
+	t := DefaultDocumentTopics
+	for _, topic := range []bus.Topic{t.Created, t.Updated, t.Deleted} {
+		e.bus.SubscribeAsync(string(topic), func(_ context.Context, ev bus.Event) {
+			_ = hub.Publish(string(ev.Topic), ev.Payload)
+		})
 	}
 }
 

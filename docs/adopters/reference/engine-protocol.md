@@ -1155,12 +1155,10 @@ it is **not authenticated** — no bearer token is required or checked.
 ws://localhost:9090/events
 ```
 
-> **Not yet delivering document events.** The engine publishes document
-> mutations to the internal bus, but nothing bridges the bus to the
-> WebSocket hub — `Hub.Publish` has no caller. A client today connects,
-> receives `welcome`, and can subscribe and be acked, but no
-> document event ever arrives. The framing below is accurate and stable;
-> the delivery is not yet wired.
+Each document mutation is forwarded from the engine bus to every client
+subscribed to a matching topic. Delivery is best effort: a client whose
+send buffer is full misses the message, and no client state affects the
+HTTP response that caused the event.
 
 Defaults: 65536-byte read limit, same-origin only, 64-message send
 buffer per client. Overflow drops the message rather than blocking.
