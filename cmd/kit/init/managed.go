@@ -67,6 +67,12 @@ type ManagedOptions struct {
 	// empty, langs are auto-detected from cwd (go.mod, package.json,
 	// pyproject.toml/requirements.txt, Cargo.toml).
 	Langs string
+	// KeepExistingLangs, when true, unions the resolved langs with
+	// those already pinned by an existing kit-managed mise.toml block,
+	// so a refresh never shrinks the pin set. Callers passing a
+	// default rather than a user-chosen --langs set it. An explicit
+	// --langs (KeepExistingLangs false) is honored exactly.
+	KeepExistingLangs bool
 	// Check, when true, runs the emitters in a sandbox copy of Cwd
 	// and reports drift to Stdout; the real project is untouched.
 	Check bool
@@ -123,6 +129,12 @@ func RunManaged(ctx context.Context, opts ManagedOptions) error {
 	langs := opts.Langs
 	if langs == "" {
 		langs = DetectLangs(opts.Cwd)
+		// Auto-detect sees only root manifests; never drop langs the
+		// managed block already pins.
+		opts.KeepExistingLangs = true
+	}
+	if opts.KeepExistingLangs {
+		langs = unionLangs(langs, existingManagedLangs(opts.Cwd))
 	}
 
 	// Service ops short-circuit emitter flow.
@@ -229,6 +241,58 @@ func DetectLangs(cwd string) string {
 		}
 	}
 	return strings.Join(out, ",")
+}
+
+// langOrder is the canonical lang ordering used across the emitters.
+var langOrder = []string{"go", "ts", "py", "rs"}
+
+// unionLangs merges two comma-separated lang lists into the canonical
+// go,ts,py,rs order, dropping unknown and duplicate entries.
+func unionLangs(a, b string) string {
+	have := map[string]bool{}
+	for _, l := range strings.Split(a+","+b, ",") {
+		have[strings.ToLower(strings.TrimSpace(l))] = true
+	}
+	out := []string{}
+	for _, l := range langOrder {
+		if have[l] {
+			out = append(out, l)
+		}
+	}
+	return strings.Join(out, ",")
+}
+
+// existingManagedLangs reads cwd/mise.toml and returns the langs pinned
+// inside its kit-managed block, inferred from the runtime pins (go;
+// node/pnpm; python/uv; rust). Empty when the file or block is absent.
+func existingManagedLangs(cwd string) string {
+	data, err := os.ReadFile(filepath.Join(cwd, "mise.toml"))
+	if err != nil {
+		return ""
+	}
+	pins := map[string]string{
+		"go": "go", "node": "ts", "pnpm": "ts",
+		"python": "py", "uv": "py", "rust": "rs",
+	}
+	found := []string{}
+	inside := false
+	for _, line := range strings.Split(string(data), "\n") {
+		switch {
+		case !inside && strings.Contains(line, ">>> kit-managed >>>"):
+			inside = true
+		case inside && strings.Contains(line, "<<< kit-managed <<<"):
+			inside = false
+		case inside:
+			key, _, ok := strings.Cut(line, "=")
+			if !ok {
+				continue
+			}
+			if lang, ok := pins[strings.TrimSpace(key)]; ok {
+				found = append(found, lang)
+			}
+		}
+	}
+	return unionLangs(strings.Join(found, ","), "")
 }
 
 // extractManagedAssets copies the embedded managed_assets/*.sh and

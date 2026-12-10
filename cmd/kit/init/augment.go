@@ -166,6 +166,9 @@ func runAugment(ctx context.Context, deps Deps, in Inputs, cwd string) (Summary,
 			Cwd:   cwd,
 			Name:  in.Name,
 			Langs: strings.Join(in.Runtime, ","),
+			// --runtime defaults to go; never shrink an existing
+			// multi-language managed block to it.
+			KeepExistingLangs: true,
 			// Emitter chatter must never contaminate stdout: under
 			// --format json the summary is the only stdout payload.
 			Stdout: os.Stderr,

@@ -349,3 +349,57 @@ func TestRunManaged_MarkerlessDevcontainerUntouched(t *testing.T) {
 		t.Errorf("mise.toml not emitted: %v", err)
 	}
 }
+
+// TestRunManaged_KeepsMultiLangBlock: refreshing with a default
+// single-lang request (augment) or auto-detect must not shrink an
+// existing multi-language managed block; an explicit --langs may.
+func TestRunManaged_KeepsMultiLangBlock(t *testing.T) {
+	requireBash(t)
+	seed := func(t *testing.T) string {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module test\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := RunManaged(context.Background(), ManagedOptions{
+			Cwd: dir, Name: "test", Langs: "go,ts,py,rs",
+			Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{},
+		}); err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+		return dir
+	}
+	read := func(t *testing.T, dir string) string {
+		b, err := os.ReadFile(filepath.Join(dir, "mise.toml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	pins := []string{"node =", "pnpm =", "python =", "uv =", "rust =", "ruff ="}
+
+	cases := []struct {
+		name string
+		opts ManagedOptions
+		keep bool
+	}{
+		{"augment default", ManagedOptions{Langs: "go", KeepExistingLangs: true}, true},
+		{"auto-detect", ManagedOptions{}, true},
+		{"explicit langs shrinks", ManagedOptions{Langs: "go"}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := seed(t)
+			c.opts.Cwd, c.opts.Name = dir, "test"
+			c.opts.Stdout, c.opts.Stderr = &bytes.Buffer{}, &bytes.Buffer{}
+			if err := RunManaged(context.Background(), c.opts); err != nil {
+				t.Fatal(err)
+			}
+			got := read(t, dir)
+			for _, p := range pins {
+				if has := strings.Contains(got, p); has != c.keep {
+					t.Errorf("pin %q present=%v want %v:\n%s", p, has, c.keep, got)
+				}
+			}
+		})
+	}
+}
