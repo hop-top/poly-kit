@@ -2,6 +2,8 @@
 
 ## [0.5.0-beta.22](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.21...kit/v0.5.0-beta.22) (2026-12-10)
 
+The hop-top team is happy to announce Kit 0.5.0-beta.22. This release includes new features.
+
 
 ### ⚠ BREAKING CHANGES
 
@@ -15,6 +17,8 @@
 ### Refactored
 
 * **toolspec:** remove ignored schemaVersion parameter ([fb5bd01](https://github.com/hop-top/poly-kit/commit/fb5bd014f28bbd2074d6b271aaeeb82f30e6213a))
+
+Full diff: [kit/v0.5.0-beta.21...kit/v0.5.0-beta.22](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.21...kit/v0.5.0-beta.22)
 
 ## [0.5.0-beta.21](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.20...kit/v0.5.0-beta.21) (2026-12-10)
 
