@@ -162,10 +162,12 @@ selected() {
     fi
 }
 
-hit=$(changed "${SELF[@]}" | head -n 1)
+# sed -n 1p, not head -n 1: reading the whole list keeps the producer from
+# a SIGPIPE, which pipefail reports as exit 141, when a later hit follows.
+hit=$(changed "${SELF[@]}" | sed -n 1p)
 [ -z "$hit" ] || full "$hit changed"
 if [ "${#triggers[@]}" -gt 0 ]; then
-    hit=$(changed "${triggers[@]}" | head -n 1)
+    hit=$(changed "${triggers[@]}" | sed -n 1p)
     [ -z "$hit" ] || full "$hit changed"
 fi
 

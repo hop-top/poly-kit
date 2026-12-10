@@ -9,7 +9,8 @@
 #                listing's compiled files
 #   4. changed   "<E|D>\t<path>": exists, or deleted
 # Variables: mod (module dir, "." for the root), root (absolute repo
-# root, to make listing dirs relative).
+# root, to make listing dirs relative), dataembed (optional: a path
+# prefix, with its trailing slash, of embedded data trees, see below).
 #
 # Output: one "<mod>\t<import path>" per affected package, or the single
 # line "<mod>\tALL" when the whole module must run.
@@ -20,6 +21,11 @@
 #         transitively (go list -test Deps), are affected
 #   self  only its tests changed (a _test.go file, testdata, a file a
 #         test names): the package alone
+# An embedded file under dataembed (the template trees) is data, not
+# code: it seeds its package as a "self" change, so the embedding
+# package's own tests run, and a reverse dependency runs only when its
+# sources or tests name the file or the tree (a test that renders the
+# template, scripts/path-refs.awk), not for importing the package.
 # The whole module runs when its go.mod or go.sum changed or one of its
 # packages was deleted. A package go list reports an error for always
 # runs, so a broken package is never skipped.
@@ -148,7 +154,10 @@ END {
             continue
         }
 
-        if (f in embed) prop[embed[f]] = 1
+        if (f in embed) {
+            if (dataembed != "" && index(f, dataembed) == 1) self[embed[f]] = 1
+            else prop[embed[f]] = 1
+        }
         if (f in tembed) self[tembed[f]] = 1
         if (o != mod) {
             prefprop[modpath[o]] = 1
@@ -163,7 +172,12 @@ END {
         for (i = 1; i <= nch; i++) {
             f = chf[i]
             if (f == c || index(f, c "/") == 1 || (c == "contracts" && f ~ /^contracts\//)) {
-                if (rsrc[r] in file2pkg) seedfile(rsrc[r])
+                if (rsrc[r] in file2pkg) {
+                    # Naming a data tree is a read: the source's own
+                    # package, whichever kind of file names it.
+                    if (dataembed != "" && index(c, dataembed) == 1) self[file2pkg[rsrc[r]]] = 1
+                    else seedfile(rsrc[r])
+                }
                 break
             }
         }

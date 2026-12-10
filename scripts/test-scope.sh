@@ -16,8 +16,16 @@
 #            covers, the packages a change touches and every package
 #            whose build or tests import one of them, transitively. A
 #            _test.go file, testdata or a file only a test names affects
-#            its own package alone. "<module dir>\tALL" is the whole
-#            module (its go.mod or go.sum changed, a package was deleted).
+#            its own package alone. A doc named inside a sentence (a
+#            comment-free string such as "see docs/x.md for ...") is a
+#            link, not an input; one opened by path counts. A test that
+#            names an SDK package dir (to run its harness) is not
+#            affected by the SDK's files. The embedded template trees
+#            (internal/template/builtins/<name>/) are data: a change runs
+#            the template package's own tests and the tests naming the
+#            tree or "<name>", never the package's importers.
+#            "<module dir>\tALL" is the whole module (its go.mod or
+#            go.sum changed, a package was deleted).
 #   go-race  the same under -race, kept to `make test-go-race`'s
 #            packages (go/, cmd/, internal/, examples/ of the root module)
 #   rs rs-engine ts py php
@@ -63,6 +71,9 @@ PY_PKGS=(sdk/py engine/sdk/py-kit-engine)
 RS_PKGS=(sdk/rs)
 RS_ENGINE_PKGS=(engine/sdk/rs-kit-engine)
 PHP_PKGS=(sdk/experimental/php engine/sdk/php-kit-engine)
+# Embedded template trees (go:embed in internal/template): data the
+# template package's tests, and the tests that name a template, read.
+TMPL_DIR=internal/template/builtins
 
 # Parity targets: "<target> <go packages, comma-separated, /... for a
 # subtree> <SDK package dirs, comma-separated>". A test-parity
@@ -173,14 +184,37 @@ while IFS= read -r f; do
     if [ -e "$f" ]; then printf 'E\t%s\n' "$f"; else printf 'D\t%s\n' "$f"; fi
 done <"$tmp/changed" >"$tmp/changed-st"
 
-# refs <out>: path-refs.awk over the files listed on stdin.
+# Embedded template names: the directories of TMPL_DIR.
+TMPL_NAMES=$(git ls-files -- "$TMPL_DIR" | sed "s|^$TMPL_DIR/||" | awk -F/ 'NF > 1 { print $1 }' | sort -u | tr '\n' ' ')
+
+# refs <out> [shell]: path-refs.awk over the files listed on stdin. A doc
+# path inside a sentence is a link, not an input, except in shell suites
+# (shell: every word counts).
 refs() {
-    local out=$1
+    local out=$1 prose=1
+    [ "${2:-}" != shell ] || prose=0
     cat >"$out.files"
     : >"$out"
     [ -s "$out.files" ] || return 0
     tr '\n' '\0' <"$out.files" \
-        | xargs -0 awk -v topdirs=contracts -v roots="$ROOTS" -f "$scripts/path-refs.awk" >"$out" 2>/dev/null || true
+        | xargs -0 awk -v topdirs=contracts -v roots="$ROOTS" -v prose="$prose" \
+            -v tmpl_dir="$TMPL_DIR" -v tmpl_names="$TMPL_NAMES" \
+            -f "$scripts/path-refs.awk" >"$out" 2>/dev/null || true
+}
+
+# go_refs <out>: refs for Go sources. Outside parity a Go test that names
+# an SDK package dir itself (it runs that SDK's harness, behind an
+# opt-in env var) is not affected by the SDK's files: the SDK suites and
+# the parity targets cover that pairing.
+go_refs() {
+    local out=$1 sdk
+    refs "$out"
+    [ "$suite" != parity ] || return 0
+    sdk=$(printf '%s\n' sdk sdk/experimental engine engine/sdk "${TS_PKGS[@]}" "${PY_PKGS[@]}" \
+        "${RS_PKGS[@]}" "${RS_ENGINE_PKGS[@]}" "${PHP_PKGS[@]}" | paste -sd'|' -)
+    awk -F'\t' -v dirs="$sdk" 'BEGIN { n = split(dirs, a, "|"); for (i = 1; i <= n; i++) skip[a[i]] = 1 }
+        !($1 in skip)' "$out" >"$out.keep"
+    mv "$out.keep" "$out"
 }
 
 # ref_hits <refs>: the changed files a refs index names (prefix match;
@@ -248,7 +282,7 @@ go_gate() {
         awk 'NR == FNR { d[$0] = 1; next }
             { p = $0; while (sub(/\/[^\/]*$/, "", p)) if (p in d) { print $0; break } }' \
             "$tmp/godirs" "$tmp/changed"
-        git ls-files -- '*.go' | refs "$tmp/refs-go"
+        git ls-files -- '*.go' | go_refs "$tmp/refs-go"
         ref_hits "$tmp/refs-go"
     } | sort -u
 }
@@ -286,8 +320,8 @@ go_scope() {
                 if (index(d, root "/") == 1) d = substr(d, length(root) + 2); else d = ""
                 n = split($5 " " $6, a, " ")
                 for (i = 1; i <= n; i++) print (d == "" ? "" : d "/") a[i]
-            }' "$tmp/list" | refs "$tmp/refs-go"
-        awk -v mod="$m" -v root="$ROOT" -f "$scripts/go-affected.awk" \
+            }' "$tmp/list" | go_refs "$tmp/refs-go"
+        awk -v mod="$m" -v root="$ROOT" -v dataembed="$TMPL_DIR/" -f "$scripts/go-affected.awk" \
             "$tmp/modules" "$tmp/list" "$tmp/refs-go" "$tmp/changed-st"
     done
 }
@@ -324,7 +358,7 @@ bats_scope() {
     bats_suites >"$tmp/bats-all"
     {
         grep -Fx -f "$tmp/bats-all" "$tmp/changed" || true
-        refs "$tmp/refs-bats" <"$tmp/bats-all"
+        refs "$tmp/refs-bats" shell <"$tmp/bats-all"
         ref_hits "$tmp/refs-bats" >"$tmp/bats-named"
         awk -F'\t' 'NR == FNR { h[$0] = 1; next }
             { for (f in h) if (f == $1 || index(f, $1 "/") == 1) { print $2; break } }' \

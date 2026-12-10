@@ -6,7 +6,11 @@
 # Input: source files, as repo-relative paths (run from the repo root).
 # Output: one "<path>\t<source file>" line per path a file names.
 # Variables: roots="a b c", the repo's top-level entries (space-separated);
-# topdirs="contracts", the top-level directories a bare "dir/" may name.
+# topdirs="contracts", the top-level directories a bare "dir/" may name;
+# prose=1, a doc file (*.md, *.mdx, *.rst, *.txt, *.adoc) named inside a
+# sentence is not a reference (see below);
+# tmpl_dir="internal/template/builtins" and tmpl_names="cli-go cli-ts",
+# the embedded template trees and their names (see below).
 #
 # A path is named as
 #   - a path-shaped token anywhere in the code, quoted or not
@@ -18,6 +22,9 @@
 #   - one quoted component joined onto a variable named *root*
 #     (filepath.Join(repoRoot, "README.md"))
 #   - a quoted "dir/" for a directory in topdirs ("contracts/" + name)
+#   - a quoted template name ("cli-go", with tmpl_names) names that
+#     template's tree under tmpl_dir: a test that renders a template
+#     reads it through the embedded copy
 # Each yields up to two candidates:
 #   relative  resolved against the source file's directory, when the path
 #             climbs out of it with ../
@@ -29,6 +36,12 @@
 # that is a directory holding the source file itself is dropped: "../.."
 # from a manifest dir is an anchor a later join extends. Matching is by
 # prefix, so a named directory covers every file under it.
+#
+# With prose=1 a doc file is named only as a whole quoted string, a joined
+# path or a join onto a root variable (a path a program can open); a doc
+# path inside a sentence ("see docs/x.md for ...", a generated header, a
+# message) is a link, not a test input. Without it (shell test suites,
+# whose bare words are commands) every token counts.
 #
 # Whole-line comments (//, #, /* and * lines) are skipped: they name
 # paths in prose. Otherwise this over-reports on purpose: a spurious
@@ -42,7 +55,10 @@ BEGIN {
     for (i = 1; i <= n; i++) top[a[i]] = 1
     TOK = "[A-Za-z0-9_.@-]+"
     Q = "[\"']"
+    DOC = "\\.(md|mdx|rst|txt|adoc)/?$"
     SEP = "[ \t]*(,|/|\\)[ \t]*\\.[A-Za-z_]+\\()[ \t]*"
+    n = split(tmpl_names, a, " ")
+    for (i = 1; i <= n; i++) tmpl[a[i]] = 1
 }
 
 FNR == 1 {
@@ -69,6 +85,7 @@ function scan(file, s,    dir, rest, lit, re) {
     while (match(rest, re)) {
         lit = substr(rest, RSTART, RLENGTH)
         rest = substr(rest, RSTART + RLENGTH)
+        if (prose && lit ~ DOC) continue
         emit(file, dir, lit, 0)
     }
 
@@ -101,6 +118,16 @@ function scan(file, s,    dir, rest, lit, re) {
         rest = substr(rest, RSTART + RLENGTH)
         if (match(rest, "^" SEP Q TOK Q)) continue
         if (match(lit, Q TOK Q "$")) emit(file, dir, substr(lit, RSTART + 1, RLENGTH - 2), 1)
+    }
+
+    # A quoted template name: the template's embedded tree.
+    if (tmpl_dir != "") {
+        rest = s
+        while (match(rest, Q TOK Q)) {
+            lit = substr(rest, RSTART + 1, RLENGTH - 2)
+            rest = substr(rest, RSTART + RLENGTH)
+            if (lit in tmpl) print tmpl_dir "/" lit "\t" file
+        }
     }
 }
 
