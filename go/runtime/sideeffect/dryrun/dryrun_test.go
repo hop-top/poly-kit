@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"hop.top/kit/go/runtime/bus"
 	"hop.top/kit/go/runtime/sideeffect"
@@ -21,6 +22,17 @@ var (
 	_ sideeffect.Bus  = (*dryrun.Bus)(nil)
 	_ sideeffect.Exec = dryrun.Exec{}
 )
+
+// testClient returns an *http.Client with a private transport. httptest
+// servers call http.DefaultTransport.CloseIdleConnections on Close; a
+// request through the default transport from a parallel test can have
+// its live connection closed by another test's server shutdown.
+func testClient(t *testing.T) *http.Client {
+	t.Helper()
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	t.Cleanup(tr.CloseIdleConnections)
+	return &http.Client{Transport: tr, Timeout: 5 * time.Second}
+}
 
 func TestDryrunFS_AllMethodsDescribeAndReturnNil(t *testing.T) {
 	t.Parallel()
@@ -62,7 +74,7 @@ func TestDryrunHTTP_GetPassesThrough(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	var buf bytes.Buffer
-	h := dryrun.NewHTTP(http.DefaultClient, dryrun.WithWriter(&buf))
+	h := dryrun.NewHTTP(testClient(t), dryrun.WithWriter(&buf))
 	req, _ := http.NewRequest(http.MethodGet, srv.URL, http.NoBody)
 	resp, err := h.Do(req)
 	if err != nil {
@@ -87,7 +99,7 @@ func TestDryrunHTTP_PostIntercepted(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	var buf bytes.Buffer
-	h := dryrun.NewHTTP(http.DefaultClient, dryrun.WithWriter(&buf))
+	h := dryrun.NewHTTP(testClient(t), dryrun.WithWriter(&buf))
 	req, _ := http.NewRequest(http.MethodPost, srv.URL, strings.NewReader("payload"))
 	req.ContentLength = 7
 	resp, err := h.Do(req)
