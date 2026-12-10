@@ -329,7 +329,7 @@ func InitCmd(root *cli.Root) *cobra.Command {
 	f.BoolVar(&checkFlag, "check", false,
 		"Exit non-zero if any kit-managed block drifted from the current manifest")
 	f.StringVar(&langsFlag, "langs", "",
-		"Comma-separated lang subset (go,ts,py,rs); empty = auto-detect from cwd")
+		"Comma-separated lang subset (go,ts,py,rs); empty = auto-detect from cwd, keeping langs already in the managed mise.toml block")
 	f.StringVar(&addServiceFlag, "add-service", "",
 		"Append a curated service (postgres|redis|minio|mailpit|redpanda) to docker-compose")
 	f.StringVar(&removeServiceFlag, "remove-service", "",
