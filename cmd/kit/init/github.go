@@ -1,13 +1,15 @@
 // Package kitinit — github.go wraps the `gh` CLI for repository creation
-// and branch protection. AccountType="none" is a no-op. Personal accounts
+// and org branch rulesets. AccountType="none" is a no-op. Personal accounts
 // pass the bare name (gh resolves to authenticated user); org accounts
-// prefix with the org name. ProtectMain is intended for org repos only;
+// prefix with the org name. ApplyOrgRulesets is intended for org repos only;
 // callers gate the invocation.
 package kitinit
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -142,31 +144,33 @@ func CreateLabels(ctx context.Context, fullName string, labels []RepoLabel) erro
 	return nil
 }
 
-// ProtectMain enables branch protection on main:
-//   - Require PRs (1+ review)
-//   - Disallow force pushes / deletions
-//   - Enforce admins
-//
-// Only call when AccountType=org (caller gates).
-// fullName format: "<owner>/<name>".
-func ProtectMain(ctx context.Context, fullName string) error {
+//go:embed rulesets_assets/apply-org-rulesets.sh
+var applyOrgRulesetsScript []byte
+
+// ApplyOrgRulesets applies the hop-top org branch rulesets to fullName
+// ("<owner>/<name>") by running the embedded apply-org-rulesets.sh,
+// which fetches hop-top/.github's rulesets at a pinned ref. Policy
+// lives there; kit holds none. Private repos are skipped by the script
+// with a warning that carries the manual command. Script stdout and
+// stderr stream to out.
+func ApplyOrgRulesets(ctx context.Context, fullName string, out io.Writer) error {
 	if _, err := exec.LookPath("gh"); err != nil {
 		return fmt.Errorf("gh not found on PATH")
 	}
-
-	args := []string{
-		"api", "-X", "PUT",
-		"/repos/" + fullName + "/branches/main/protection",
-		"-F", "required_status_checks=null",
-		"-F", "enforce_admins=true",
-		"-F", "required_pull_request_reviews[required_approving_review_count]=1",
-		"-F", "restrictions=null",
-		"-F", "allow_force_pushes=false",
-		"-F", "allow_deletions=false",
+	dir, err := os.MkdirTemp("", "kit-init-rulesets-*")
+	if err != nil {
+		return err
 	}
-	cmd := exec.CommandContext(ctx, "gh", args...)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("gh api branch protection: %s: %w", strings.TrimSpace(string(out)), err)
+	defer func() { _ = os.RemoveAll(dir) }()
+	script := filepath.Join(dir, "apply-org-rulesets.sh")
+	if err := os.WriteFile(script, applyOrgRulesetsScript, 0o755); err != nil {
+		return err
+	}
+	cmd := exec.CommandContext(ctx, "bash", script, fullName)
+	cmd.Stdout = out
+	cmd.Stderr = out
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("apply org rulesets to %s: %w", fullName, err)
 	}
 	return nil
 }

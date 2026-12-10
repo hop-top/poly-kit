@@ -56,7 +56,8 @@ func (r *recordingGitRunner) Push(_ context.Context, dir string) error {
 // info; never shells out.
 type recordingGitHubRunner struct {
 	createCalls  []RepoConfig
-	protectCalls []string
+	rulesetCalls []string
+	rulesetErr   error
 	labelCalls   []labelCall
 	labelErr     error
 }
@@ -80,7 +81,7 @@ func (r *recordingGitHubRunner) Create(_ context.Context, _ string, cfg RepoConf
 	}, nil
 }
 
-func (r *recordingGitHubRunner) ProtectMain(_ context.Context, fullName string) error {
-	r.protectCalls = append(r.protectCalls, fullName)
-	return nil
+func (r *recordingGitHubRunner) ApplyOrgRulesets(_ context.Context, fullName string, _ io.Writer) error {
+	r.rulesetCalls = append(r.rulesetCalls, fullName)
+	return r.rulesetErr
 }

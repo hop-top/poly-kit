@@ -721,6 +721,18 @@ if [ "$NO_PUSH" = false ] && [ -n "$REPO_URL" ]; then
     (cd "$OUTPUT" && git push -u origin "$(git branch --show-current)" 2>/dev/null) || true
 fi
 
+# --- Org branch rulesets -------------------------------
+
+# Policy lives in hop-top/.github; apply-org-rulesets.sh runs it at a
+# pinned ref. Needs a pushed GitHub repo under an org; failure or a
+# private repo only warns (the script prints the manual command).
+if [ "$FORGE" = "github" ] && [ -n "$ORG" ] && [ "$NO_PUSH" = false ] &&
+  [ -n "$REPO_URL" ]; then
+  echo "Applying org branch rulesets..."
+  "$SCRIPT_DIR/apply-org-rulesets.sh" "$ORG/$NAME" ||
+    echo "warn: org branch rulesets not applied to $ORG/$NAME" >&2
+fi
+
 # --- Package name reservation ----------------------------
 
 if [ "$NO_PUSH" = false ]; then

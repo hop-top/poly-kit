@@ -1171,6 +1171,106 @@ assert_file_contains "$TEST1_DIR/README.md" \
   "test1 README org derived from module prefix"
 
 # ======================================================
+# Org branch rulesets (gh shim; hermetic, no network, no real repo)
+# ======================================================
+# scaffold.sh runs apply-org-rulesets.sh after the push for
+# --forge github with --org. A shimmed gh creates a local bare repo as
+# the "remote"; KIT_ORG_RULESETS_SRC stands in for the pinned
+# hop-top/.github fetch and its apply script records what it got.
+
+info "Test 20: org rulesets applied after push (forge github, shim gh)"
+RS_DIR="$TMPDIR_BASE/rs"
+mkdir -p "$RS_DIR/bin" "$RS_DIR/src/scripts" "$RS_DIR/src/templates/rulesets"
+git init -q --bare -b main "$RS_DIR/remote.git"
+cat > "$RS_DIR/bin/gh" <<'SHIM'
+#!/usr/bin/env bash
+echo "$*" >> "$RS_GH_LOG"
+case "$*" in
+  "auth status"*) exit 0 ;;
+  "repo create"*) echo "$RS_REMOTE" ;;
+  *"--jq .private"*) echo "${RS_PRIVATE:-false}" ;;
+  *) exit 0 ;;
+esac
+SHIM
+chmod +x "$RS_DIR/bin/gh"
+cat > "$RS_DIR/src/scripts/apply-rulesets.sh" <<'STUB'
+#!/usr/bin/env bash
+d="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+{ echo "args: $*"
+  for f in "$d"/templates/rulesets/*.json; do
+    echo "$(basename "$f"): $(jq -c '[.rules[].type]' "$f")"
+  done; } >> "$RS_APPLY_LOG"
+STUB
+chmod +x "$RS_DIR/src/scripts/apply-rulesets.sh"
+echo '{"name":"production-branch-guardrail","rules":[{"type":"deletion"},{"type":"required_status_checks","parameters":{}}]}' \
+  > "$RS_DIR/src/templates/rulesets/production-branch-guardrail.json"
+echo '{"name":"conventional-commits","rules":[{"type":"commit_message_pattern","parameters":{}}]}' \
+  > "$RS_DIR/src/templates/rulesets/conventional-commits.json"
+
+if command -v jq >/dev/null 2>&1; then
+  : > "$RS_DIR/gh.log"; : > "$RS_DIR/apply.log"
+  RS_GH_LOG="$RS_DIR/gh.log" RS_APPLY_LOG="$RS_DIR/apply.log" \
+    RS_REMOTE="$RS_DIR/remote.git" KIT_ORG_RULESETS_SRC="$RS_DIR/src" \
+    PATH="$RS_DIR/bin:$PATH" \
+    bash "$SCRIPT_DIR/scaffold.sh" rsapp \
+    --output "$RS_DIR/out" --lang go --license mit \
+    --description "Test CLI" --author "Test Author" --email "test@example.com" \
+    --forge github --org testorg --no-tlc >"$RS_DIR/scaffold.out" 2>&1 </dev/null || true
+  assert_file_contains "$RS_DIR/apply.log" "^args: testorg/rsapp$" \
+    "test20 org script ran for testorg/rsapp"
+  assert_file_contains "$RS_DIR/apply.log" \
+    'production-branch-guardrail.json: \["deletion"\]' \
+    "test20 guardrail applied without required checks"
+  assert_file_contains "$RS_DIR/apply.log" "conventional-commits.json" \
+    "test20 conventional-commits applied"
+  assert_file_contains "$RS_DIR/gh.log" "^api repos/testorg/rsapp --jq .private" \
+    "test20 visibility checked before applying"
+
+  info "Test 21: private repo skips rulesets with the manual command"
+  : > "$RS_DIR/gh.log"; : > "$RS_DIR/apply.log"
+  git init -q --bare -b main "$RS_DIR/remote2.git"
+  RS_GH_LOG="$RS_DIR/gh.log" RS_APPLY_LOG="$RS_DIR/apply.log" RS_PRIVATE=true \
+    RS_REMOTE="$RS_DIR/remote2.git" KIT_ORG_RULESETS_SRC="$RS_DIR/src" \
+    PATH="$RS_DIR/bin:$PATH" \
+    bash "$SCRIPT_DIR/scaffold.sh" rsprivate \
+    --output "$RS_DIR/out2" --lang go --license mit --private \
+    --description "Test CLI" --author "Test Author" --email "test@example.com" \
+    --forge github --org testorg --no-tlc >"$RS_DIR/scaffold2.out" 2>&1 </dev/null || true
+  assert_dir_exists "$RS_DIR/out2" "test21 scaffold still succeeds"
+  assert_file_contains "$RS_DIR/scaffold2.out" "private; branch rulesets skipped" \
+    "test21 skip warning printed"
+  assert_file_contains "$RS_DIR/scaffold2.out" "apply-rulesets.sh testorg/rsprivate" \
+    "test21 manual command printed"
+  if [ ! -s "$RS_DIR/apply.log" ]; then
+    pass "test21 org script not run for private repo"
+  else
+    fail "test21 org script not run for private repo: ran"
+  fi
+
+  info "Test 22: --no-push and --forge none skip rulesets"
+  : > "$RS_DIR/gh.log"; : > "$RS_DIR/apply.log"
+  git init -q --bare -b main "$RS_DIR/remote3.git"
+  RS_GH_LOG="$RS_DIR/gh.log" RS_APPLY_LOG="$RS_DIR/apply.log" \
+    RS_REMOTE="$RS_DIR/remote3.git" KIT_ORG_RULESETS_SRC="$RS_DIR/src" \
+    PATH="$RS_DIR/bin:$PATH" \
+    bash "$SCRIPT_DIR/scaffold.sh" rsnopush \
+    --output "$RS_DIR/out3" --lang go --license mit --no-push \
+    --description "Test CLI" --author "Test Author" --email "test@example.com" \
+    --forge github --org testorg --no-tlc >/dev/null 2>&1 </dev/null || true
+  bash "$SCRIPT_DIR/scaffold.sh" rsnone \
+    --output "$RS_DIR/out4" --lang go --license mit \
+    --description "Test CLI" --author "Test Author" --email "test@example.com" \
+    --forge none --no-tlc >/dev/null 2>&1 </dev/null || true
+  if [ ! -s "$RS_DIR/apply.log" ] && ! grep -q "\.private" "$RS_DIR/gh.log"; then
+    pass "test22 no ruleset step without push / forge"
+  else
+    fail "test22 no ruleset step without push / forge"
+  fi
+else
+  skip "org rulesets e2e: jq not installed"
+fi
+
+# ======================================================
 # Summary
 # ======================================================
 
