@@ -25,9 +25,10 @@ from hop_top_kit.cli import create_app
 ```python
 app, theme = create_app(name="mytool", version="1.0.0", help="does things")
 
+
 @app.command()
-def list():
-    ...
+def list(): ...
+
 
 if __name__ == "__main__":
     app()
@@ -83,14 +84,15 @@ Supporting dataclasses:
 
 ```python
 @dataclass
-class Disable:          # zero value = all flags enabled
+class Disable:  # zero value = all flags enabled
     format: bool = False
     quiet: bool = False
     no_color: bool = False
     hints: bool = False
 
+
 @dataclass
-class GlobalFlag:       # extra persistent root flag
+class GlobalFlag:  # extra persistent root flag
     name: str
     usage: str
     short: str = ""
@@ -124,6 +126,7 @@ inherits the first one's flags.
 from hop_top_kit.cli import is_quiet, verbose_count
 from hop_top_kit.log import with_verbose
 
+
 @app.command()
 def sync():
     log = with_verbose(verbose_count(), quiet=is_quiet())
@@ -151,6 +154,7 @@ to skip network work instead of letting it fail:
 ```python
 from hop_top_kit.cli import is_offline
 
+
 @app.command()
 def sync():
     if is_offline():
@@ -169,9 +173,9 @@ Marker scope, other HTTP clients and what the guard does not cover:
 ```python
 @dataclass
 class GroupConfig:
-    id: str              # unique identifier (e.g. "management")
-    title: str           # display title (e.g. "MANAGEMENT")
-    hidden: bool = False # True = excluded from default --help
+    id: str  # unique identifier (e.g. "management")
+    title: str  # display title (e.g. "MANAGEMENT")
+    hidden: bool = False  # True = excluded from default --help
 ```
 
 #### HelpConfig
@@ -205,16 +209,20 @@ assignment default to the `commands` group.
 from hop_top_kit.cli import GroupConfig, HelpConfig, create_app, set_command_group
 
 app, theme = create_app(
-    name="mytool", version="1.0.0", help="...",
+    name="mytool",
+    version="1.0.0",
+    help="...",
     help_config=HelpConfig(
         groups=[GroupConfig(id="management", title="MANAGEMENT", hidden=True)],
     ),
 )
 
+
 @app.command()
 def config():
     """Manage configuration."""
     ...
+
 
 set_command_group("config", "management")
 ```
