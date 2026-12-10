@@ -74,6 +74,16 @@ cmd := &cobra.Command{
 for non-interactive callers (agents, CI) offer the `--auto` flag.
 Answering `snooze` suppresses banners for the snooze duration.
 
+For `--format json|yaml`, call `upgrade.RenderCLI(cmd, v, c, opts)` from
+the command instead of `RunCLI`. It never prompts or prints prose and
+renders one `CLIResult` document through `output.Dispatch` on stdout:
+`current`, `latest`, `update_available`, `notes`, `url` and `action`
+(`up_to_date`, `skipped`, `snoozed`, `installed`). An available update is
+installed only with `AutoUpgrade`, else the action is `skipped`. For
+table/text the prose flow of `RunCLI` is unchanged. Failures are returned
+as errors and rendered by kit's error envelope. `upgrade.Run` is the
+same logic without cobra: it returns the `*CLIResult` and prints nothing.
+
 Lower-level calls, if you build your own UI: `Check(ctx)` returns a
 `*Result` (`Current`, `Latest`, `URL`, `Notes`, `UpdateAvail`, `Err`;
 never nil, errors are in `Err`), `ShouldNotify(ctx)`, `Upgrade(ctx)`,

@@ -27,7 +27,7 @@ fmt.Println(skill.InlineFlow("mytool", "", skill.SnoozeOnce))
 
 ## Neighbours
 
-- `go/core/upgrade`: `Checker`, `RunCLI`, the `upgrade` subcommand the text refers to.
+- `go/core/upgrade`: `Checker`, `RunCLI`, `RenderCLI`, the `upgrade` subcommand the text refers to.
 - `go/ai/toolspec`: describes the CLI's command tree to agents; this package covers only the upgrade preamble.
 
 ## See also
