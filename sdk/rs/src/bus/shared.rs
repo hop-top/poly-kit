@@ -151,6 +151,8 @@ pub(super) struct Sub {
 
 pub(super) enum Kind {
     Sync(SharedHandler),
+    /// Reports every accepted event: see [`SharedBus::observe_published`].
+    Observer(super::adapter::Observer),
     Async(Arc<dyn Spawn>, AsyncHandler),
 }
 
@@ -304,6 +306,15 @@ impl SharedBus {
         self.0.lock().async_in_flight
     }
 
+    /// Registers `observer`, called once for every event the bus
+    /// accepted (Go's `ObservePublished`): after every sync handler
+    /// returned `Ok`, in the publishing thread, before async handlers
+    /// launch, so a vetoed event is never reported. It must not block
+    /// and must not publish. Remove it with [`SharedBus::unsubscribe`].
+    pub fn observe_published(&self, observer: super::adapter::Observer) -> SubscriptionId {
+        self.add("#".to_string(), Kind::Observer(observer))
+    }
+
     /// [`SharedBus::publish_ctx`] with [`Context::background`].
     pub fn publish(&self, event: &Event) -> Result<(), BusError> {
         self.publish_ctx(&Context::background(), event)
@@ -340,6 +351,16 @@ impl SharedBus {
             if let Kind::Sync(h) = &s.kind {
                 if !s.removed.load(Ordering::Acquire) {
                     h(ctx, event)?;
+                }
+            }
+        }
+        // Accepted: every sync handler returned `Ok`. Observers see the
+        // event here, in the publishing thread, before async handlers
+        // launch.
+        for s in &dispatch.subs {
+            if let Kind::Observer(o) = &s.kind {
+                if !s.removed.load(Ordering::Acquire) {
+                    o(ctx, event);
                 }
             }
         }

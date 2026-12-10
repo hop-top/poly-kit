@@ -23,6 +23,10 @@ use super::event::Event;
 use super::mem::{Bus, BusError, Handler, Mode, SubscriptionId};
 use super::shared::{Kind, SharedBus};
 
+/// Called once for every event a bus accepted: see
+/// [`Adapter::observe_published`].
+pub type Observer = Arc<dyn Fn(&Context, &Event) + Send + Sync>;
+
 /// The transport layer for the bus: Go's `Adapter`. The default is
 /// [`MemoryAdapter`].
 ///
@@ -51,6 +55,20 @@ pub trait Adapter: Send + Sync {
     /// Removes a subscription. Returns whether it was found. Go's
     /// `Unsubscribe` closure.
     fn unsubscribe(&self, id: SubscriptionId) -> bool;
+
+    /// Reports every event the bus accepted, in publish order: Go's
+    /// `PublishObserver`. `observer` runs in the publishing thread after
+    /// every sync handler returned `Ok` and before async handlers
+    /// launch, so a vetoed event is never reported; it must not block and
+    /// must not publish. Returns the id to pass to
+    /// [`Adapter::unsubscribe`], or `None` when the adapter cannot report
+    /// publishes in order (the default): the network adapter then
+    /// forwards through an async subscriber, unordered, and speaks no
+    /// streams.
+    fn observe_published(&self, observer: Observer) -> Option<SubscriptionId> {
+        let _ = observer;
+        None
+    }
 
     /// Stops the adapter and waits for in-flight handlers until `ctx` is
     /// done.
@@ -81,6 +99,9 @@ impl Adapter for Arc<dyn Adapter> {
     fn unsubscribe(&self, id: SubscriptionId) -> bool {
         (**self).unsubscribe(id)
     }
+    fn observe_published(&self, observer: Observer) -> Option<SubscriptionId> {
+        (**self).observe_published(observer)
+    }
     fn close(&self, ctx: &Context) -> Result<(), BusError> {
         (**self).close(ctx)
     }
@@ -105,6 +126,9 @@ impl Adapter for SharedBus {
     }
     fn unsubscribe(&self, id: SubscriptionId) -> bool {
         SharedBus::unsubscribe(self, id)
+    }
+    fn observe_published(&self, observer: Observer) -> Option<SubscriptionId> {
+        Some(SharedBus::observe_published(self, observer))
     }
     fn close(&self, ctx: &Context) -> Result<(), BusError> {
         self.close_ctx(ctx)
@@ -206,6 +230,9 @@ impl Adapter for MemoryAdapter {
     }
     fn unsubscribe(&self, id: SubscriptionId) -> bool {
         Adapter::unsubscribe(&self.0, id)
+    }
+    fn observe_published(&self, observer: Observer) -> Option<SubscriptionId> {
+        Adapter::observe_published(&self.0, observer)
     }
     fn close(&self, ctx: &Context) -> Result<(), BusError> {
         Adapter::close(&self.0, ctx)
