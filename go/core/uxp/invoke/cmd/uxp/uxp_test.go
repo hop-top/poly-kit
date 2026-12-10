@@ -264,8 +264,8 @@ func TestRunWithConfigKVs(t *testing.T) {
 	t.Parallel()
 	out, _, err := runRoot(t,
 		"run", "--tool", "claude",
-		"--config", "claude.system_prompt=be concise",
-		"--config", "claude.allowed_tools=Bash,Read",
+		"--cli-config", "claude.system_prompt=be concise",
+		"--cli-config", "claude.allowed_tools=Bash,Read",
 		"hi",
 	)
 	if err != nil {
