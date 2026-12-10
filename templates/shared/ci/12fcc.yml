@@ -20,9 +20,9 @@ name: 12fcc
 
 on:
   pull_request:
-    branches: [main]
+    branches: [next, main]
   push:
-    branches: [main]
+    branches: [next, main]
 
 # Least privilege by default; jobs grant only what they need.
 permissions:

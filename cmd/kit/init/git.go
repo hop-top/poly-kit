@@ -23,7 +23,8 @@ type GitInitOutcome struct {
 // Init initializes a git repo at dir. When hop=true it dispatches to
 // `git hop init` (kit ecosystem default, bare worktree layout); otherwise it
 // runs `git init --initial-branch=<defaultBranch>`. Empty defaultBranch
-// falls back to "main".
+// falls back to "next" (the hop-top integration branch; "main" is
+// created at the first stable release).
 //
 // nonInteractive (from --yes) makes child processes prompt-free: git-hop
 // gets --no-prompt, and if it still demands a TTY (its structure-
@@ -33,7 +34,7 @@ type GitInitOutcome struct {
 // propagate as errors.
 func Init(ctx context.Context, dir string, hop bool, defaultBranch string, nonInteractive bool) (GitInitOutcome, error) {
 	if defaultBranch == "" {
-		defaultBranch = "main"
+		defaultBranch = "next"
 	}
 	plain := func() (GitInitOutcome, error) {
 		cmd := exec.CommandContext(ctx, "git", "init", "--initial-branch="+defaultBranch, dir)

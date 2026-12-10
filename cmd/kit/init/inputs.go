@@ -303,7 +303,7 @@ func Gather(
 	in.Theme = resolveScalar("theme", flags.Theme, defaults.Theme, "daylight")
 	in.Template = resolveScalar("template", flags.Template, defaults.Template, "cli-go")
 	in.Description = resolveScalar("description", flags.Description, "", "")
-	in.DefaultBranch = resolveScalar("default_branch", flags.DefaultBranch, "", "main")
+	in.DefaultBranch = resolveScalar("default_branch", flags.DefaultBranch, "", "next")
 
 	// Module default: github.com/<owner>/<name> when both pieces are known.
 	in.Module = resolveScalar("module", flags.Module, "", "")

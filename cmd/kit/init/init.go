@@ -285,7 +285,7 @@ func InitCmd(root *cli.Root) *cobra.Command {
 	f.BoolVar(&noPushFlag, "no-push", false, "Skip initial push")
 	f.StringVar(&licenseFlag, "license", "", "License id (empty = per-account-type default)")
 	f.BoolVar(&hopFlag, "hop", true, "Use git hop for repo init")
-	f.StringVar(&defaultBranchFlag, "default-branch", "main", "Default branch name")
+	f.StringVar(&defaultBranchFlag, "default-branch", "next", "Initial and default branch name (main is created at the first stable release)")
 	f.StringSliceVar(&authorFlag, "author", nil,
 		"Copyright holder(s) for LICENSE files. Repeatable; each value may "+
 			"contain ';'-delimited holders. Grammar: '<year-or-range> <holder>"+

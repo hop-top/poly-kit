@@ -9,7 +9,9 @@ right after the initial push, via `apply-org-rulesets.sh`, which
 fetches that script at a pinned commit.
 
 - Applied: `production-branch-guardrail` and `conventional-commits`
-  (default branch, `main`, `release/*`; admin role bypasses).
+  (default branch, `main`, `release/*`; admin role bypasses). New
+  repos start on `next` only; `main` appears at the first stable
+  release, when the `main` rule starts to apply.
 - Required status checks are left off for now. The org guardrail
   requires `preflight / preflight` and `ci-ok / gate`, which the
   scaffold does not emit yet; a required check that never reports

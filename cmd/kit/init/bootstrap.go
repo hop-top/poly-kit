@@ -50,6 +50,9 @@ type GitHubRunner interface {
 	Create(ctx context.Context, dir string, cfg RepoConfig) (RepoInfo, error)
 	ApplyOrgRulesets(ctx context.Context, fullName string, out io.Writer) error
 	CreateLabels(ctx context.Context, fullName string, labels []RepoLabel) error
+	// SetDefaultBranch makes branch the repo's default; it must already
+	// exist on the remote (call after the push).
+	SetDefaultBranch(ctx context.Context, fullName, branch string) error
 }
 
 // Deps groups the bootstrap-flow collaborators. All fields required
@@ -320,6 +323,14 @@ func runBootstrap(ctx context.Context, deps Deps, in Inputs) (Summary, error) {
 		_ = completed // final step; kept for future post-push failures
 	}
 
+	// 13a. Default branch. GitHub names an empty repo's default branch
+	// itself; make it the branch just pushed. Not fatal.
+	if !in.NoPush && ghSummary != nil && ghSummary.Repo != "" && in.DefaultBranch != "" {
+		if err := deps.GitHub.SetDefaultBranch(ctx, ghSummary.Repo, in.DefaultBranch); err != nil {
+			fmt.Fprintf(out, "warn: default branch not set to %s: %v\n", in.DefaultBranch, err)
+		}
+	}
+
 	// 13b. Org branch rulesets (org accounts, after the push so the
 	// initial push is not gated). Not fatal: the repo exists and is
 	// pushed; the warning carries what to run by hand.
@@ -489,6 +500,10 @@ func NewGitHubRunner() GitHubRunner { return defaultGitHubRunner{} }
 func (defaultGitHubRunner) Create(ctx context.Context, dir string, cfg RepoConfig) (RepoInfo, error) {
 	return Create(ctx, dir, cfg)
 }
+func (defaultGitHubRunner) SetDefaultBranch(ctx context.Context, fullName, branch string) error {
+	return SetDefaultBranch(ctx, fullName, branch)
+}
+
 func (defaultGitHubRunner) ApplyOrgRulesets(ctx context.Context, fullName string, out io.Writer) error {
 	return ApplyOrgRulesets(ctx, fullName, out)
 }

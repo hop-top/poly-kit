@@ -2,10 +2,10 @@ name: CI (PHP)
 
 on:
   push:
-    branches: [main]
+    branches: [next, main]
     paths: ["**.php", "composer.json", "composer.lock", "phpstan.neon", "phpunit.xml"]
   pull_request:
-    branches: [main]
+    branches: [next, main]
     paths: ["**.php", "composer.json", "composer.lock", "phpstan.neon", "phpunit.xml"]
 
 permissions:

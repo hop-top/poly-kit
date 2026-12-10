@@ -2,13 +2,13 @@ name: CI (Go)
 
 on:
   push:
-    branches: [main]
+    branches: [next, main]
     # The workflow file + mise.toml are in the filter so toolchain and
     # workflow repairs verify themselves instead of waiting for the
     # next .go push.
     paths: ["**.go", "go.mod", "go.sum", "mise.toml", ".github/workflows/ci-go.yml"]
   pull_request:
-    branches: [main]
+    branches: [next, main]
     paths: ["**.go", "go.mod", "go.sum", "mise.toml", ".github/workflows/ci-go.yml"]
 
 permissions:

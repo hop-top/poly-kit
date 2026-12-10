@@ -458,9 +458,14 @@ func defaultReleasePleaseSettings(target string, in Inputs) releasePleaseSetting
 		branch = in.DefaultBranch
 	}
 	if branch == "" {
-		branch = "main"
+		branch = "next"
 	}
 	s := releasePleaseSettings{Branches: []string{branch}, Dispatch: true}
+	if branch == "next" {
+		// next/main model: main appears at the first stable release;
+		// the caller must already trigger there.
+		s.Branches = append(s.Branches, "main")
+	}
 	orgLayout := fileExists(target, releasePleaseDefaultConfig) || fileExists(target, releasePleaseDefaultManifest)
 	rootLayout := fileExists(target, actionDefaultConfig) || fileExists(target, actionDefaultManifest)
 	if !orgLayout && rootLayout {

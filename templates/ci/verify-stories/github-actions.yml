@@ -8,7 +8,7 @@ on:
     paths:
       - 'e2e/stories/**'
   push:
-    branches: [main]
+    branches: [next, main]
     paths:
       - 'e2e/stories/**'
 jobs:

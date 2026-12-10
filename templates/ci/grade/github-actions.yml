@@ -8,7 +8,7 @@ name: conformance-grade
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [next, main]
 permissions:
   contents: read
   pull-requests: write

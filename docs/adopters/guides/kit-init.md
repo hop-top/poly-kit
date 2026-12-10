@@ -94,7 +94,7 @@ kit init mytool --dry-run --format json
 | `--no-push`         | `false`     | Skip initial push                                        |
 | `--license`         | per-account | License id, e.g. `MIT`, `Apache-2.0`                     |
 | `--hop`             | `true`      | Use `git hop` for repo init                              |
-| `--default-branch`  | `main`      | Default branch                                           |
+| `--default-branch`  | `next`      | Initial and default branch                               |
 | `--author`          | git config  | Author name; falls back to `git config user.name`        |
 | `--email`           | git config  | Author email; falls back to `git config user.email`     |
 | `--theme`           | `daylight`  | Theme                                                    |

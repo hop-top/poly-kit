@@ -89,6 +89,13 @@ subjects) are applied from `hop-top/.github`. Private repos are skipped
 with a warning that prints the command to run once the repo is public.
 See [`templates/branch-rulesets.md`](../../../templates/branch-rulesets.md).
 
+A new repo starts on `next`: the initial branch, the branch pushed and
+the GitHub default branch (`kit init` sets it after the push, before the
+rulesets). `main` is not created at scaffold time; it appears at the
+first stable release, the org convention for `next` (integration) and
+`main` (releases). The scaffolded CI and release-please callers already
+trigger on both. Pass `--default-branch` to use another name.
+
 ### TS, Python or Rust scaffolds
 
 ```bash
@@ -165,7 +172,7 @@ Built-in defaults:
 | `account-type` | `personal` |
 | `visibility` | `private` (personal/org); `""` (none) |
 | `license` | `MIT` (personal); `Apache-2.0` (org) |
-| `default-branch` | `main` |
+| `default-branch` | `next` |
 | `runtime` | `["go"]` |
 | `tier` | `4` |
 | `hop` | `true` |

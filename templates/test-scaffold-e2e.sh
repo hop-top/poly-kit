@@ -1197,6 +1197,7 @@ cat > "$RS_DIR/src/scripts/apply-rulesets.sh" <<'STUB'
 #!/usr/bin/env bash
 d="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 { echo "args: $*"
+  echo "remote-next: $(git --git-dir "$RS_REMOTE" rev-parse --verify -q refs/heads/next >/dev/null && echo yes || echo no)"
   for f in "$d"/templates/rulesets/*.json; do
     echo "$(basename "$f"): $(jq -c '[.rules[].type]' "$f")"
   done; } >> "$RS_APPLY_LOG"
@@ -1225,6 +1226,23 @@ if command -v jq >/dev/null 2>&1; then
     "test20 conventional-commits applied"
   assert_file_contains "$RS_DIR/gh.log" "^api repos/testorg/rsapp --jq .private" \
     "test20 visibility checked before applying"
+  # The shim remote is an empty bare repo whose HEAD is main (the
+  # forge default for an empty repo); the scaffold must still start on
+  # next, push next, make it the default, and never create main.
+  assert_file_contains "$RS_DIR/apply.log" "^remote-next: yes$" \
+    "test20 next pushed before rulesets run"
+  assert_file_contains "$RS_DIR/gh.log" "^repo edit --default-branch next" \
+    "test20 default branch set to next"
+  if [ "$(git -C "$RS_DIR/out" branch --show-current)" = "next" ]; then
+    pass "test20 scaffold starts on next"
+  else
+    fail "test20 scaffold starts on next: $(git -C "$RS_DIR/out" branch --show-current)"
+  fi
+  if git --git-dir "$RS_DIR/remote.git" rev-parse --verify -q refs/heads/main >/dev/null; then
+    fail "test20 main must not be created at scaffold time"
+  else
+    pass "test20 no main branch on the remote"
+  fi
 
   info "Test 21: private repo skips rulesets with the manual command"
   : > "$RS_DIR/gh.log"; : > "$RS_DIR/apply.log"

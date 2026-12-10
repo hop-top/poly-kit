@@ -7,9 +7,9 @@ name: Quality
 # every language directory.
 on:
   push:
-    branches: [main]
+    branches: [next, main]
   pull_request:
-    branches: [main]
+    branches: [next, main]
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:
