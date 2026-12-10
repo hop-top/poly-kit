@@ -2,7 +2,7 @@
 # Fail when the hop-top-kit crate package carries anything outside its
 # allowlist, or when the manifest lacks registry metadata.
 #
-#   scripts/check-rs-package.sh
+#   sdk/rs/scripts/check-rs-package.sh
 #
 # Mirrors `include` in sdk/rs/Cargo.toml: the published crate
 # ships sources, examples and the licence/readme/changelog files, never
@@ -10,7 +10,7 @@
 # files below itself.
 set -euo pipefail
 
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 cd "$root/sdk/rs"
 
 list=$(mktemp)

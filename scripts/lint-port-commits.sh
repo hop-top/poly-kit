@@ -6,7 +6,7 @@
 # release-please files a commit under every package whose paths it
 # touches. The Go package (".") owns everything that is not a package
 # path of its own or listed in its exclude-paths, so a feat(rs) commit
-# that also edits docs/adopters/reference/rs-sdk.md, a shared lockfile or
+# that also edits docs/adopters/reference/config.md, a shared lockfile or
 # a Go test node lands in the Go kit's release notes. Exclusion works on
 # directories only, and only drops a commit when EVERY file it touches
 # sits in an excluded path; one root-owned file keeps it in the notes.

@@ -1,18 +1,16 @@
 name: rs-package
 
 # Guards the shape of the published hop-top-kit crate: the file list must
-# stay inside the `include` allowlist (scripts/check-rs-package.sh).
+# stay inside the `include` allowlist (sdk/rs/scripts/check-rs-package.sh).
 on:
   pull_request:
     paths:
       - "sdk/rs/**"
-      - "scripts/check-rs-package.sh"
       - ".github/workflows/rs-package.yml"
   push:
     branches: [main]
     paths:
       - "sdk/rs/**"
-      - "scripts/check-rs-package.sh"
       - ".github/workflows/rs-package.yml"
   workflow_dispatch: {}
 
@@ -32,4 +30,4 @@ jobs:
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           toolchain: ${{ steps.pins.outputs.rust }}
-      - run: scripts/check-rs-package.sh
+      - run: sdk/rs/scripts/check-rs-package.sh

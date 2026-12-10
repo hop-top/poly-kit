@@ -114,7 +114,7 @@ opens the line — see [LTS & backports](#lts--backports).
    `kit/v<version>` release. The engine SDKs download from there, see
    [The engine SDKs' kit pin](#the-engine-sdks-kit-pin).
 7. The Rust crate gets two extra checks around the publish. Before a release,
-   `.github/workflows/rs-package.yml` runs `scripts/check-rs-package.sh` on any
+   `.github/workflows/rs-package.yml` runs `sdk/rs/scripts/check-rs-package.sh` on any
    change under `sdk/rs`: `cargo package --list` must stay inside
    the `include` allowlist in `Cargo.toml` (sources, examples, README,
    CHANGELOG, LICENSE, NOTICE) and the manifest must carry registry metadata.

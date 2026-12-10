@@ -62,12 +62,18 @@ run_lint() {
 }
 
 @test "port feat touching a root-owned doc fails and names the file" {
-    commit "feat(rs): new thing" sdk/rs/src/lib.rs docs/adopters/reference/rs-sdk.md
+    commit "feat(rs): new thing" sdk/rs/src/lib.rs docs/adopters/reference/config.md
     run_lint
     [ "$status" -eq 1 ]
     [[ "$output" == *"feat(rs): new thing"* ]]
-    [[ "$output" == *"docs/adopters/reference/rs-sdk.md"* ]]
+    [[ "$output" == *"docs/adopters/reference/config.md"* ]]
     [[ "$output" != *"sdk/rs/src/lib.rs"* ]]
+}
+
+@test "port feat touching the port's own docs passes" {
+    commit "feat(rs): new thing" sdk/rs/src/lib.rs sdk/rs/docs/rs-sdk.md
+    run_lint
+    [ "$status" -eq 0 ]
 }
 
 @test "port fix touching a shared lockfile fails" {
@@ -84,7 +90,7 @@ run_lint() {
 }
 
 @test "docs(rs) commit touching root files passes" {
-    commit "docs(rs): describe" docs/adopters/reference/rs-sdk.md
+    commit "docs(rs): describe" docs/adopters/reference/config.md
     run_lint
     [ "$status" -eq 0 ]
 }
@@ -133,7 +139,7 @@ run_lint() {
     printf 'docs/adopters/reference/capability-parity.md\n' > "$REPO/.github/port-commit-shared-paths"
     git -C "$REPO" add -A && git -C "$REPO" commit -qm "chore: allow"
     BASE=$(git -C "$REPO" rev-parse HEAD)
-    commit "feat(rs): x" sdk/rs/a docs/adopters/reference/rs-sdk.md
+    commit "feat(rs): x" sdk/rs/a docs/adopters/reference/config.md
     run_lint
     [ "$status" -eq 1 ]
 }
