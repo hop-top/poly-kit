@@ -217,9 +217,26 @@ var gitleaksPatches = []corpusPatch{
 		Description: "kit: one word or two, under a strong name too",
 		Regexes:     []string{`^-*[a-zA-Z_.]+(?:-+[a-zA-Z_.]+)?-*$`},
 	}},
+	// Sourcegraph's bare 40-hex alternative matches every git object id
+	// near the vendor's name; only the sgp_ forms are tokens.
+	{rule: "sourcegraph-access-token", rx: true, old: `|[a-fA-F0-9]{40})\b)`, new: `)\b)`},
+	{addRule: &bearerHeaderRule},
 	// 7-9 character values under strong names: a rule of its own, with
 	// generic-api-key's allowlists as patched above.
 	{addRule: &shortSecretRule, allowFrom: "generic-api-key"},
+}
+
+// bearerHeaderRule finds the credential of an Authorization: Bearer
+// header outside a curl command (HTTP traces, JSON or map headers,
+// env style). The scheme stays readable; an 8 character minimum leaves
+// placeholders such as "Bearer token" or "Bearer <token>" alone.
+var bearerHeaderRule = RuleSpec{
+	ID:          "authorization-bearer-header",
+	Description: "kit: the credential of an Authorization: Bearer header",
+	Regex: `(?i)\bauthorization["'\x60]?[ \t]{0,5}[:=][ \t]{0,5}["'\x60]?bearer[ \t]+` +
+		`([a-z0-9\-._~+/]{8,}=*)`,
+	SecretGroup: 1,
+	Keywords:    []string{"authorization"},
 }
 
 // applyPatches rewrites allowlist and rule regexes in place, appends added
@@ -282,6 +299,7 @@ func applyPatches(global []AllowlistSpec, ruleSet *[]RuleSpec, patches []corpusP
 				continue
 			}
 			add := p.addRule.clone()
+			add.Distinctive = isDistinctive(add.Regex)
 			if p.allowFrom != "" {
 				i := slices.IndexFunc(rules, func(r RuleSpec) bool { return r.ID == p.allowFrom })
 				if i < 0 {
@@ -316,6 +334,7 @@ func applyPatches(global []AllowlistSpec, ruleSet *[]RuleSpec, patches []corpusP
 			for i := range rules {
 				if rules[i].ID == p.rule && strings.Count(rules[i].Regex, p.old) == 1 {
 					rules[i].Regex = strings.Replace(rules[i].Regex, p.old, p.new, 1)
+					rules[i].Distinctive = isDistinctive(rules[i].Regex)
 					applied++
 				}
 			}

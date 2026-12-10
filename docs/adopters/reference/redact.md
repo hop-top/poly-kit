@@ -16,7 +16,8 @@ anything user-facing that may have absorbed sensitive data.
 | Situation | API |
 |-----------|-----|
 | Build a redactor in code | `redact.New().AddRule(...)` |
-| Use the package-level default (gitleaks + Presidio loaded) | `redact.Default()` |
+| Use the package-level default (gitleaks + Presidio loaded) | `redact.Default()` (shared: see below) |
+| Build a variant of the default policy | `redact.NewEmbedded()`, or `NewFromPolicy(p)` with `EmbeddedPolicy()` |
 | Redact a string | `Redactor.Apply(s)` |
 | Redact bytes (no string conversion) | `Redactor.ApplyBytes(b)` |
 | Audit-mode: find without replacing (gitleaks detection) | `Redactor.Scan(s)` |
@@ -77,7 +78,7 @@ then to the rule added first. Rules follow gitleaks v8.30.1:
   distinctive rule skips the keyword gate and the entropy floor. A rule
   is distinctive (`Rule.Distinctive()`) when every match starts with a
   literal of at least 3 characters (`ghp_`, `xoxb-`, `AKIA`, `sk-ant-`);
-  of the 233 default rules 111 are, 122 are generic and keep both
+  of the 234 default rules 113 are, 121 are generic and keep both
   checks. Path and commit checks never hold on text.
 - Kit patches the vendored corpus at load time, so a refresh keeps the
   patches: two upstream allowlist entries (an unanchored
@@ -88,7 +89,13 @@ then to the rule added first. Rules follow gitleaks v8.30.1:
   shared by the other rules are untouched, and a patch is skipped if the
   upstream text moved), two
   `generic-api-key` allowlists for values that name a secret rather than
-  hold one, and one added rule, `generic-short-secret` (below). Rules scoped to a `path`
+  hold one, a regex patch on `sourcegraph-access-token` that drops its bare
+  40-hex alternative (it matched every git object id near the vendor's name;
+  only the `sgp_` forms are tokens), and two added rules:
+  `generic-short-secret` (below) and `authorization-bearer-header`, the
+  credential of an `Authorization: Bearer` header outside a curl command
+  (the scheme stays readable; under 8 characters, such as `Bearer token`, is
+  no credential). Rules scoped to a `path`
   run on all text; the scope is kept as data.
 
 ### The generic key rule
@@ -196,6 +203,23 @@ treat unexpected growth in that counter as a leak signal.
 
 Never use an allowlist to whitelist a real customer's secret — that is a
 backdoor disguised as ergonomics.
+
+### The default instance is shared
+
+`Default()` is one process-wide instance that telemetry, the notify sinks
+and `cmdsurface` redact through. Do not call `AddRule`, `AddRules`,
+`AllowExact`, `SetReplacement` or `OnMatch` on it: the change reaches
+every other user of the package. To adjust rules, allowlists or the
+strategy, build your own instance and keep it:
+
+```go
+r, err := redact.NewEmbedded()          // the default policy, private to you
+r.AllowExact("AKIAIOSFODNN7EXAMPLE")
+r, err = r.SetReplacement(redact.Hash)
+```
+
+Or load the corpora yourself: `LoadGitleaks(DefaultGitleaksPath())` and
+`LoadPresidio(DefaultPresidioPath())`, then `redact.New().AddRules(...)`.
 
 ### Removed: substring allowlists
 

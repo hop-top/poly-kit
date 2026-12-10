@@ -71,9 +71,7 @@ such as the Kelvin sign, and U+FFFD matching invalid UTF-8 are
 handled) and tested against the rules alone: generated matches for
 every default rule, mixed documents compared through Apply,
 ApplyBytes, Scan, observers and Stats, and a fuzz target
-(`FuzzPrefilterSound`). 231 of 232 default rules get a literal screen;
-sourcegraph-access-token (a bare 40-hex-digit alternative) runs on
-every input of 40 bytes or more.
+(`FuzzPrefilterSound`). every default rule gets a literal screen.
 
 What remains on 4KB inputs is regex time for rules whose literals do
 occur: the benchmark line contains `api`, `=` and digits, so
@@ -87,8 +85,8 @@ generic-api-key and the digit-based PII rules run over all 4KB.
 3. **Windowed evaluation.** For rules whose matches have a bounded
    width, run the regex only on windows around literal hits instead
    of the whole input. The fix for the remaining 4KB cost.
-4. **Byte-class run screen.** "Needs a run of 40 hex digits" would
-   screen sourcegraph-access-token, the one rule without a literal.
+4. **Byte-class run screen.** For a rule with no literal prefix; no
+   default rule needs it today.
 5. **Single-pass matcher.** Combine all rule regexes into one
    alternation; the obstacle is attributing a match back to its rule.
 

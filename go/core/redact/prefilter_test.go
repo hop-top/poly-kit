@@ -179,8 +179,7 @@ func TestPrefilter_NeverSkipsAMatchingRule(t *testing.T) {
 // pays off for rules it can screen. A rule with no derivable literal
 // runs on every input long enough for it, so a corpus update that adds
 // such rules, or an analysis change that loses them, shows up here
-// before it shows up as time. sourcegraph-access-token is the known
-// one: a bare 40-hex-digit alternative has no literal.
+// before it shows up as time.
 func TestPrefilter_DefaultCorpusIsScreened(t *testing.T) {
 	const maxUnscreened = 2
 	var unscreened []string
