@@ -53,6 +53,10 @@ setup_file() {
     tar -C "$ROOT" --exclude=.git --exclude=node_modules --exclude=.venv \
         --exclude=target --exclude=vendor -cf - . | tar -C "$SRC" -xf -
     git -C "$SRC" init -q -b main
+    # subtree split writes many objects; a detached auto-gc would still be
+    # writing under .git/objects when teardown_file removes the scratch dir.
+    git -C "$SRC" config gc.auto 0
+    git -C "$SRC" config maintenance.auto false
     git -C "$SRC" add -A
     git -C "$SRC" -c user.email=t@example.com -c user.name=t commit -q -m tree
 }
