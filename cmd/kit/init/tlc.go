@@ -39,7 +39,21 @@ func runTLCInit(ctx context.Context, dir string) (bool, error) {
 	cmd := exec.CommandContext(ctx, "tlc", "init")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
+		// A scope found elsewhere (parent dir, worktree-shared config)
+		// is the same idempotent case as a local .tlc: noop.
+		if tlcAlreadyInitialized(string(out)) {
+			return true, nil
+		}
 		return false, fmt.Errorf("tlc init: %s: %w", strings.TrimSpace(string(out)), err)
 	}
 	return false, nil
+}
+
+// tlcAlreadyInitialized reports whether tlc init output says a scope
+// already exists. Matches the wording of both "already initialized at
+// <path>" and "<dir> directory already exists" across tlc versions.
+func tlcAlreadyInitialized(out string) bool {
+	l := strings.ToLower(out)
+	return strings.Contains(l, "already initialized") ||
+		strings.Contains(l, "directory already exists")
 }
