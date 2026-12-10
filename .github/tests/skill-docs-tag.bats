@@ -52,9 +52,10 @@ expect() {
 go_project() {
     need go
     mkdir -p "$TMP/proxy/hop.top/kit/@v"
-    for v in v0.5.0-beta.20 v0.5.0 v0.5.1-0.20260101120000-abcdef123456; do
-        printf 'module hop.top/kit\n\ngo 1.21\n' > "$TMP/proxy/hop.top/kit/@v/$v.mod"
-        printf '{"Version":"%s","Time":"2026-01-01T00:00:00Z"}' "$v" > "$TMP/proxy/hop.top/kit/@v/$v.info"
+    # fv, not v: the tests keep the released version in $v across this call
+    for fv in v0.5.0-beta.20 v0.5.0 v0.5.1-0.20260101120000-abcdef123456; do
+        printf 'module hop.top/kit\n\ngo 1.21\n' > "$TMP/proxy/hop.top/kit/@v/$fv.mod"
+        printf '{"Version":"%s","Time":"2026-01-01T00:00:00Z"}' "$fv" > "$TMP/proxy/hop.top/kit/@v/$fv.info"
     done
     export GOMODCACHE="$TMP/modcache" GOPROXY="file://$TMP/proxy" GOSUMDB=off GOFLAGS=-mod=mod
     printf 'module example.com/app\n\ngo 1.21\n' > "$DIR/go.mod"
