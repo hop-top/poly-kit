@@ -43,6 +43,19 @@ default, so a bus that forwards or stores events never holds it; the
 `llm.OnRequest` / `llm.OnResponse` hooks get the full values in process.
 See [LLM bus topics](llm.md#bus-topics).
 
+## `cmd/kit` - engine documents
+
+Defaults in `DefaultDocumentTopics`; override with `WithTopics` or
+`WithTopicPrefix` on `registerDocumentRoutes`. `kit serve` also forwards
+the defaults to the `/events` WebSocket (see
+[engine-protocol.md](engine-protocol.md#websocket-events)).
+
+| Field     | Default topic                  | Payload                 |
+|-----------|--------------------------------|-------------------------|
+| `Created` | `kit.engine.document.created`  | `DocumentEventPayload`  |
+| `Updated` | `kit.engine.document.updated`  | `DocumentEventPayload`  |
+| `Deleted` | `kit.engine.document.deleted`  | `DocumentEventPayload` (`type`, `id` only) |
+
 ## `go/runtime/domain` — Service[T] CRUD
 
 `domain.Topics`, defaults in `domain.DefaultTopics`.
