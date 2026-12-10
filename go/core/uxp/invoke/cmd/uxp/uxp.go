@@ -117,9 +117,9 @@ func bindCommon(cmd *cobra.Command, c *commonFlags) {
 	cmd.Flags().StringSliceVar(&c.files, "file", nil, "file to attach (repeatable)")
 	cmd.Flags().StringSliceVar(&c.images, "image", nil, "image to attach (repeatable)")
 	cmd.Flags().StringSliceVar(&c.addDirs, "add-dir", nil, "additional workspace directory (repeatable)")
-	cmd.Flags().StringArrayVar(&c.configKVs, "config", nil, "Config key=value, namespaced as <cli>.<key> or uxp.<key> (repeatable; commas in values not split)")
+	cmd.Flags().StringArrayVar(&c.configKVs, "cli-config", nil, "target CLI config key=value, namespaced as <cli>.<key> or uxp.<key> (repeatable; commas in values not split)")
 	cmd.Flags().StringArrayVar(&c.extraArgs, "extra-arg", nil, "raw arg passed to the target CLI (repeatable)")
-	cmd.Flags().BoolVar(&c.allowDanger, "allow-dangerous", false, "shorthand for --config uxp.allow_dangerous=true")
+	cmd.Flags().BoolVar(&c.allowDanger, "allow-dangerous", false, "shorthand for --cli-config uxp.allow_dangerous=true")
 	cmd.Flags().BoolVar(&c.exec, "exec", false, "execute the built command instead of just printing argv")
 }
 
@@ -191,7 +191,7 @@ func parseInvocation(c commonFlags, mode invoke.Mode, prompt string) (invoke.Inv
 		for _, kv := range c.configKVs {
 			k, v, ok := strings.Cut(kv, "=")
 			if !ok {
-				return inv, fmt.Errorf("--config %q is not key=value", kv)
+				return inv, fmt.Errorf("--cli-config %q is not key=value", kv)
 			}
 			inv.Config[k] = v
 		}
