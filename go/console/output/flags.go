@@ -149,6 +149,11 @@ func resolveCols(cmd *cobra.Command, v *viper.Viper) []string {
 	return out
 }
 
+// AnnotationOwnFormat marks a command that dispatches the --format value
+// itself (it accepts formats or aliases beyond the output registry). The
+// root-level check skips it; the command reports its own unknown values.
+const AnnotationOwnFormat = "kit/own-format"
+
 // ValidateFormatFlag checks the --format value visible to cmd against the
 // formatter registry that cmd's tree was registered with. It returns nil
 // when the flag is absent, unset, or names a registered formatter, and a
@@ -157,11 +162,18 @@ func resolveCols(cmd *cobra.Command, v *viper.Viper) []string {
 // root runs this before any command so an unknown value cannot fall back
 // silently to the default rendering.
 func ValidateFormatFlag(cmd *cobra.Command) *Error {
+	if cmd.Annotations[AnnotationOwnFormat] == "true" {
+		return nil
+	}
 	pf := cmd.Flags().Lookup(flagFormat)
 	if pf == nil {
 		pf = commandFlag(cmd, flagFormat)
 	}
 	if pf == nil || !pf.Changed {
+		return nil
+	}
+	// A command's own local --format is its flag, not the kit one.
+	if root := cmd.Root().PersistentFlags().Lookup(flagFormat); root != pf {
 		return nil
 	}
 	name := pf.Value.String()
