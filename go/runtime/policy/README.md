@@ -12,41 +12,14 @@ Three veto-able topics are watched:
 - `kit.runtime.entity.pre_persisted`    (entity CRUD, validated)
 
 Default for events with zero matching policies: ALLOW. Composition
-across N matching policies is deny-overrides; first-deny wins.
+across N matching policies is deny-overrides; first-deny wins. The
+principal fails closed: no env role unless `WithEnvPrincipal()`, and a
+resolver error denies ([policy identity](../../../docs/adopters/reference/policy-identity.md)).
 
 The core package is evaluator-agnostic: callers MUST supply an
 `Evaluator`. Use the `policy/withcel` subpackage for the CEL backend, or
-pass `WithEvaluator` to plug Cedar/OPA/etc.
-
-Rust: `hop_top_kit::policy` (feature `policy`) follows this package; see
-[its README](../../../sdk/rs/src/policy/README.md).
-
-## Fail-closed identity
-
-Policy-gated operations are never allowed because of the caller's
-environment or a lookup failure.
-
-- **No env role by default.** `DefaultPrincipalResolver` reads only
-  `ContextPrincipalKey` on ctx; with none, the principal is anonymous
-  (`source: "none"`, empty id and role). `KIT_POLICY_ROLE` and `$USER`
-  are read only when the host passes `policy.WithEnvPrincipal()`
-  (`source: "env"`). The environment is self-asserted by whoever
-  launched the process, so treat that option as single-user CLI
-  convenience.
-- **Server mode.** A host that serves other callers passes
-  `policy.WithServerMode()`; `NewEngine` then returns an error if
-  `WithEnvPrincipal` is also set. Resolve the principal from the
-  request and put it on ctx, or install `WithPrincipalResolver`.
-- **Resolver errors deny.** A resolver that cannot determine the
-  principal (failed membership lookup) returns `Principal{Err: err}`. A
-  resolver panic is treated the same. The engine then denies every
-  veto-able topic with `PolicyDeniedError{PolicyName:
-  policy.ReasonPrincipalResolution}`, even when no rule matches.
-  Never fall back to an env-derived principal on lookup error.
-- **No disable switch.** kit defines no `KIT_POLICY_DISABLE` or any
-  other way to turn the engine off from the environment. A host that
-  skips engine construction does so outside kit, with no kit audit
-  trail; do not offer that in server mode.
+pass `WithEvaluator` to plug Cedar/OPA/etc. Rust: `hop_top_kit::policy`
+(feature `policy`) follows this package; see [its README](../../../sdk/rs/src/policy/README.md).
 
 ## Wiring
 
