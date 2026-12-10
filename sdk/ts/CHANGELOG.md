@@ -4,6 +4,17 @@ All notable changes to `@hop-top/kit` are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0-alpha.17](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.16...kit-ts/v0.5.0-alpha.17) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **ts:** registerSpecCommand and buildManifest no longer take the schema version argument.
+
+### Refactored
+
+* **ts:** remove ignored schemaVersion parameter ([4a673c1](https://github.com/hop-top/poly-kit/commit/4a673c18ba16f9c332daa5dc40d38e8dff131435))
+
 ## [0.5.0-alpha.16](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.15...kit-ts/v0.5.0-alpha.16) (2026-12-10)
 
 The hop-top team is happy to announce Kit's TS SDK 0.5.0-alpha.16. This release includes new features and bug fixes.
