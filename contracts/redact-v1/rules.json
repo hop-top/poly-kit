@@ -3757,13 +3757,13 @@
     {
       "id": "sourcegraph-access-token",
       "description": "Sourcegraph is a code search and navigation engine.",
-      "regex": "(?i)\\b(\\b(sgp_(?:[a-fA-F0-9]{16}|local)_[a-fA-F0-9]{40}|sgp_[a-fA-F0-9]{40}|[a-fA-F0-9]{40})\\b)(?:[\\x60'\"\\s;]|\\\\[nr]|$)",
+      "regex": "(?i)\\b(\\b(sgp_(?:[a-fA-F0-9]{16}|local)_[a-fA-F0-9]{40}|sgp_[a-fA-F0-9]{40})\\b)(?:[\\x60'\"\\s;]|\\\\[nr]|$)",
       "entropy": 3,
       "keywords": [
         "sgp_",
         "sourcegraph"
       ],
-      "distinctive": false
+      "distinctive": true
     },
     {
       "id": "square-access-token",
@@ -3994,6 +3994,16 @@
         "zendesk"
       ],
       "distinctive": false
+    },
+    {
+      "id": "authorization-bearer-header",
+      "description": "kit: the credential of an Authorization: Bearer header",
+      "regex": "(?i)\\bauthorization[\"'\\x60]?[ \\t]{0,5}[:=][ \\t]{0,5}[\"'\\x60]?bearer[ \\t]+([a-z0-9\\-._~+/]{8,}=*)",
+      "secret_group": 1,
+      "keywords": [
+        "authorization"
+      ],
+      "distinctive": true
     },
     {
       "id": "generic-short-secret",

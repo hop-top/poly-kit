@@ -3885,6 +3885,61 @@
       "findings": [],
       "spans": [],
       "output": "exec(\"password\", \"--format\", \"json\")"
+    },
+    {
+      "name": "default-sourcegraph-bare-hex-kept",
+      "note": "a bare 40-hex string is a git object id, not a token, even next to the vendor name",
+      "strategy": "tag",
+      "input": "https://github.com/sourcegraph/sourcegraph/commit/0a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3\n",
+      "spans": [],
+      "output": "https://github.com/sourcegraph/sourcegraph/commit/0a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3\n"
+    },
+    {
+      "name": "default-sourcegraph-prefixed-redacted",
+      "strategy": "tag",
+      "input": "sourcegraph token s\u0067p_0a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3",
+      "spans": [
+        {
+          "rule": "sourcegraph-access-token",
+          "start": 18,
+          "end": 62
+        }
+      ],
+      "output": "sourcegraph token <sourcegraph-access-token>"
+    },
+    {
+      "name": "default-authorization-bearer-header",
+      "strategy": "tag",
+      "input": "> Authorization: Bearer q7Vx2LmK9pTz4RwBn8Yc\r\n> Accept: */*",
+      "spans": [
+        {
+          "rule": "authorization-bearer-header",
+          "start": 24,
+          "end": 44
+        }
+      ],
+      "output": "> Authorization: Bearer <authorization-bearer-header>\r\n> Accept: */*"
+    },
+    {
+      "name": "default-authorization-bearer-json",
+      "strategy": "tag",
+      "input": "{\"Authorization\": \"Bearer q7Vx2LmK9pTz4RwBn8Yc\"}",
+      "spans": [
+        {
+          "rule": "authorization-bearer-header",
+          "start": 26,
+          "end": 46
+        }
+      ],
+      "output": "{\"Authorization\": \"Bearer <authorization-bearer-header>\"}"
+    },
+    {
+      "name": "default-authorization-bearer-placeholder-kept",
+      "note": "placeholders and short words are not credentials",
+      "strategy": "tag",
+      "input": "Authorization: Bearer ${TOKEN}\nAuthorization: Bearer <token>\n",
+      "spans": [],
+      "output": "Authorization: Bearer ${TOKEN}\nAuthorization: Bearer <token>\n"
     }
   ]
 }
