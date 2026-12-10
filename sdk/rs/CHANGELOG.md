@@ -2,6 +2,8 @@
 
 ## [0.5.0-alpha.13](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.12...kit-rs/v0.5.0-alpha.13) (2026-12-10)
 
+The hop-top team is happy to announce Kit's Rust SDK 0.5.0-alpha.13. This release includes new features and bug fixes.
+
 
 ### ⚠ BREAKING CHANGES
 
@@ -31,6 +33,8 @@
 * **redact:** drop bare-hex sourcegraph form, add bearer header rule ([943ecda](https://github.com/hop-top/poly-kit/commit/943ecda36dab5b5db130bc6175dfaa55d52c97df))
 * **rs:** sqldb migrate takes write lock before applied-check ([205fb14](https://github.com/hop-top/poly-kit/commit/205fb144d2b0736b7b540e7df10b091432d52cd2))
 * **rs:** stream hub drop/tick no longer lost between selects ([28d02f3](https://github.com/hop-top/poly-kit/commit/28d02f34314cb14de176a5788c85dbcc8481a514))
+
+Full diff: [kit-rs/v0.5.0-alpha.12...kit-rs/v0.5.0-alpha.13](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.12...kit-rs/v0.5.0-alpha.13)
 
 ## [0.5.0-alpha.12](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.11...kit-rs/v0.5.0-alpha.12) (2026-12-02)
 
