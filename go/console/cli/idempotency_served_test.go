@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"sync/atomic"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -32,6 +33,7 @@ func mintRoot(t *testing.T, store idemstore.Store) *cli.Root {
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			owner, _ := cmd.Flags().GetString("owner")
+			mintRuns.Add(1)
 			fmt.Fprintf(cmd.OutOrStdout(), "secret for %s\n", owner)
 			return nil
 		},
@@ -43,6 +45,9 @@ func mintRoot(t *testing.T, store idemstore.Store) *cli.Root {
 	require.NoError(t, r.Prepare())
 	return r
 }
+
+// mintRuns counts how many times a mint command actually ran.
+var mintRuns atomic.Int32
 
 func mintAs(t *testing.T, b *cmdsurface.Bridge, meta cmdsurface.Meta, owner string) string {
 	t.Helper()
@@ -84,8 +89,17 @@ func TestServedIdempotencyKey_ReplayIsScopedToTheCaller(t *testing.T) {
 			assert.Equal(t, "secret for alice\n", mintAs(t, b, alice, "alice"))
 			assert.Equal(t, "secret for bob\n", mintAs(t, b, bob, "bob"),
 				"bob sent alice's key and must not receive alice's output")
-			assert.Equal(t, "secret for alice\n", mintAs(t, b, alice, "alice-2"),
+			runs := mintRuns.Load()
+			assert.Equal(t, "secret for alice\n", mintAs(t, b, alice, "alice"),
 				"alice's own key still replays her recorded output")
+			assert.Equal(t, runs, mintRuns.Load(), "a replay runs nothing")
+			res, err := b.Invoke(context.Background(), cmdsurface.Invocation{
+				Path: []string{"mint"}, Flags: map[string]any{"owner": "alice-2"}, Meta: alice,
+			})
+			if err == nil {
+				assert.NotZero(t, res.ExitCode, "alice's key reused for another request is refused")
+			}
+			assert.Equal(t, runs, mintRuns.Load(), "a refused reuse runs nothing")
 
 			// A socket caller the owner-only file let in claims
 			// alice's name: the transport vouched for the connection,

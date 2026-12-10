@@ -45,7 +45,9 @@ Verified by `example_test.go` in this directory.
   (the TTL, at most one hour); a full batch lets the next `Record`
   continue. A failed purge never fails the open or the `Record`.
 - Schema: table `idempotency(key text primary key, exit_code integer,
-  output blob, recorded text)`, `recorded` as RFC3339Nano UTC. Parent
+  output blob, recorded text, fingerprint text, error blob)`, `recorded` as
+  RFC3339Nano UTC. A database from an earlier version gains the last two
+  columns when opened. Parent
   directory is created with mode 0750.
 - An empty path is an error.
 

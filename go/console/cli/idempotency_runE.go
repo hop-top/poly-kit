@@ -2,11 +2,18 @@ package cli
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
+	"sort"
+	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"hop.top/kit/go/console/cli/idemstore"
+	"hop.top/kit/go/console/output"
 	"hop.top/kit/go/transport/cmdsurface/admitted"
 )
 
@@ -58,8 +65,11 @@ func installIdempotencyKeyFlag(cmd *cobra.Command) {
 // non-empty --idempotency-key, the middleware:
 //
 //  1. Looks up the key in store; on hit, writes the recorded output
-//     to cmd's stdout, sets the recorded exit code on cmd's context,
-//     and returns nil. The orig RunE is skipped entirely.
+//     to cmd's stdout and returns the recorded failure (original exit
+//     code and error envelope), or nil for a recorded success. The
+//     orig RunE is skipped entirely. A key recorded for a different
+//     request (command path, arguments, flags) is refused with a
+//     CONFLICT error and nothing runs.
 //  2. On miss, runs orig with stdout teed into a buffer. After orig
 //     completes (success or error), records the captured output
 //     under the key and returns orig's error.
@@ -97,9 +107,14 @@ func wrapIdempotencyRunE(
 			return orig(cmd, args)
 		}
 
-		if r, hit, err := store.Lookup(ctx, key); err == nil && hit {
+		fp := idempotencyFingerprint(cmd, args)
+		if r, hit, err := store.Lookup(ctx, key); err == nil && hit && r.Fingerprint != "" {
+			if r.Fingerprint != fp {
+				return output.ConflictError(
+					"idempotency key already used for a different request")
+			}
 			_, _ = cmd.OutOrStdout().Write(r.Output)
-			return nil
+			return replayedError(r)
 		} else if err != nil {
 			// Lookup failed. Fall through to running orig — we'd
 			// rather over-execute than refuse a request because the
@@ -129,13 +144,54 @@ func wrapIdempotencyRunE(
 		if err != nil {
 			exit = exitCodeFor(err)
 		}
-		_ = store.Record(ctx, key, idemstore.Result{
-			Key:      key,
-			ExitCode: exit,
-			Output:   buf.Bytes(),
-		})
+		rec := idemstore.Result{
+			Key:         key,
+			ExitCode:    exit,
+			Output:      buf.Bytes(),
+			Fingerprint: fp,
+		}
+		if err != nil {
+			rec.Error, _ = json.Marshal(toCLIError(err))
+		}
+		_ = store.Record(ctx, key, rec)
 		return err
 	}
+}
+
+// idempotencyFingerprint identifies the request a key is used for:
+// the command path, its positional arguments and every flag the
+// caller set, less the key itself. Flags are sorted by name, so
+// their order on the command line does not matter.
+func idempotencyFingerprint(cmd *cobra.Command, args []string) string {
+	var set []string
+	cmd.Flags().Visit(func(f *pflag.Flag) {
+		if f.Name != idempotencyKeyFlag {
+			set = append(set, f.Name+"="+f.Value.String())
+		}
+	})
+	sort.Strings(set)
+	parts := append([]string{cmd.CommandPath()}, args...)
+	parts = append(parts, "\x01")
+	parts = append(parts, set...)
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
+	return hex.EncodeToString(sum[:])
+}
+
+// replayedError returns the failure a recorded run ended with, so a
+// replay exits with the original code and error; nil for a run that
+// succeeded.
+func replayedError(r idemstore.Result) error {
+	if r.ExitCode == 0 && len(r.Error) == 0 {
+		return nil
+	}
+	var env output.Error
+	if len(r.Error) > 0 && json.Unmarshal(r.Error, &env) == nil && env.Code != "" {
+		if env.ExitCode == 0 {
+			env.ExitCode = r.ExitCode
+		}
+		return &env
+	}
+	return output.WrapError(errors.New("replayed failure"), output.CodeGeneric, r.ExitCode)
 }
 
 // restoreOut puts back the writer cmd wrote to before the capture.

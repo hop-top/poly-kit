@@ -46,6 +46,8 @@ fmt.Print(string(r.Output))
 - `Result.Output` is opaque bytes, replayed verbatim to stdout. Redaction
   before recording is the adopter's responsibility; the store never redacts.
 - `Result.ExitCode` mirrors the original run's exit code (1 for unstructured failures, `output.Error.ExitCode` otherwise).
+- Failed runs are recorded with their error envelope (`Result.Error`). A replay writes the recorded output and returns the original failure, so a retry exits with the original code, never 0.
+- `Result.Fingerprint` identifies the request a key was first used for: command path, positional args and every flag set, less the key. A retry whose fingerprint differs is refused with a `CONFLICT` error (exit 4) and nothing runs. A record without a fingerprint (written by an earlier version) is not replayed; the command runs and replaces it.
 - TTL and schema of the sqlite `Store`: see [`sqlite/`](sqlite/README.md).
   `Memory()` enforces no TTL.
 - Persistence is per tool: one database per `<tool>`, no cross-tool replay.
