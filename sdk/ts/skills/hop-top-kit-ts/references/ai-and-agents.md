@@ -13,7 +13,7 @@ TypeScript API reference (`sdk/ts/docs/ts-api-reference.md`)
 | `@hop-top/kit/anthropic` | `anthropic://` scheme | import for its side effect, then `createLLM` |
 | `@hop-top/kit/openai` | `openai://` and OpenAI-compatible schemes | same; `lmstudio://` needs no key |
 | `@hop-top/kit/routellm` | `routellm://` strong/weak routing server | adapter over the openai one |
-| `@hop-top/kit/toolspec` | `<tool> spec` capability manifest | `registerSpecCommand(program, '1.0')` after all commands |
+| `@hop-top/kit/toolspec` | `<tool> spec` capability manifest | `registerSpecCommand(program)` after all commands |
 | `@hop-top/kit/compliance` | 12-factor CLI check | `Factor` enum; static and runtime checks |
 | `@hop-top/kit/aim` | model registry (models.dev source, cache) | `Registry`, `ModelsDevSource`, `Cache` |
 
