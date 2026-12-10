@@ -15,7 +15,8 @@
 
 ## How releases work
 
-1. Conventional commits on `main` trigger release-please
+1. Conventional commits on `next` (the default branch) trigger
+   release-please; `main` is created at the first stable release
 2. release-please creates/updates a release PR with version
    bumps + changelog
 3. Merging the release PR creates GitHub Releases + tags

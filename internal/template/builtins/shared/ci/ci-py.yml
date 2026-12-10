@@ -2,10 +2,10 @@ name: CI (Python)
 
 on:
   push:
-    branches: [main]
+    branches: [next, main]
     paths: ["**.py", "pyproject.toml", "requirements*.txt", "uv.lock", "Makefile", ".ruff.toml", "mise.toml", ".github/workflows/ci-py.yml"]
   pull_request:
-    branches: [main]
+    branches: [next, main]
     paths: ["**.py", "pyproject.toml", "requirements*.txt", "uv.lock", "Makefile", ".ruff.toml", "mise.toml", ".github/workflows/ci-py.yml"]
 
 permissions:

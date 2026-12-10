@@ -2,7 +2,7 @@ name: CI (Kotlin / Android)
 
 on:
   push:
-    branches: [main]
+    branches: [next, main]
     paths:
       - "mobile/android/**"
       - "**.kt"
@@ -11,7 +11,7 @@ on:
       - "**/gradle.properties"
       - "**/settings.gradle*"
   pull_request:
-    branches: [main]
+    branches: [next, main]
     paths:
       - "mobile/android/**"
       - "**.kt"
