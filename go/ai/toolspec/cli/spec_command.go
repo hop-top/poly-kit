@@ -25,6 +25,9 @@ import (
 // without the full manifest payload).
 const versionOnlyFlag = "version"
 
+// dialectFlag selects the adapter `spec` emits (kit-manifest, mcp, ...).
+const dialectFlag = "dialect"
+
 // includeDeprecatedFlag toggles whether deprecated leaves appear in the
 // emitted manifest. Default false: deprecated commands hide so agents
 // don't latch onto them. --help-all / --include-deprecated flips it.
@@ -62,7 +65,7 @@ const specCommandAnnotation = "kit/spec-command"
 //   - Walks root.Cmd, building a toolspec.Manifest entry for every
 //     leaf command (path, args, flags, side-effect, idempotency,
 //     deprecation status, exit-code set).
-//   - Renders via output.Render so --format json|yaml|table all work.
+//   - Renders via output.Render so --format json|yaml|table all work; --dialect selects an adapter (mcp, prompt, ...).
 //   - Accepts --version to print only the resolved schema version
 //     and exit (agents use this for fast capability negotiation).
 //   - Accepts --include-deprecated to opt into seeing deprecated
@@ -87,12 +90,15 @@ func RegisterSpecCommand(root *kitcli.Root, _ string, opts ...RegisterOption) er
 			"kit/side-effect":     "read",
 			"kit/idempotent":      "yes",
 			specCommandAnnotation: "true",
-			// spec resolves --format against its adapters and aliases.
-			output.AnnotationOwnFormat: "true",
 		},
 	}
 	cmd.Flags().Bool(versionOnlyFlag, false,
 		"Print the schema version only (capability negotiation)")
+	dialectHelp := "Adapter dialect to emit"
+	if cfg.adapterRegistry != nil {
+		dialectHelp += ": " + strings.Join(cfg.adapterRegistry.Names(), "|")
+	}
+	cmd.Flags().String(dialectFlag, "", dialectHelp+" (default: kit-manifest)")
 	cmd.Flags().Bool(includeDeprecatedFlag, false,
 		"Include deprecated commands in the manifest (default: hidden)")
 
@@ -133,13 +139,11 @@ func RegisterSpecCommand(root *kitcli.Root, _ string, opts ...RegisterOption) er
 // version (always the latest kit emits), walks the
 // cobra tree, applies curation (ErrorPatterns, Workflows,
 // StateIntrospection from RegisterSpecCommand options), resolves
-// the active --format to a registered FormatAdapter, and
+// the active --dialect to a registered FormatAdapter, and
 // dispatches.
 //
-// Resolution prefers adapter names + aliases; legacy kit/output
-// format strings (json, yaml, table, csv, text) fall through to
-// the kit-manifest adapter so existing CI consumers keep working
-// unchanged.
+// --dialect picks the adapter by name or alias; --format (the root's
+// output format) serializes the kit-manifest adapter's output.
 //
 // The version-only short-circuit predates the adapter system and
 // always emits via output.Render — agents using `--version` for
@@ -174,9 +178,17 @@ func runSpec(cmd *cobra.Command, root *kitcli.Root, cfg *registerConfig) error {
 		return renderVersionOnly(cmd, legacyFormat, payload, schemaVersion)
 	}
 
-	adapter, adapterOpts := cfg.resolveAdapter(rawFormat)
+	dialect, _ := cmd.Flags().GetString(dialectFlag)
+	adapter, adapterOpts := cfg.resolveAdapter(dialect)
 	if adapter == nil {
-		return unknownFormatError(rawFormat, cfg)
+		return unknownDialectError(dialect, cfg)
+	}
+	// --format selects how the kit-manifest adapter serializes the
+	// manifest (json, yaml, table, csv, text); the root has already
+	// checked it against the output registry.
+	if rawFormat != "" && adapter.Name() == adapters.KitManifest().Name() {
+		adapterOpts = append(adapterOpts,
+			adapters.WithCustom(adapters.CustomKeyOutputFormat, rawFormat))
 	}
 
 	// Apply per-render options threaded through from the dispatch.
@@ -203,21 +215,14 @@ func runSpec(cmd *cobra.Command, root *kitcli.Root, cfg *registerConfig) error {
 	return adapter.Render(cmd.OutOrStdout(), spec, renderOpts...)
 }
 
-// unknownFormatError produces the "unknown --format <name>" error
-// with the registered adapters listed for discoverability. Mirrors
-// kit/output's --format-help convention so adopters get the same
-// shape of error message regardless of which subcommand they hit.
-func unknownFormatError(format string, cfg *registerConfig) error {
+// unknownDialectError produces the "unknown --dialect <name>" error
+// with the registered adapters listed for discoverability.
+func unknownDialectError(dialect string, cfg *registerConfig) error {
 	if cfg == nil || cfg.adapterRegistry == nil {
-		return fmt.Errorf("unknown --format %q (no adapters registered)", format)
+		return fmt.Errorf("unknown --dialect %q (no adapters registered)", dialect)
 	}
-	names := cfg.adapterRegistry.Names()
-	// Append the legacy kit/output formats so the error message
-	// reflects what `--format` actually accepts (adapters first,
-	// kit/output formats second).
-	all := append([]string(nil), names...)
-	all = append(all, "json", "yaml", "table", "csv", "text")
-	return fmt.Errorf("unknown --format %q (valid: %s)", format, strings.Join(all, ", "))
+	return fmt.Errorf("unknown --dialect %q (valid: %s)", dialect,
+		strings.Join(cfg.adapterRegistry.Names(), ", "))
 }
 
 // renderVersionOnly emits the version-only payload. Plaintext prints

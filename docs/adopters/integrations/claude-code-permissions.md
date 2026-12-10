@@ -36,7 +36,7 @@ CLIs can't inherit policy.
 Kit defines a manifest consumption contract. A harness:
 
 1. Discovers a kit-powered CLI's manifest via
-   `<tool> spec --format kit-manifest`.
+   `<tool> spec --dialect kit-manifest`.
 2. Reads the per-leaf `side_effect` (and, once commands carry it, the
    `network` axis) from each manifest entry.
 3. Resolves the (`side_effect`, `network`) tuple through kit's
@@ -174,8 +174,8 @@ Today:
   (`go/ai/toolspec/spec.go`).
 - `kit toolspec` and `<tool> spec` discovery surfaces emit the same
   manifest shape. The `<tool> manifest` subcommand was retired with
-  schema 1.1; `--format manifest` remains an alias of
-  `--format kit-manifest`.
+  schema 1.1; `--dialect manifest` remains an alias of
+  `--dialect kit-manifest`.
 - The default policy table at `go/ai/toolspec/policy/default.yaml`
   ships embedded; resolve via `policy.Default().Resolve(...)`.
 - `adapters.EnforceMCPRequest()` is the runtime gate.

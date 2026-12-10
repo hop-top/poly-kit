@@ -7,7 +7,7 @@ package cmdsurface_test
 //   - go/transport/cmdsurface, for the LIVE server (buildToolEnvelope,
 //     reached from tools/list on both protocol eras), and
 //   - go/ai/toolspec/adapters, for the STATIC descriptor that
-//     `<tool> spec --format mcp` prints.
+//     `<tool> spec --dialect mcp` prints.
 //
 // They are separate projections by necessity, not by preference:
 // the live one reads a *cobra.Command straight out of the mounted
@@ -17,7 +17,7 @@ package cmdsurface_test
 // toolspec/cli would close an import cycle. What CAN be shared is
 // the shape, and this test is what holds the two to it.
 //
-// A client that reads `<tool> spec --format mcp` and a client that
+// A client that reads `<tool> spec --dialect mcp` and a client that
 // connects to the same tool's MCP server must see the same tool
 // surface. Before this test existed they did not: the static
 // adapter collapsed the whole tree into ONE envelope with an
@@ -205,7 +205,7 @@ func TestStaticLiveParity_SameToolNames(t *testing.T) {
 	static := staticToolSet(t)
 
 	assert.ElementsMatch(t, keysOf(live), keysOf(static),
-		"static `spec --format mcp` and live tools/list advertise the same tools")
+		"static `spec --dialect mcp` and live tools/list advertise the same tools")
 }
 
 // TestStaticLiveParity_SameInputSchemas pins the per-tool schema:

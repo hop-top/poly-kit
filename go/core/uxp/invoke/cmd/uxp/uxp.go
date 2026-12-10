@@ -22,6 +22,7 @@ import (
 	"github.com/spf13/cobra"
 
 	kitcli "hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/output"
 	"hop.top/kit/go/core/uxp"
 	"hop.top/kit/go/core/uxp/invoke"
 	"hop.top/kit/go/core/uxp/invoke/adapters/claude"
@@ -110,7 +111,7 @@ func bindCommon(cmd *cobra.Command, c *commonFlags) {
 	cmd.Flags().StringVar(&c.model, "model", "", "model name (vendor-specific)")
 	cmd.Flags().StringVar(&c.agent, "agent", "", "agent / persona / recipe name (S-5 for goose; S-4 for vibe)")
 	cmd.Flags().StringVar(&c.cwd, "cwd", "", "working directory for the spawned CLI")
-	cmd.Flags().StringVar(&c.format, "format", "", "output format: text|json|stream-json (CLI-specific)")
+	cmd.Flags().StringVar(&c.format, "output-format", "", "target CLI output format: text|json|stream-json (CLI-specific)")
 	cmd.Flags().StringVar(&c.approval, "approval", "", "approval mode: ask|auto-edit|auto-all|plan|never")
 	cmd.Flags().StringVar(&c.sandbox, "sandbox", "", "sandbox tier: read-only|workspace-write|danger-full-access")
 	cmd.Flags().StringSliceVar(&c.files, "file", nil, "file to attach (repeatable)")
@@ -154,7 +155,7 @@ func parseInvocation(c commonFlags, mode invoke.Mode, prompt string) (invoke.Inv
 	case "stream-json":
 		inv.Output = invoke.OutputStreamJSON
 	default:
-		return inv, fmt.Errorf("unknown --format %q (use text|json|stream-json)", c.format)
+		return inv, fmt.Errorf("unknown --output-format %q (use text|json|stream-json)", c.format)
 	}
 
 	switch c.approval {
@@ -286,6 +287,7 @@ func explainCmd() *cobra.Command {
 			"native flags. Useful for understanding what a Build will " +
 			"emit before running it.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			format = output.ExplicitFormat(cmd, "text")
 			a, ok := adapters()[uxp.CLIName(tool)]
 			if !ok {
 				return fmt.Errorf("unknown --tool %q (known: %s)",
@@ -302,7 +304,6 @@ func explainCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&tool, "tool", "", "target CLI (required)")
-	cmd.Flags().StringVar(&format, "format", "text", "output format: text|json")
 	cmd.Flags().StringVar(&option, "option", "", "filter to a specific universal option (e.g. ApprovalAutoEdit)")
 	_ = cmd.MarkFlagRequired("tool")
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectRead)
@@ -323,6 +324,7 @@ func capabilitiesCmd() *cobra.Command {
 			"flag binding plus the per-tool permission and transcript " +
 			"properties. Read-only.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			format = output.ExplicitFormat(cmd, "text")
 			a, ok := adapters()[uxp.CLIName(tool)]
 			if !ok {
 				return fmt.Errorf("unknown --tool %q", tool)
@@ -360,7 +362,6 @@ func capabilitiesCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&tool, "tool", "", "target CLI (required)")
-	cmd.Flags().StringVar(&format, "format", "text", "output format: text|json")
 	_ = cmd.MarkFlagRequired("tool")
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectRead)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyYes)
@@ -379,6 +380,7 @@ func toolsCmd() *cobra.Command {
 			"permission, transcript) for the target agent CLI. Pair " +
 			"with `tools map` to compare two CLIs side-by-side.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			format = output.ExplicitFormat(cmd, "text")
 			a, ok := adapters()[uxp.CLIName(tool)]
 			if !ok {
 				return fmt.Errorf("unknown --tool %q", tool)
@@ -401,7 +403,6 @@ func toolsCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&tool, "tool", "", "target CLI (required)")
-	cmd.Flags().StringVar(&format, "format", "text", "output format: text|json")
 	_ = cmd.MarkFlagRequired("tool")
 	cmd.AddCommand(toolsMapCmd())
 	// `uxp tools` is an intermediate node with both its own RunE and
@@ -422,6 +423,7 @@ func toolsMapCmd() *cobra.Command {
 			"which tools survive a handoff (native|shim on both sides) " +
 			"and which would be lost. Read-only.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			format = output.ExplicitFormat(cmd, "text")
 			adps := adapters()
 			a, ok := adps[uxp.CLIName(from)]
 			if !ok {
@@ -472,7 +474,6 @@ func toolsMapCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&from, "from", "", "source CLI (required)")
 	cmd.Flags().StringVar(&to, "to", "", "target CLI (required)")
-	cmd.Flags().StringVar(&format, "format", "text", "output format: text|json")
 	_ = cmd.MarkFlagRequired("from")
 	_ = cmd.MarkFlagRequired("to")
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectRead)

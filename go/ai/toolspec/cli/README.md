@@ -40,7 +40,7 @@ Verified by `example_test.go` in this directory.
 
 - The manifest `schema_version` is kit-owned: always `toolspec.LatestSchemaVersion`, distinct from the binary semver in `root.Config.Version`. Neither the adopter nor `KIT_TOOLSPEC_SCHEMA` can lower it.
 - `<tool> spec` is tagged `kit/side-effect=read`, `kit/idempotent=yes` and carries `kit/spec-command`; it passes `Root.Validate` and skips the deprecation-warning middleware.
-- Flags: `--version` prints only the schema version; `--include-deprecated` opts deprecated leaves back in (default hidden); `--format` selects an adapter, `--format-help` lists them.
+- Flags: `--version` prints only the schema version; `--include-deprecated` opts deprecated leaves back in (default hidden); `--dialect` selects an adapter (`kit-manifest`, `mcp`, ...); `--format` serializes the kit-manifest output.
 - Reflection is delegated to `cmdreflect`; this package only projects descriptors and applies the manifest inclusion policy.
 - The version string argument of `RegisterSpecCommand`, `EmitManifest` and `BuildManifest` is ignored and deprecated: kit owns the schema version and will remove the parameter in a future release.
 - `RegisterSpecCommand` returns an error only on adapter name or alias collisions; the subcommand still mounts with the adapters that registered.

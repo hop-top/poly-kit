@@ -10,17 +10,22 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"hop.top/cite/handle/generate"
 	"hop.top/cite/scheme"
 	kitcli "hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/output"
 	uricmd "hop.top/kit/go/console/uri"
 )
 
 func runCommand(t *testing.T, cmd *cobra.Command, args ...string) (string, string, error) {
 	t.Helper()
+	if cmd.PersistentFlags().Lookup("format") == nil {
+		output.RegisterFlags(cmd, viper.New())
+	}
 	out := &bytes.Buffer{}
 	errOut := &bytes.Buffer{}
 	cmd.SetOut(out)

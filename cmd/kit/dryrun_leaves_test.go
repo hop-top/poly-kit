@@ -38,7 +38,7 @@ func kitBinaryDryRunCases(sandbox string) map[string]kitDryRunCase {
 	db := filepath.Join(out, "claims.db")
 	return map[string]kitDryRunCase{
 		"kit breaker reset":                {args: []string{"breaker", "reset", "--all", "--yes"}, plan: true},
-		"kit conformance badge":            {args: []string{"conformance", "badge", "--emit-seed", "--output", filepath.Join(out, "b.json")}, plan: true},
+		"kit conformance badge":            {args: []string{"conformance", "badge", "--emit-seed", "--out", filepath.Join(out, "b.json")}, plan: true},
 		"kit conformance grade":            {args: []string{"conformance", "grade", out, "--service", "http://127.0.0.1:1"}, plan: true},
 		"kit conformance harness record":   {coveredBy: "go/console/cli TestKitLeaves_HonorDryRunOrOptOut"},
 		"kit conformance install-hooks":    {coveredBy: "go/console/cli/conformance TestInstallHooks_DryRunDoesNotWrite"},

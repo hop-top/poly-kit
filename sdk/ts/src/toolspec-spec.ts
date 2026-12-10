@@ -9,7 +9,6 @@ import type { EventEmitter } from "events";
 import { Command, Option } from "commander";
 import * as yaml from "js-yaml";
 import { EXIT_CONFLICT, EXIT_GENERIC } from "./output/error.js";
-import { markOwnFormat } from "./output/flags.js";
 import { render as renderOutput, type Format } from "./output.js";
 import {
   annotationsOf,
@@ -74,8 +73,9 @@ function manifestYAML(m: Manifest): string {
  * (Go RegisterSpecCommand). Call once after registering every
  * command.
  *
- * - `--format`: `kit-manifest` (default; aliases `kit`, `manifest`)
- *   and `json` emit Go-identical JSON; `yaml` emits the same document
+ * - `--dialect`: `kit-manifest` (default; aliases `kit`, `manifest`),
+ *   the only adapter this port ships.
+ * - `--format`: `json` (default) emits Go-identical JSON; `yaml` emits the same document
  *   as YAML; `table`/`csv`/`text` emit nothing, as Go does today.
  *   The program's global `--format` is used when it has one,
  *   otherwise spec adds its own.
@@ -113,14 +113,16 @@ export function registerSpecCommand(
     )
     .option("--version", "Print the schema version only (capability negotiation)")
     .option(
+      "--dialect <dialect>",
+      "Adapter dialect to emit: kit-manifest|mcp (default: kit-manifest)",
+    )
+    .option(
       "--include-deprecated",
       "Include deprecated commands in the manifest (default: hidden)",
     );
   if (!program.options.some((o) => o.long === "--format")) {
     spec.option("--format <format>", "Output format");
   }
-  // spec resolves --format against its own adapters and aliases.
-  markOwnFormat(spec);
   (spec as Annotated).annotations = {
     "kit/side-effect": "read",
     "kit/idempotent": "yes",
@@ -145,7 +147,7 @@ export function registerSpecCommand(
   spec.action(function (this: Command) {
     const out = (s: string): void => this.configureOutput().writeOut!(s);
     const resolved = LATEST_SCHEMA_VERSION;
-    const local = this.opts<{ version?: boolean; includeDeprecated?: boolean }>();
+    const local = this.opts<{ version?: boolean; includeDeprecated?: boolean; dialect?: string }>();
     const [given, changed] = formatFlag(this);
     const format = changed ? given : "";
 
@@ -161,17 +163,24 @@ export function registerSpecCommand(
       return;
     }
 
+    const dialect = local.dialect ?? "";
+    if (dialect !== "" && dialect !== KIT_MANIFEST && !KIT_MANIFEST_ALIASES.includes(dialect)) {
+      this.error(`unknown --dialect ${JSON.stringify(dialect)} (valid: ${KIT_MANIFEST})`, {
+        exitCode: EXIT_GENERIC,
+        code: "kit.spec.unknownDialect",
+      });
+    }
+
     let outputFormat: string;
-    if (format === "" || format === KIT_MANIFEST || KIT_MANIFEST_ALIASES.includes(format)) {
+    if (format === "") {
       outputFormat = "json";
     } else if (LEGACY_FORMATS.includes(format)) {
       outputFormat = format;
     } else {
-      const valid = [KIT_MANIFEST, ...LEGACY_FORMATS].join(", ");
-      this.error(`unknown --format ${JSON.stringify(format)} (valid: ${valid})`, {
-        exitCode: EXIT_GENERIC,
-        code: "kit.spec.unknownFormat",
-      });
+      this.error(
+        `unknown output format ${JSON.stringify(format)} (valid: ${LEGACY_FORMATS.join(", ")})`,
+        { exitCode: 2, code: "kit.spec.unknownFormat" },
+      );
     }
 
     const manifest = buildManifest(program, resolved, {

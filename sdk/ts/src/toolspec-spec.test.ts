@@ -67,7 +67,7 @@ describe("registerSpecCommand cross-language fixture", () => {
     ["toolspec-spec.default.json", ["spec"]],
     [
       "toolspec-spec.include-deprecated.json",
-      ["spec", "--format", "kit-manifest", "--include-deprecated"],
+      ["spec", "--dialect", "kit-manifest", "--include-deprecated"],
     ],
     ["toolspec-spec.version.json", ["spec", "--version"]],
     ["toolspec-spec.coverage.json", ["spec", "coverage", "--format", "json"]],
@@ -83,7 +83,7 @@ describe("registerSpecCommand cross-language fixture", () => {
 describe("registerSpecCommand formats", () => {
   it("accepts the manifest and kit aliases with the same bytes", async () => {
     for (const f of ["manifest", "kit"]) {
-      const r = await run(specProgram(), ["spec", "--format", f]);
+      const r = await run(specProgram(), ["spec", "--dialect", f]);
       expect(r.out).toBe(golden("toolspec-spec.json"));
     }
   });
@@ -122,29 +122,34 @@ describe("registerSpecCommand formats", () => {
     }
   });
 
-  it("rejects an unknown format listing the valid names", async () => {
-    const r = await run(specProgram(), ["spec", "--format", "bogus"]);
+  it("rejects an unknown dialect listing the valid names", async () => {
+    const r = await run(specProgram(), ["spec", "--dialect", "bogus"]);
     expect(r.exitCode).toBe(1);
+    expect(r.err).toContain('unknown --dialect "bogus" (valid: kit-manifest)');
+  });
+
+  it("rejects an unknown format as a usage error naming the valid formats", async () => {
+    const r = await run(specProgram(), ["spec", "--format", "bogus"]);
+    expect(r.exitCode).toBe(2);
     expect(r.err).toContain(
-      'unknown --format "bogus" (valid: kit-manifest, json, yaml, table, csv, text)',
+      'unknown output format "bogus" (valid: json, yaml, table, csv, text)',
     );
   });
 
-  it("accepts adapter formats under a kit root and reports an unknown one once", async () => {
+  it("under a kit root: dialect aliases work and an unknown format errors once", async () => {
     const mk = (): Command => {
       const { program } = createCLI({ name: "kitspec", version: "1.0.0", description: "t" });
       registerSpecCommand(program, "1.0", {});
       return program;
     };
-    for (const f of ["kit-manifest", "kit", "manifest", "json"]) {
-      const r = await run(mk(), ["spec", "--format", f]);
-      expect(r.exitCode, `${f}: ${r.err}`).toBeUndefined();
+    for (const d of ["kit-manifest", "kit", "manifest"]) {
+      const r = await run(mk(), ["spec", "--dialect", d]);
+      expect(r.exitCode, `${d}: ${r.err}`).toBeUndefined();
       expect(r.out).not.toBe("");
     }
     const bad = await run(mk(), ["spec", "--format", "bogus"]);
-    expect(bad.exitCode).toBe(1);
-    expect(bad.err.match(/unknown --format "bogus"/g)).toHaveLength(1);
-    expect(bad.err).not.toContain("unknown output format");
+    expect(bad.exitCode).toBe(2);
+    expect(bad.err.match(/unknown output format "bogus"/g)).toHaveLength(1);
   });
 
   it("adds a local --format when the program has none", async () => {

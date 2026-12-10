@@ -229,6 +229,11 @@
       "idempotent": "yes",
       "flags": [
         {
+          "name": "dialect",
+          "type": "string",
+          "description": "Adapter dialect to emit: kit-manifest|mcp (default: kit-manifest)"
+        },
+        {
           "name": "help",
           "short": "h",
           "type": "bool",

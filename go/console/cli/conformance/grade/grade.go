@@ -29,10 +29,9 @@ import (
 // verify-no-leak / verify-stories).
 func Cmd() *cobra.Command {
 	var f gradeFlags
-	// Leaf-local viper so output.RegisterFlags binds against a viper
-	// independent of any Root the leaf is mounted under. Tests that
-	// drive Cmd() in isolation get a fully-wired --format/--output set
-	// without needing a fake Root.
+	// Leaf-local viper carrying the human/CI default format. The
+	// --format/--output suite comes from the root's globals; tests that
+	// drive Cmd() in isolation register it on a parent.
 	v := viper.New()
 	cmd := &cobra.Command{
 		Use:   "grade <cassette-dir>",
@@ -85,7 +84,6 @@ is convenience.`,
 	cmd.Flags().BoolVar(&f.statusCheck, "status-check", false, "post a GitHub Checks API status (requires GITHUB_TOKEN)")
 	cmd.Flags().DurationVar(&f.timeout, "timeout", 5*time.Minute, "total per-Grade ctx budget")
 	cmd.Flags().IntVar(&f.retries, "retries", 3, "max retry attempts on transient svc errors")
-	output.RegisterFlags(cmd, v)
 	cmd.Flags().Int64Var(&f.maxCassette, "max-cassette-size", client.DefaultMaxCassetteSize, "max packed cassette bytes")
 
 	// Full annotation surface: declare side-effect (network),

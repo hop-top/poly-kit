@@ -42,8 +42,9 @@ func Group() *cobra.Command {
 // Cmd returns the "record" cobra leaf.
 func Cmd() *cobra.Command {
 	var f recordFlags
-	// Leaf-local viper so output.RegisterFlags binds independently of
-	// any Root the leaf is mounted under (mirrors the grade leaf).
+	// Leaf-local viper carrying the human/CI default format; the
+	// --format/--output suite comes from the root's globals (mirrors
+	// the grade leaf).
 	v := viper.New()
 	cmd := &cobra.Command{
 		Use:   "record",
@@ -113,7 +114,6 @@ Exit codes:
 	cmd.Flags().StringVar(&f.binaryVersion, "binary-version", "", "binary version stamp for the manifest (git SHA, semver)")
 	cmd.Flags().DurationVar(&f.stepTimeout, "step-timeout", 2*time.Minute, "per-step subprocess time budget")
 	cmd.Flags().BoolVar(&f.force, "force", false, "replace an existing recording at --out (must contain manifest.yaml)")
-	output.RegisterFlags(cmd, v)
 
 	// Full annotation surface: recording writes the out dir and runs
 	// the target binary, whose own effects are scenario-defined; a

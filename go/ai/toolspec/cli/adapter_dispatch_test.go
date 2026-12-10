@@ -76,7 +76,7 @@ func TestAdapterDispatch_FormatAliasesKitManifest(t *testing.T) {
 		t.Run(alias, func(t *testing.T) {
 			r := fixtureRoot(t)
 			addLeaf(r.Cmd, "list", "list", kitcli.SideEffectRead, kitcli.IdempotencyYes)
-			stdout, stderr, err := runSpecWithOpts(t, r, nil, "--format", alias)
+			stdout, stderr, err := runSpecWithOpts(t, r, nil, "--dialect", alias)
 			require.NoError(t, err, "stderr=%q", stderr)
 
 			var got map[string]any
@@ -91,7 +91,7 @@ func TestAdapterDispatch_FormatAliasesMCP(t *testing.T) {
 		t.Run(alias, func(t *testing.T) {
 			r := fixtureRoot(t)
 			addLeaf(r.Cmd, "list", "list", kitcli.SideEffectRead, kitcli.IdempotencyYes)
-			stdout, stderr, err := runSpecWithOpts(t, r, nil, "--format", alias)
+			stdout, stderr, err := runSpecWithOpts(t, r, nil, "--dialect", alias)
 			require.NoError(t, err, "stderr=%q", stderr)
 
 			var got map[string]any
@@ -140,7 +140,7 @@ func TestAdapterDispatch_UnknownFormatErrors(t *testing.T) {
 	r := fixtureRoot(t)
 	addLeaf(r.Cmd, "list", "list", kitcli.SideEffectRead, kitcli.IdempotencyYes)
 
-	_, stderr, err := runSpecWithOpts(t, r, nil, "--format", "definitely-not-a-format")
+	_, stderr, err := runSpecWithOpts(t, r, nil, "--dialect", "definitely-not-a-format")
 	require.Error(t, err)
 	// Error message lists registered adapters and legacy formats.
 	combined := stderr + err.Error()
@@ -158,7 +158,7 @@ func TestAdapterDispatch_WithoutMCP(t *testing.T) {
 	opts := []speccli.RegisterOption{
 		speccli.WithoutAdapter("mcp"),
 	}
-	_, _, err := runSpecWithOpts(t, r, opts, "--format", "mcp")
+	_, _, err := runSpecWithOpts(t, r, opts, "--dialect", "mcp")
 	require.Error(t, err, "mcp adapter excluded; should error")
 }
 

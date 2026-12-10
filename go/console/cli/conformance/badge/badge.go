@@ -69,14 +69,14 @@ tier is one of "must" | "should" | "may"; status is one of
 		Args: cobra.NoArgs,
 		Example: `  kit conformance badge --emit-seed
   kit conformance badge --matrix=docs/12-factor-matrix.json
-  kit conformance badge --matrix=matrix.json --output=public/badge.json`,
+  kit conformance badge --matrix=matrix.json --out=public/badge.json`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return run(cmd, f)
 		},
 	}
 	cmd.Flags().StringVar(&f.matrix, "matrix", "", "path to per-factor matrix JSON")
 	cmd.Flags().BoolVar(&f.emitSeed, "emit-seed", false, "write an ungradable seed (skips --matrix)")
-	cmd.Flags().StringVarP(&f.output, "output", "o", ".12fc.json", "output path for the shields endpoint JSON")
+	cmd.Flags().StringVar(&f.output, "out", ".12fc.json", "output path for the shields endpoint JSON")
 
 	cli.SetSideEffect(cmd, cli.SideEffectWriteLocal)
 	cli.SetIdempotency(cmd, cli.IdempotencyYes)

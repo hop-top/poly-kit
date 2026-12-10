@@ -3,7 +3,10 @@ package uri_test
 import (
 	"testing"
 
+	"github.com/spf13/viper"
+
 	"hop.top/kit/go/conformance/harness"
+	"hop.top/kit/go/console/output"
 	uricmd "hop.top/kit/go/console/uri"
 )
 
@@ -22,7 +25,9 @@ func TestCommand_JSONOutputMatchesDeclaredSchema(t *testing.T) {
 	}
 	for name, args := range cases {
 		t.Run(name, func(t *testing.T) {
-			harness.AssertJSONSchema(t, uricmd.Command(testConfig()), harness.Args(args...))
+			cmd := uricmd.Command(testConfig())
+			output.RegisterFlags(cmd, viper.New())
+			harness.AssertJSONSchema(t, cmd, harness.Args(args...))
 		})
 	}
 }

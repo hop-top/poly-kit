@@ -26,8 +26,8 @@
 // Each adapter declares Aliases() — a list of name strings that
 // also resolve to it. The mcp adapter aliases "prompt" so tools
 // migrating from tlc's prior `tlc prompt` UX can offer
-// `tlc spec --format prompt` and have it land on the mcp adapter
-// transparently. New adopters write `--format mcp` directly.
+// `tlc spec --dialect prompt` and have it land on the mcp adapter
+// transparently. New adopters write `--dialect mcp` directly.
 //
 // An alias selects an ADAPTER, not an output shape. A consumer that
 // needs mcp's pre-per-leaf "action" enum bytes asks for them by

@@ -32,17 +32,11 @@ pub type ConfigResolver = Arc<dyn Fn(&Path) -> Vec<ResolvedPath> + Send + Sync>;
 
 const NO_CONFIG: &str = "no config file found in resolution chain";
 
-/// The `config` parent with `path` and `paths`, and a persistent
-/// `--format text|json|yaml` of its own (default text).
+/// The `config` parent with `path` and `paths`. They honor the root's
+/// global `--format` (text, json or yaml; default text).
 pub fn config_command(tool: &str, resolver: ConfigResolver) -> CommandSpec {
     CommandSpec::new("config")
         .about(format!("Inspect {tool} configuration"))
-        .flag(
-            FlagSpec::string("format")
-                .help("Output format: text|json|yaml")
-                .default_value("text")
-                .persistent(),
-        )
         .subcommand(path_command(tool, resolver.clone()))
         .subcommand(paths_command(tool, resolver))
 }

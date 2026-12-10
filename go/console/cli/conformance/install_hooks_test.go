@@ -10,6 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/viper"
+	"hop.top/kit/go/console/output"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -22,6 +25,7 @@ import (
 func runInstall(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	cmd := conformance.Cmd()
+	output.RegisterFlags(cmd, viper.New())
 	buf := &bytes.Buffer{}
 	cmd.SetOut(buf)
 	cmd.SetErr(buf)

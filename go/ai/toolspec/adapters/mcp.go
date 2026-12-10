@@ -41,7 +41,7 @@
 // says so in its description.
 //
 // Rendering the same shape both statically and live is the point:
-// a client that reads `<tool> spec --format mcp` and a client that
+// a client that reads `<tool> spec --dialect mcp` and a client that
 // connects to the same tool's MCP server see the same tool surface.
 // The two projections live in different packages (transport cannot
 // depend on toolspec, nor the reverse) but are pinned to each other
@@ -54,7 +54,7 @@
 // enum and every flag a sibling property. That shape is still
 // reachable — set CustomKeyMCPShape to MCPShapeActionEnum — for
 // consumers built against it, including tools that publish
-// `<tool> spec --format prompt` via the "prompt" alias, which
+// `<tool> spec --dialect prompt` via the "prompt" alias, which
 // tlc's earlier `tlc prompt` UX established.
 //
 // It is not the default because the enum shape cannot express a

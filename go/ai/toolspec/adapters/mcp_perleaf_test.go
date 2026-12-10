@@ -3,7 +3,7 @@ package adapters
 // Per-leaf MCP shape — the adapter's default rendering.
 //
 // mcp_test.go covers the opt-in action-enum back-compat path; this
-// file covers the shape `<tool> spec --format mcp` emits when nobody
+// file covers the shape `<tool> spec --dialect mcp` emits when nobody
 // asks for anything special, which is the one that has to agree with
 // the live MCP server. Cross-package agreement with that server is
 // asserted in go/transport/cmdsurface's static/live parity test; the

@@ -5,11 +5,15 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/spf13/viper"
+	"hop.top/kit/go/console/output"
 )
 
 func runRoot(t *testing.T, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
 	cmd := Cmd()
+	output.RegisterFlags(cmd, viper.New())
 	var so, se bytes.Buffer
 	cmd.SetOut(&so)
 	cmd.SetErr(&se)

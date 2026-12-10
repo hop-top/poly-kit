@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/spf13/viper"
+
 	"hop.top/kit/go/console/cli/conformance/grade"
 	"hop.top/kit/go/console/output"
 )
@@ -12,6 +14,7 @@ import (
 // network call; the error is a structured *output.Error.
 func ExampleCmd() {
 	cmd := grade.Cmd()
+	output.RegisterFlags(cmd, viper.New())
 	cmd.SilenceUsage = true
 	cmd.SilenceErrors = true
 	cmd.SetArgs([]string{"./cassette", "--tier", "9"})

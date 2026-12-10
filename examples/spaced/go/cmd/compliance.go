@@ -6,6 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"hop.top/kit/go/console/output"
 	"hop.top/kit/go/core/compliance"
 )
 
@@ -13,7 +14,6 @@ import (
 func ComplianceCmd() *cobra.Command {
 	var (
 		staticOnly bool
-		format     string
 		specPath   string
 	)
 
@@ -21,6 +21,7 @@ func ComplianceCmd() *cobra.Command {
 		Use:   "compliance",
 		Short: "Run 12-factor AI CLI compliance checks",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			format := output.ExplicitFormat(cmd, "text")
 			if specPath == "" {
 				specPath = os.Getenv("SPACED_TOOLSPEC_PATH")
 			}
@@ -48,8 +49,6 @@ func ComplianceCmd() *cobra.Command {
 
 	cmd.Flags().BoolVar(&staticOnly, "static", false,
 		"Run static checks only (no binary execution)")
-	cmd.Flags().StringVar(&format, "format", "text",
-		"Output format (text, json)")
 	cmd.Flags().StringVar(&specPath, "spec", "",
 		"Path to toolspec YAML (default: auto-detected)")
 	return cmd

@@ -21,7 +21,7 @@ The second argument is deprecated and ignored: kit owns the schema
 version and will remove the parameter in a future release. Pass any
 string.
 
-Your binary now serves `<your-tool> spec --format kit-manifest`
+Your binary now serves `<your-tool> spec --dialect kit-manifest`
 and harnesses can consume it. That's the whole adoption.
 
 TypeScript (commander) CLIs call
@@ -39,7 +39,7 @@ Both emit the same manifest shape.
 The default. `cli.RegisterSpecCommand` adds it.
 
 ```sh
-$ mytool spec --format kit-manifest | head
+$ mytool spec --dialect kit-manifest | head
 {
   "tool": "mytool",
   "version": "1.0.0",
@@ -51,8 +51,8 @@ $ mytool spec --format kit-manifest | head
 ### No `<tool> manifest` subcommand
 
 The `<tool> manifest` subcommand was retired with schema 1.1. Serve
-the manifest from `<tool> spec`; `--format manifest` is accepted as
-an alias of `--format kit-manifest`.
+the manifest from `<tool> spec`; `--dialect manifest` is accepted as
+an alias of `--dialect kit-manifest`.
 
 ### `kit toolspec` (kit binary only)
 
@@ -192,7 +192,7 @@ Run your tool's `spec` command and pipe through the kit policy
 inspector:
 
 ```sh
-$ mytool spec --format kit-manifest > /tmp/manifest.json
+$ mytool spec --dialect kit-manifest > /tmp/manifest.json
 $ kit toolspec policy
 # (printed table reflects the default policy that will gate every
 #  command in your manifest)

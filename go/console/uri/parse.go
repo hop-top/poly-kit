@@ -2,6 +2,7 @@ package uri
 
 import (
 	"github.com/spf13/cobra"
+	"hop.top/kit/go/console/output"
 
 	"hop.top/cite/scheme"
 )
@@ -14,6 +15,7 @@ func parseCmd(cfg Config) *cobra.Command {
 		Long:  "Parse a custom URI into scheme, namespace, id, query, fragment, original, and action fields.",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			flags.Format = output.ExplicitFormat(cmd, formatTable)
 			policy, err := resolvePolicy(cfg.Policy, flags.PolicyFile)
 			if err != nil {
 				return err
@@ -39,6 +41,7 @@ func resolveCmd(cfg Config) *cobra.Command {
 		Long:  "Parse a custom URI and resolve its action query to a command plan without executing it.",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			flags.Format = output.ExplicitFormat(cmd, formatTable)
 			policy, err := resolvePolicy(cfg.Policy, flags.PolicyFile)
 			if err != nil {
 				return err
@@ -64,7 +67,6 @@ func installParseFlags(cmd *cobra.Command, f *parseFlags) {
 	cmd.Flags().StringVar(&f.PolicyFile, "policy", "", "Path to URI policy JSON/YAML file")
 	cmd.Flags().BoolVar(&f.Strict, "strict", false, "Disable fuzzy vanity alias matching")
 	cmd.Flags().BoolVar(&f.JSONAmbiguity, "json-ambiguity", false, "Return ambiguous fuzzy vanity matches as JSON in the error message")
-	cmd.Flags().StringVar(&f.Format, "format", formatTable, "Output format: table|json|yaml")
 }
 
 func parseOptions(f parseFlags) []scheme.ParseOption {

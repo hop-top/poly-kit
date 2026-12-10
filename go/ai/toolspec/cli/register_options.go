@@ -125,14 +125,10 @@ func (cfg *registerConfig) buildAdapterRegistry() error {
 }
 
 // resolveAdapter returns the adapter to dispatch to for the given
-// raw format string. Resolution order:
+// raw dialect string. Resolution order:
 //  1. Empty string → cfg.defaultFormat if set, else registry default.
 //  2. Direct name/alias match → that adapter.
-//  3. Known kit/output format string (json, yaml, table, csv, text)
-//     → kit-manifest adapter with the format threaded as a custom
-//     key so the legacy `<tool> spec --format json` workflow keeps
-//     working.
-//  4. No match → nil. Caller produces the "unknown format" error
+//  3. No match → nil. Caller produces the "unknown dialect" error
 //     message with the registered list.
 func (cfg *registerConfig) resolveAdapter(format string) (adapters.FormatAdapter, []adapters.RenderOption) {
 	r := cfg.adapterRegistry
@@ -149,18 +145,6 @@ func (cfg *registerConfig) resolveAdapter(format string) (adapters.FormatAdapter
 	}
 	if a := r.Lookup(format); a != nil {
 		return a, nil
-	}
-	// Back-compat: kit/output format strings dispatch to
-	// kit-manifest with the format threaded through as a custom
-	// option. This preserves `<tool> spec --format json/yaml/table`
-	// for every CI consumer that pre-dates the adapter system.
-	switch format {
-	case "json", "yaml", "table", "csv", "text":
-		if a := r.Lookup(adapters.KitManifest().Name()); a != nil {
-			return a, []adapters.RenderOption{
-				adapters.WithCustom(adapters.CustomKeyOutputFormat, format),
-			}
-		}
 	}
 	return nil, nil
 }

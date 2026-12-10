@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/spf13/viper"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -93,6 +95,7 @@ func fixture(t *testing.T) (string, string, string) {
 func runLeaf(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	cmd := record.Cmd()
+	output.RegisterFlags(cmd, viper.New())
 	buf := &bytes.Buffer{}
 	cmd.SetOut(buf)
 	cmd.SetErr(buf)
@@ -323,6 +326,7 @@ func TestRecord_HumanReportRenders(t *testing.T) {
 
 func TestCmd_Annotations(t *testing.T) {
 	cmd := record.Cmd()
+	output.RegisterFlags(cmd, viper.New())
 	se, ok := cli.GetSideEffect(cmd)
 	require.True(t, ok, "record leaf must declare kit/side-effect")
 	assert.Equal(t, cli.SideEffectWrite, se)

@@ -43,10 +43,10 @@ func runLeaf(t *testing.T, dir string, args ...string) (badgeJSON []byte, stdout
 	if err := cmd.ExecuteContext(t.Context()); err != nil {
 		t.Fatalf("leaf execute: %v\nstdout: %s", err, out.String())
 	}
-	// Determine output path: --output flag, default .12fc.json.
+	// Determine output path: --out flag, default .12fc.json.
 	outPath := filepath.Join(dir, ".12fc.json")
 	for i, a := range args {
-		if (a == "-o" || a == "--output") && i+1 < len(args) {
+		if a == "--out" && i+1 < len(args) {
 			outPath = args[i+1]
 			if !filepath.IsAbs(outPath) {
 				outPath = filepath.Join(dir, outPath)
@@ -109,7 +109,7 @@ func TestLeaf_RespectsOutputFlag(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(custom), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	runLeaf(t, dir, "--emit-seed", "-o", custom)
+	runLeaf(t, dir, "--emit-seed", "--out", custom)
 	if _, err := os.Stat(custom); err != nil {
 		t.Fatalf("custom output not written: %v", err)
 	}

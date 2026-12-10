@@ -24,19 +24,19 @@ Two discovery surfaces, in priority order:
 
 | Surface                                | When to use                                                               |
 |----------------------------------------|---------------------------------------------------------------------------|
-| `<tool> spec --format kit-manifest`    | Default. Every kit-powered CLI gains this via `cli.RegisterSpecCommand`.  |
+| `<tool> spec --dialect kit-manifest`    | Default. Every kit-powered CLI gains this via `cli.RegisterSpecCommand`.  |
 | `kit toolspec`                         | Bootstrap manifest for the kit binary itself; protocol-discovery anchor.  |
 
-Both emit `toolspec.Manifest` JSON; `--format manifest` is an alias
-of `--format kit-manifest`. The output is
+Both emit `toolspec.Manifest` JSON; `--dialect manifest` is an alias
+of `--dialect kit-manifest`. The output is
 self-describing — the top-level `schema_version` field is your
 single source of truth for breaking changes.
 
 ```sh
-$ tlc spec --format kit-manifest | jq '.schema_version'
+$ tlc spec --dialect kit-manifest | jq '.schema_version'
 "1.0"
 
-$ tlc spec --format kit-manifest | jq '.commands[0]'
+$ tlc spec --dialect kit-manifest | jq '.commands[0]'
 {
   "path": ["tlc", "task", "list"],
   "short": "List tasks",
