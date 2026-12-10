@@ -115,7 +115,7 @@ func validateFormat(f string) error {
 	case formatText, formatJSON, formatYAML:
 		return nil
 	default:
-		return fmt.Errorf("unknown --format %q (want text|json|yaml)", f)
+		return output.UsageError(fmt.Sprintf("unknown output format %q (valid: text, json, yaml)", f))
 	}
 }
 

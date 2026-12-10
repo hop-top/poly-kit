@@ -87,6 +87,8 @@ func RegisterSpecCommand(root *kitcli.Root, _ string, opts ...RegisterOption) er
 			"kit/side-effect":     "read",
 			"kit/idempotent":      "yes",
 			specCommandAnnotation: "true",
+			// spec resolves --format against its adapters and aliases.
+			output.AnnotationOwnFormat: "true",
 		},
 	}
 	cmd.Flags().Bool(versionOnlyFlag, false,

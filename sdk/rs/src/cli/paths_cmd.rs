@@ -56,8 +56,8 @@ fn format_of(inv: &Invocation) -> Result<String, CliError> {
         .unwrap_or_else(|| "text".into());
     match f.as_str() {
         "text" | "json" | "yaml" => Ok(f),
-        other => Err(CliError::generic(format!(
-            "unknown --format {other:?} (want text|json|yaml)"
+        other => Err(CliError::usage(format!(
+            "unknown output format {other:?} (valid: text, json, yaml)"
         ))),
     }
 }
