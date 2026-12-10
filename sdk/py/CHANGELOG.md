@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0-alpha.13](https://github.com/hop-top/poly-kit/compare/kit-py/v0.5.0-alpha.12...kit-py/v0.5.0-alpha.13) (2026-12-10)
+
+
+### Features
+
+* **skills:** map installed kit version to its release tag ([b87eb20](https://github.com/hop-top/poly-kit/commit/b87eb20630234aeec17b2a4ac0dfb1fa47f2a048))
+
+
+### Bug Fixes
+
+* **cli:** refuse unregistered --format value as usage error ([ac32848](https://github.com/hop-top/poly-kit/commit/ac328480d4ea06327b485d3d6809545b440ec6e2))
+
 ## [0.5.0-alpha.12](https://github.com/hop-top/poly-kit/compare/kit-py/v0.5.0-alpha.11...kit-py/v0.5.0-alpha.12) (2026-12-01)
 
 The hop-top team is happy to announce Kit's Python SDK 0.5.0-alpha.12. This release includes new features and bug fixes.
