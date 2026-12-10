@@ -6,6 +6,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.5.0-alpha.17](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.16...kit-ts/v0.5.0-alpha.17) (2026-12-10)
 
+The hop-top team is happy to announce Kit's TS SDK 0.5.0-alpha.17. This release includes miscellaneous improvements.
+
 
 ### ⚠ BREAKING CHANGES
 
@@ -14,6 +16,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Refactored
 
 * **ts:** remove ignored schemaVersion parameter ([4a673c1](https://github.com/hop-top/poly-kit/commit/4a673c18ba16f9c332daa5dc40d38e8dff131435))
+
+Full diff: [kit-ts/v0.5.0-alpha.16...kit-ts/v0.5.0-alpha.17](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.16...kit-ts/v0.5.0-alpha.17)
 
 ## [0.5.0-alpha.16](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.15...kit-ts/v0.5.0-alpha.16) (2026-12-10)
 
