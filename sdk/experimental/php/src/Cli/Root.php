@@ -12,6 +12,7 @@ use HopTop\Kit\Cli\Delegation\Leaf;
 use HopTop\Kit\Cli\Delegation\Policy;
 use HopTop\Kit\Cli\Delegation\PromptSource;
 use HopTop\Kit\Output\CliError;
+use HopTop\Kit\Output\Registry;
 
 /**
  * A kit-owned CLI root: a command tree, the persistent delegation flags and
@@ -71,6 +72,7 @@ final class Root
         $format = '';
         try {
             $p = $this->parse($args, $format);
+            self::checkFormat($format);
             $leaf = new Leaf($this->program, $p['path'], $p['spec']->annotations, $format, $p['token']);
             $inv = static fn (bool $dry): mixed => null === $p['spec']->handler ? 0 : ($p['spec']->handler)(
                 new Invocation($p['path'], $p['flags'], $p['args'], $out, $err, $dry),
@@ -189,6 +191,26 @@ final class Root
             'token' => $token,
             'globals' => new Globals($confirm, (int) $maxOps, (string) $g['policy'], (bool) $g['dry-run']),
         ];
+    }
+
+    /**
+     * Refuses a `--format` value no formatter is registered for, so it cannot
+     * fall back silently to the default rendering.
+     *
+     * @throws GateRefusal
+     */
+    private static function checkFormat(string $format): void
+    {
+        $registry = Registry::default();
+        if ('' === $format || null !== $registry->lookup($format)) {
+            return;
+        }
+
+        throw self::usage(\sprintf(
+            'unknown output format %s (valid: %s)',
+            json_encode($format, JSON_UNESCAPED_SLASHES),
+            implode(', ', $registry->keys()),
+        ));
     }
 
     private static function usage(string $msg): GateRefusal

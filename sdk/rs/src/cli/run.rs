@@ -387,6 +387,7 @@ impl Root {
         if self.config.is_none() {
             return handler(inv, out, err);
         }
+        self.check_format(inv)?;
         let annotations = self.annotations_of(&inv.path);
         let leaf = Leaf {
             full_path: format!("{} {}", self.cmd.get_name(), inv.path)
@@ -415,6 +416,28 @@ impl Root {
             }
             handler(inv, out, err)
         })
+    }
+
+    /// Refuses a `--format` value no formatter is registered for, as a
+    /// usage error listing the valid ones, so an unknown value cannot
+    /// fall back silently to the default rendering.
+    #[allow(clippy::result_large_err)]
+    fn check_format(&self, inv: &Invocation) -> Result<(), CliError> {
+        let Some(cfg) = &self.config else {
+            return Ok(());
+        };
+        let format = inv.globals.format.as_str();
+        if cfg.disable.format || format.is_empty() {
+            return Ok(());
+        }
+        let registry = crate::output::default_registry();
+        if registry.lookup(format).is_some() {
+            return Ok(());
+        }
+        Err(CliError::usage(format!(
+            "unknown output format {format:?} (valid: {})",
+            registry.keys().join(", ")
+        )))
     }
 
     /// Applies `-C/--chdir` for the duration of the run: the target is

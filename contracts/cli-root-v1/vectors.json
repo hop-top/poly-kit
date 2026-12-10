@@ -1848,7 +1848,7 @@
    ]
   },
   {
-   "name": "config path rejects an unknown format",
+   "name": "config path refuses an unregistered format as usage",
    "tree": "cfgcmd",
    "args": [
     "config",
@@ -1856,9 +1856,25 @@
     "--format",
     "xml"
    ],
-   "exit": 1,
+   "exit": 2,
    "stderr_contains": [
-    "unknown --format \"xml\" (want text|json|yaml)"
+    "unknown output format \"xml\" (valid: "
+   ]
+  },
+  {
+   "name": "unknown format on a leaf is a usage error",
+   "tree": "ops",
+   "args": [
+    "ls",
+    "--format",
+    "xml"
+   ],
+   "exit": 2,
+   "stderr_contains": [
+    "unknown output format \"xml\" (valid: ",
+    "csv",
+    "json",
+    "yaml"
    ]
   }
  ]
