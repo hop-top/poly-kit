@@ -49,7 +49,7 @@ func addLeaf(parent *cobra.Command, name, short string, se kitcli.SideEffect, id
 // dispatch error.
 func runSpec(t *testing.T, r *kitcli.Root, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
-	require.NoError(t, speccli.RegisterSpecCommand(r, "1.0"))
+	require.NoError(t, speccli.RegisterSpecCommand(r))
 
 	var outBuf, errBuf bytes.Buffer
 	r.Cmd.SetOut(&outBuf)

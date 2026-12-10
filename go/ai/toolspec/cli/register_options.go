@@ -245,7 +245,7 @@ func (cfg *registerConfig) curatedToolSpec(spec *toolspec.ToolSpec) *toolspec.To
 //
 // Example:
 //
-//	cli.RegisterSpecCommand(root, "1.0",
+//	cli.RegisterSpecCommand(root,
 //	    cli.WithFormatAdapter(myCorpAdapter()),
 //	    cli.WithFormatAdapter(openapi.Adapter()),
 //	)
@@ -274,10 +274,10 @@ func WithFormatAdapter(a adapters.FormatAdapter) RegisterOption {
 // Examples:
 //
 //	// Tool publishes only kit-manifest, no MCP:
-//	cli.RegisterSpecCommand(root, "1.0", cli.WithoutAdapter("mcp"))
+//	cli.RegisterSpecCommand(root, cli.WithoutAdapter("mcp"))
 //
 //	// Tool publishes only MCP, no kit-manifest:
-//	cli.RegisterSpecCommand(root, "1.0", cli.WithoutAdapter("kit-manifest"))
+//	cli.RegisterSpecCommand(root, cli.WithoutAdapter("kit-manifest"))
 //
 // Excluding both leaves no adapters; `<tool> spec --format <any>`
 // then errors with the registered-formats list (which is empty).
@@ -302,7 +302,7 @@ func WithoutAdapter(name string) RegisterOption {
 // Example:
 //
 //	// Tool whose primary consumer is MCP:
-//	cli.RegisterSpecCommand(root, "1.0", cli.WithDefaultFormat("mcp"))
+//	cli.RegisterSpecCommand(root, cli.WithDefaultFormat("mcp"))
 //
 // name must match a registered adapter's Name() or Aliases();
 // unknown names silently fall through to the registry default at

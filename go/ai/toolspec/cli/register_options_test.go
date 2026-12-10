@@ -191,7 +191,7 @@ func TestCuratedToolSpec_NoCurationLeavesEmpty(t *testing.T) {
 
 // Note: Backward-compat of RegisterSpecCommand's variadic signature
 // is exercised by every existing test in spec_command_test.go that
-// calls `speccli.RegisterSpecCommand(r, "1.0")` without options —
+// calls `speccli.RegisterSpecCommand(r)` without options —
 // they must keep passing under the new signature, which they do (the
 // variadic gracefully accepts zero options). A dedicated
 // "with curation options registered without panic" test would

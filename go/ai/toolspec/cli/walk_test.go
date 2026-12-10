@@ -553,7 +553,7 @@ func TestWalkCobra_FlagDefaultAndChoices(t *testing.T) {
 	assert.Equal(t, "table", spec.Flags[0].Default, "root persistent flags carry their default too")
 
 	// The ToolSpec and the Manifest agree byte-for-byte on default.
-	m := BuildManifest(&kitcli.Root{Cmd: root, Config: kitcli.Config{Name: "mytool"}}, "1.0", false)
+	m := BuildManifest(&kitcli.Root{Cmd: root, Config: kitcli.Config{Name: "mytool"}}, false)
 	require.Len(t, m.Commands, 1)
 	mf := map[string]toolspec.ManifestFlag{}
 	for _, f := range m.Commands[0].Flags {

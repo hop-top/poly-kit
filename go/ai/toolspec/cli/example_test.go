@@ -16,7 +16,7 @@ func Example() {
 	kitcli.SetIdempotency(list, kitcli.IdempotencyYes)
 	root.Cmd.AddCommand(list)
 
-	m := cli.EmitManifest(root, "1.0")
+	m := cli.EmitManifest(root)
 	fmt.Println(m.Tool, m.SchemaVersion, len(m.Commands))
 	fmt.Println(m.Commands[0].Path, m.Commands[0].SideEffect, m.Commands[0].Idempotent)
 	// Output:

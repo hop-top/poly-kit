@@ -165,7 +165,7 @@ func TestSpecCommandCrossLangFixture(t *testing.T) {
 		t.Run(tc.file, func(t *testing.T) {
 			root := fixtureRoot(t)
 			root.Cmd.PersistentFlags().String("format", "table", "output format")
-			require.NoError(t, RegisterSpecCommand(root, "1.0"))
+			require.NoError(t, RegisterSpecCommand(root))
 			var out bytes.Buffer
 			root.Cmd.SetOut(&out)
 			root.Cmd.SetErr(&out)
@@ -190,7 +190,7 @@ func TestManifestCrossLangFixture(t *testing.T) {
 	} {
 		t.Run(tc.file, func(t *testing.T) {
 			var buf bytes.Buffer
-			m := BuildManifest(root, "1.0", tc.includeDeprecated)
+			m := BuildManifest(root, tc.includeDeprecated)
 			require.NoError(t, output.Render(&buf, output.JSON, m))
 
 			checkGolden(t, tc.file, buf.Bytes())
