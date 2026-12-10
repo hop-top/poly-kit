@@ -28,6 +28,8 @@ conform.sh [flags]
 | `--track-id ID` | `kit-conform` | tlc track ID |
 | `--no-tlc` | — | Skip tlc track creation |
 | `--no-managed-refresh` | — | Skip the `kit init --update` step; run only the additive-merge checks below |
+| `-r`, `--remote` | off | After the local actions, run remote (GitHub) actions: branch protection on the `origin` repo. Needs a backend command in `KIT_BRANCH_PROTECTION_CMD` (run as `CMD owner/name [flags]`); without one the step is a review item |
+| `--reviewers N`, `--strict`, `--require-codeowners`, `--checks a,b` | — | Passed through to the branch-protection backend; require `--remote` |
 | `-h, --help` | — | Show help |
 
 ## Managed blocks
