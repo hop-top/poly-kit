@@ -22,6 +22,9 @@ import (
 	"hop.top/kit/go/transport/api"
 )
 
+// version is stamped with -ldflags "-X main.version=..." at release; main
+// resolves it through cli.BuildVersion so go install builds report the
+// module version.
 var version = "dev"
 
 // commandGroups maps each top-level command name to its cobra GroupID in
@@ -140,7 +143,7 @@ func newKitRoot(version string) (*cli.Root, *engine) {
 }
 
 func main() {
-	root, eng := newKitRoot(version)
+	root, eng := newKitRoot(cli.BuildVersion(version))
 	defer eng.close()
 
 	if err := root.Execute(context.Background()); err != nil {

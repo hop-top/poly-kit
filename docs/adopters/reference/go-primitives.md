@@ -56,7 +56,7 @@ The starting point for every kit-based tool.
 
 | Primitive | What it is | Reach for it when | Import path |
 |---|---|---|---|
-| cli | Cobra + Viper + Fang root-command factory; owns global flags, theme, config wiring | Always — this is the entry point | `hop.top/kit/go/console/cli` |
+| cli | Cobra + Viper + Fang root-command factory; owns global flags, theme, config wiring; `BuildVersion` resolves the version from ldflags or `go install` build info | Always — this is the entry point | `hop.top/kit/go/console/cli` |
 | output | `--format` renderer: table, JSON, YAML, plus structured error envelopes and next-step hints | Any command that prints results | `hop.top/kit/go/console/output` |
 | log | Thin `charm.land/log/v2` wrapper reading `quiet` / `no-color` from viper | You want a logger honouring the shared flag contract | `hop.top/kit/go/console/log` |
 | markdown | Glamour terminal markdown renderer; stateless functions | Printing rich help or docs to a terminal | `hop.top/kit/go/console/markdown` |
