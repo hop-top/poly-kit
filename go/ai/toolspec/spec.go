@@ -184,6 +184,13 @@ type Manifest struct {
 	// Commands is the flat list of leaf commands in the tool's tree,
 	// each with its full discoverable metadata.
 	Commands []ManifestCommand `json:"commands"`
+	// ErrorPatterns, Workflows and StateIntrospection carry the
+	// tool's curation verbatim from the adopter's registration
+	// (cli.WithErrorPatterns, WithWorkflows, WithStateIntrospection).
+	// All three are omitted when the tool curated nothing.
+	ErrorPatterns      []ErrorPattern      `json:"error_patterns,omitempty"`
+	Workflows          []Workflow          `json:"workflows,omitempty"`
+	StateIntrospection *StateIntrospection `json:"state_introspection,omitempty"`
 }
 
 // SideEffectUnknown is the value ManifestCommand.SideEffect carries

@@ -255,6 +255,40 @@
         "$id": "https://hop.top/kit/go/ai/toolspec/manifest",
         "$ref": "#/$defs/Manifest",
         "$defs": {
+          "ErrorPattern": {
+            "properties": {
+              "pattern": {
+                "type": "string"
+              },
+              "fix": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string"
+              },
+              "fixes": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "confidence": {
+                "type": "number"
+              },
+              "provenance": {
+                "$ref": "#/$defs/Provenance"
+              }
+            },
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "pattern",
+              "fix"
+            ]
+          },
           "Manifest": {
             "properties": {
               "tool": {
@@ -271,6 +305,21 @@
                   "$ref": "#/$defs/ManifestCommand"
                 },
                 "type": "array"
+              },
+              "error_patterns": {
+                "items": {
+                  "$ref": "#/$defs/ErrorPattern"
+                },
+                "type": "array"
+              },
+              "workflows": {
+                "items": {
+                  "$ref": "#/$defs/Workflow"
+                },
+                "type": "array"
+              },
+              "state_introspection": {
+                "$ref": "#/$defs/StateIntrospection"
               }
             },
             "additionalProperties": false,
@@ -480,6 +529,21 @@
               "suggest"
             ]
           },
+          "Provenance": {
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "retrieved_at": {
+                "type": "string"
+              },
+              "confidence": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false,
+            "type": "object"
+          },
           "RawJSON": {
             "oneOf": [
               {
@@ -490,6 +554,61 @@
               }
             ],
             "description": "Embedded JSON Schema document (object or boolean)."
+          },
+          "StateIntrospection": {
+            "properties": {
+              "config_commands": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "env_vars": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "auth_commands": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "additionalProperties": false,
+            "type": "object"
+          },
+          "Workflow": {
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "steps": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "after": {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              "provenance": {
+                "$ref": "#/$defs/Provenance"
+              }
+            },
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "name",
+              "steps"
+            ]
           }
         }
       },

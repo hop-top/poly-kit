@@ -299,6 +299,10 @@ for negotiation. Every version is additive over the one before:
 | `1.1` | per-command fields surfacing kit's command annotations (`long`, `retryable`, `output_schema`, `examples`, `next_steps`, …) |
 | `1.2` | per-flag `required` and `choices`, per-argument `variadic` |
 
+Curation (`error_patterns`, `workflows`, `state_introspection`) rides
+on the manifest as optional top-level fields: present only when the
+tool registered curation, so they add no version.
+
 The ToolSpec fields above (`Default`, `Choices`, `Variadic`,
 `IdempotentClass`) carry no version: `schema_version` on a ToolSpec is
 a free-form label, and every addition is `omitempty`.

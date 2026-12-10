@@ -24,6 +24,9 @@ import {
   LATEST_SCHEMA_VERSION,
   renderManifestJSON,
   type Manifest,
+  type ManifestErrorPattern,
+  type ManifestStateIntrospection,
+  type ManifestWorkflow,
 } from "./toolspec-manifest.js";
 import {
   COVERAGE_REPORT_OUTPUT_SCHEMA,
@@ -40,6 +43,12 @@ const LEGACY_FORMATS = ["json", "yaml", "table", "csv", "text"];
 export interface RegisterSpecOptions {
   /** Depth-1 verbs the tool reserves; "spec" is always added. */
   reserved?: Iterable<string>;
+  /** Curation emitted as top-level manifest fields (Go WithErrorPatterns). */
+  errorPatterns?: ManifestErrorPattern[];
+  /** Go WithWorkflows. */
+  workflows?: ManifestWorkflow[];
+  /** Go WithStateIntrospection. */
+  stateIntrospection?: ManifestStateIntrospection;
 }
 
 type Annotated = Command & { annotations?: Record<string, string> };
@@ -175,6 +184,9 @@ export function registerSpecCommand(
       includeDeprecated: local.includeDeprecated === true,
       reserved,
       invokedCommand: this,
+      errorPatterns: opts.errorPatterns,
+      workflows: opts.workflows,
+      stateIntrospection: opts.stateIntrospection,
     });
     if (outputFormat === "json") out(renderManifestJSON(manifest));
     else if (outputFormat === "yaml") out(manifestYAML(manifest));
