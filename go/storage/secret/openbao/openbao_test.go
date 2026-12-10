@@ -76,6 +76,7 @@ func (t *xrrTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			StatusCode: v.Status,
 			Body:       io.NopCloser(ioReader([]byte(v.Body))),
 			Header:     make(http.Header),
+			Request:    req,
 		}, nil
 	case *xrr.RawResponse:
 		status := 200
@@ -94,6 +95,7 @@ func (t *xrrTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			StatusCode: status,
 			Body:       io.NopCloser(ioReader([]byte(bodyStr))),
 			Header:     make(http.Header),
+			Request:    req,
 		}, nil
 	default:
 		return nil, fmt.Errorf("openbao_test: unexpected response type %T", resp)
@@ -274,7 +276,7 @@ func TestList(t *testing.T) {
 	_ = s.Set(ctx, "list/a", []byte("1"))
 	_ = s.Set(ctx, "list/b", []byte("2"))
 
-	keys, err := s.List(ctx, "test/list/")
+	keys, err := s.List(ctx, "list/")
 	if err != nil {
 		t.Fatal(err)
 	}
