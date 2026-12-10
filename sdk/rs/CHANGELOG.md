@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.5.0-alpha.13](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.12...kit-rs/v0.5.0-alpha.13) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** spec --format <adapter> is now --dialect <adapter>; uxp run/resume --format is now --output-format; conformance badge --output/-o is now --out.
+* **policy:** KIT_POLICY_ROLE and USER no longer yield a principal unless the host passes WithEnvPrincipal; Principal gains Err field.
+
+### Features
+
+* **rs:** bus network streams, dialer side ([51efeb9](https://github.com/hop-top/poly-kit/commit/51efeb98803b5a17d0fde48c6c3a91e7b5001417))
+* **rs:** CliResultExt + cli_error_map for adopter errors ([8514237](https://github.com/hop-top/poly-kit/commit/8514237f245d216d5a2a8b20a16dc9ae14f9c60e))
+* **rs:** cloudevents wire v2 on the bus network adapter ([f57551b](https://github.com/hop-top/poly-kit/commit/f57551b18eae529ad9f90df42bf863ab30809a2a))
+* **rs:** in-process cli::testing helper with outcome assertions ([c87ab92](https://github.com/hop-top/poly-kit/commit/c87ab9214b500dc93fe1e5aede92ee825176bbbd))
+* **rs:** publish observer on the bus adapter ([ce022e4](https://github.com/hop-top/poly-kit/commit/ce022e4d4ff66a3356b1bdda0a1b16cdf80761ef))
+* **rs:** stream core seams for the network transport ([7395889](https://github.com/hop-top/poly-kit/commit/739588989cf884c23db00843177415c0db576ade))
+* **rs:** typed flag and positional access on Invocation ([6cc79d6](https://github.com/hop-top/poly-kit/commit/6cc79d6ba0c1a011bb190b25928976355aa79876))
+* **skills:** map installed kit version to its release tag ([b87eb20](https://github.com/hop-top/poly-kit/commit/b87eb20630234aeec17b2a4ac0dfb1fa47f2a048))
+
+
+### Bug Fixes
+
+* **cli:** no command redefines the global --format ([2e966d0](https://github.com/hop-top/poly-kit/commit/2e966d010459ad94eaba960417d585408cdde615))
+* **cli:** refuse unregistered --format value as usage error ([ac32848](https://github.com/hop-top/poly-kit/commit/ac328480d4ea06327b485d3d6809545b440ec6e2))
+* **cli:** skip root format check for commands owning --format ([46440c0](https://github.com/hop-top/poly-kit/commit/46440c0671afbd330cd3d58d9fb64f5c2a822a25))
+* **deps:** bump p521 to 0.14.1 for RUSTSEC-2026-0662 ([efbf0ad](https://github.com/hop-top/poly-kit/commit/efbf0ad7a2abf07be2dde8ccc380c42d78f4c755))
+* **deps:** bump serde_json to 1.0.157 in rust lockfiles ([6ec0dc9](https://github.com/hop-top/poly-kit/commit/6ec0dc9c3e730f5e45bfe0aa960da8ee4a35042c))
+* **policy:** fail closed on env role and resolver errors ([2e8eadd](https://github.com/hop-top/poly-kit/commit/2e8eadd9e51d5e818c08212a766253e1738367d6))
+* **redact:** drop bare-hex sourcegraph form, add bearer header rule ([943ecda](https://github.com/hop-top/poly-kit/commit/943ecda36dab5b5db130bc6175dfaa55d52c97df))
+* **rs:** sqldb migrate takes write lock before applied-check ([205fb14](https://github.com/hop-top/poly-kit/commit/205fb144d2b0736b7b540e7df10b091432d52cd2))
+* **rs:** stream hub drop/tick no longer lost between selects ([28d02f3](https://github.com/hop-top/poly-kit/commit/28d02f34314cb14de176a5788c85dbcc8481a514))
+
 ## [0.5.0-alpha.12](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.11...kit-rs/v0.5.0-alpha.12) (2026-12-02)
 
 The hop-top team is happy to announce Kit's Rust SDK 0.5.0-alpha.12. This release includes new features and bug fixes.

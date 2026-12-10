@@ -5,6 +5,6 @@
   "sdk/experimental/php": "0.5.0-alpha.9",
   "sdk/experimental/rs": "0.5.0-alpha.6",
   "sdk/py": "0.5.0-alpha.13",
-  "sdk/rs": "0.5.0-alpha.12",
+  "sdk/rs": "0.5.0-alpha.13",
   "sdk/ts": "0.5.0-alpha.16"
 }
