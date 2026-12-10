@@ -257,6 +257,11 @@ jobs:
       - name: sdk-paths-lint
         if: ${{ !cancelled() }}
         run: make lint-sdk-paths
+      # Commits of the pull request only: a push to a branch would re-judge
+      # history that already merged.
+      - name: port-commits-lint
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: make lint-port-commits
       - name: toolchain-parity
         if: ${{ !cancelled() }}
         run: make check-toolchain-parity
