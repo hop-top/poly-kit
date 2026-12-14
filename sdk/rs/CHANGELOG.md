@@ -2,6 +2,8 @@
 
 ## [0.5.0-alpha.14](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.13...kit-rs/v0.5.0-alpha.14) (2026-12-14)
 
+The hop-top team is happy to announce Kit's Rust SDK 0.5.0-alpha.14. This release includes maintenance release with bug fixes.
+
 
 ### ⚠ BREAKING CHANGES
 
@@ -10,6 +12,8 @@
 ### Bug Fixes
 
 * **rs:** value-free reload events, reload validator, load finalize ([eb1bb80](https://github.com/hop-top/poly-kit/commit/eb1bb80b513afb68a648a89450aa7ef541a47ee6))
+
+Full diff: [kit-rs/v0.5.0-alpha.13...kit-rs/v0.5.0-alpha.14](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.13...kit-rs/v0.5.0-alpha.14)
 
 ## [0.5.0-alpha.13](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.12...kit-rs/v0.5.0-alpha.13) (2026-12-10)
 
