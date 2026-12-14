@@ -8,10 +8,10 @@ use std::sync::{Arc, Mutex, RwLock};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
-use super::partition::{partition, FieldDiff, ReloadFields};
+use super::partition::{partition, public_paths, FieldDiff, ReloadFields};
 use super::yaml::{de::from_node, ser::to_node};
 use super::Value;
-use super::{load, Error, Options};
+use super::{load, Error, ErrorKind, Options};
 use crate::bus::{prefix_topics, Topic};
 
 /// Where reload events go. The bus's [`DynBus`](crate::bus::DynBus) and
@@ -57,32 +57,72 @@ const DEFAULT_RELOAD_SOURCE: &str = "core.config";
 
 /// Why a reload failed (`reason` on the failure event).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub enum ReloadFailReason {
     #[serde(rename = "immutable_changed")]
     ImmutableChanged,
     #[serde(rename = "load_error")]
     LoadError,
+    /// The [`Reloadable::with_validate`] validator rejected the new
+    /// snapshot.
+    #[serde(rename = "validation_error")]
+    ValidationError,
+    /// [`Options::finalize`] failed on the new snapshot.
+    #[serde(rename = "finalize_error")]
+    FinalizeError,
+    /// A reload started by `watch_signal` panicked (in finalize or the
+    /// validator, say); the watcher recovered.
+    #[serde(rename = "aborted")]
+    Aborted,
 }
 
-/// Payload of the `reloaded` event. `mutable_diff` may be empty (a
-/// no-op reload still fires).
+impl ReloadFailReason {
+    /// The fixed `error` text of a failure event, never the cause,
+    /// which a decoder, finalize or a validator may fill with a config
+    /// value. `None` for `immutable_changed`, whose event carries the
+    /// veto text (paths only).
+    fn summary(self) -> Option<&'static str> {
+        match self {
+            ReloadFailReason::ImmutableChanged => None,
+            ReloadFailReason::LoadError => Some("config reload: load failed"),
+            ReloadFailReason::ValidationError => Some("config reload: validation failed"),
+            ReloadFailReason::FinalizeError => Some("config reload: finalize failed"),
+            ReloadFailReason::Aborted => Some("config reload: aborted by a panic"),
+        }
+    }
+}
+
+/// Payload of the `reloaded` event.
+///
+/// Events never carry a config value unless the field opts in:
+/// `changed` lists, sorted, every reloadable path whose value changed,
+/// and `values` holds the before/after pair only for those marked
+/// [`Field::public`](super::Field::public). `changed` may be empty (a
+/// no-op reload still fires); `values` is left out when empty.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ReloadedPayload {
-    pub mutable_diff: BTreeMap<String, FieldDiff>,
+    pub changed: Vec<String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub values: BTreeMap<String, FieldDiff>,
     pub source_paths: Vec<String>,
 }
 
-/// Payload of the `reload_failed` event.
+/// Payload of the `reload_failed` event. `offending` lists the
+/// immutable paths that vetoed the reload (`immutable_changed` only). It
+/// carries no field values: `error` is the veto text (paths only) or a
+/// fixed summary per reason (`config reload: load failed`, ...), never
+/// the cause text, which only the error `reload` returns carries.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ReloadFailedPayload {
     pub reason: ReloadFailReason,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub offending: Vec<String>,
     pub error: String,
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub mutable_diff: BTreeMap<String, FieldDiff>,
     pub source_paths: Vec<String>,
 }
+
+/// The validator set with [`Reloadable::with_validate`].
+type Validator<T> = Box<dyn Fn(&T) -> Result<(), String> + Send + Sync>;
 
 /// Construction options.
 #[derive(Clone, Default)]
@@ -175,6 +215,7 @@ pub struct Reloadable<T> {
     publisher: Option<Arc<dyn ReloadPublisher>>,
     topics: ReloadTopics,
     source: String,
+    validate: Option<Validator<T>>,
 }
 
 impl<T> Reloadable<T>
@@ -192,7 +233,40 @@ where
             source: options
                 .source
                 .unwrap_or_else(|| DEFAULT_RELOAD_SOURCE.to_string()),
+            validate: None,
         }
+    }
+
+    /// Installs a validator (Go's `WithReloadValidate`) and runs it on
+    /// the current snapshot first: an `Err` there fails with
+    /// [`ErrorKind::Validation`](super::ErrorKind::Validation) (`config:
+    /// validate initial snapshot: <err>`), so the live snapshot is always
+    /// one the validator accepted.
+    ///
+    /// [`reload`](Self::reload) then runs it on every candidate it loads
+    /// (after [`Options::finalize`]), before the immutable-field check
+    /// and the swap. It so also sees candidates the check would refuse,
+    /// and its error then wins over the immutable change. An `Err`
+    /// refuses the reload: the snapshot and options stay, `reload` fails
+    /// with `ErrorKind::Validation` (`config reload: validate: <err>`),
+    /// and `reload_failed` is published with reason `validation_error`.
+    /// A later call replaces the validator.
+    ///
+    /// The validator runs under the reload lock: it must not call
+    /// `reload` or `options` on this `Reloadable` (deadlock);
+    /// `snapshot` is safe.
+    pub fn with_validate<E: fmt::Display>(
+        mut self,
+        f: impl Fn(&T) -> Result<(), E> + Send + Sync + 'static,
+    ) -> Result<Self, Error> {
+        let v: Validator<T> = Box::new(move |c| f(c).map_err(|e| e.to_string()));
+        if let Err(msg) = v(&self.snapshot()) {
+            return Err(
+                Error::new(ErrorKind::Validation, msg).wrap("config: validate initial snapshot")
+            );
+        }
+        self.validate = Some(v);
+        Ok(self)
     }
 
     /// The current snapshot.
@@ -205,29 +279,40 @@ where
         self.opts.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
-    /// Reloads with `new_opts`: on success swaps the snapshot, keeps
-    /// `new_opts` and publishes `reloaded` with the reloadable diff. A
-    /// changed immutable field fails with
+    /// Reloads with `new_opts` (load runs files, env, overrides, then
+    /// [`Options::finalize`]; then the validator, then the immutable
+    /// check): on success swaps the snapshot, keeps
+    /// `new_opts` and publishes `reloaded` naming the changed reloadable
+    /// paths (values for public ones only). A changed immutable field
+    /// fails with
     /// [`ErrorKind::ImmutableChanged`](super::ErrorKind::ImmutableChanged);
-    /// a load failure with `config reload: <cause>`. Either way the
-    /// snapshot stays and `reload_failed` is published.
+    /// a load failure with `config reload: <cause>`; a validator
+    /// rejection with [`ErrorKind::Validation`](super::ErrorKind::Validation).
+    /// In each case the snapshot stays and `reload_failed` is published.
     pub fn reload(&self, new_opts: Options) -> Result<(), Error> {
         let mut held = self.opts.lock().unwrap_or_else(|e| e.into_inner());
         let old = self.snapshot();
         let mut fresh = T::default();
-        // As in Go, the event carries the cause; the return wraps it.
+        // As in Go, the event carries a fixed summary for the reason;
+        // only the returned error carries the cause, wrapped.
         let fail = |e: Error, ctx: &str| {
-            self.failed(
-                &new_opts,
-                ReloadFailReason::LoadError,
-                Vec::new(),
-                &e,
-                BTreeMap::new(),
-            );
+            let reason = if e.is(ErrorKind::Finalize) {
+                ReloadFailReason::FinalizeError
+            } else {
+                ReloadFailReason::LoadError
+            };
+            self.failed(&new_opts, reason, Vec::new(), &e);
             e.wrap(ctx)
         };
         if let Err(e) = load(&mut fresh, &new_opts) {
             return Err(fail(e, "config reload"));
+        }
+        if let Some(v) = &self.validate {
+            if let Err(msg) = v(&fresh) {
+                let e = Error::new(ErrorKind::Validation, msg);
+                self.failed(&new_opts, ReloadFailReason::ValidationError, Vec::new(), &e);
+                return Err(e.wrap("config reload: validate"));
+            }
         }
         let (mutable, immutable) = partition::<T>();
         let (o, n) = match to_value(old.as_ref()).and_then(|o| Ok((o, to_value(&fresh)?))) {
@@ -239,21 +324,16 @@ where
         if !imm.is_empty() {
             let offending: Vec<String> = imm.keys().cloned().collect();
             let e = Error::immutable(offending.clone());
-            // Go reports the immutable diff here, in mutable_diff.
-            self.failed(
-                &new_opts,
-                ReloadFailReason::ImmutableChanged,
-                offending,
-                &e,
-                imm,
-            );
+            self.failed(&new_opts, ReloadFailReason::ImmutableChanged, offending, &e);
             return Err(e);
         }
         let mt =
             diff_paths(&o, &n, &mutable).map_err(|e| fail(e, "config reload: diff mutable"))?;
         *self.cur.write().unwrap_or_else(|e| e.into_inner()) = Arc::new(fresh);
+        let public = public_paths::<T>();
         let payload = ReloadedPayload {
-            mutable_diff: mt,
+            changed: mt.keys().cloned().collect(),
+            values: mt.into_iter().filter(|(p, _)| public.contains(p)).collect(),
             source_paths: source_paths(&new_opts),
         };
         *held = new_opts;
@@ -266,28 +346,30 @@ where
     #[cfg(all(feature = "config-signal", unix))]
     pub(super) fn reload_aborted(&self, opts: &Options, cause: &str) {
         let e = Error::invalid(format!("config reload: {cause}"));
-        self.failed(
-            opts,
-            ReloadFailReason::LoadError,
-            Vec::new(),
-            &e,
-            BTreeMap::new(),
-        );
+        self.failed(opts, ReloadFailReason::Aborted, Vec::new(), &e);
     }
 
+    /// Publishes `reload_failed`: paths, never field values. An
+    /// immutable veto's text holds paths only; every other reason
+    /// publishes its fixed summary instead of the error text.
     fn failed(
         &self,
         opts: &Options,
         reason: ReloadFailReason,
         offending: Vec<String>,
         err: &Error,
-        diff: BTreeMap<String, FieldDiff>,
     ) {
+        if self.publisher.is_none() {
+            return;
+        }
+        let error = match reason.summary() {
+            Some(s) => s.to_string(),
+            None => err.to_string(),
+        };
         let payload = ReloadFailedPayload {
             reason,
             offending,
-            error: err.to_string(),
-            mutable_diff: diff,
+            error,
             source_paths: source_paths(opts),
         };
         self.publish(&self.topics.reload_failed, &payload);

@@ -14,7 +14,7 @@ use super::{Error, ErrorKind, Options};
 /// Merges every configured layer into `dst`, in order:
 ///
 /// defaults → system → user → project → extra paths (in order) →
-/// `env_override` → `overrides`.
+/// `env_override` → `overrides` → `finalize`.
 ///
 /// Missing files in the system, user and project slots are skipped
 /// (conventional locations); a missing extra path is an error (an
@@ -65,7 +65,11 @@ where
                 .map_err(|e| e.wrap("apply overrides").wrap("apply CLI overrides"))?;
         }
     }
-    *dst = from_node(&tree)?;
+    let mut out: T = from_node(&tree)?;
+    if let Some(f) = &opts.finalize {
+        f(&mut out).map_err(|e| Error::new(ErrorKind::Finalize, e).wrap("finalize config"))?;
+    }
+    *dst = out;
     Ok(())
 }
 

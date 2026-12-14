@@ -43,7 +43,9 @@
 //!   [`EnvLookup::seed_defaults`], [`EnvLookup::sync`],
 //!   [`Options::env_lookup`]) with viper's lookup order.
 //! - **No struct tags.** Reload mutability comes from [`ReloadFields`]
-//!   instead of `reload:"true"`; field names are the serde names. Config
+//!   instead of `reload:"true"`, and [`Field::public`] /
+//!   [`Field::private`] stand in for `reload:"true,public"` /
+//!   `,private`; field names are the serde names. Config
 //!   structs should derive `Default` with `#[serde(default)]`, which Go
 //!   gets implicitly from zero values.
 //! - **Typing.** Timestamps stay text (Go decodes `time.Time`);
@@ -66,7 +68,10 @@
 //! - **Callbacks.** [`Options::env_override`] receives `&mut dyn Any`
 //!   ([`Options::env_override_for`] downcasts); a migration cannot return
 //!   a nil map; `watch_signal` is async, ends with `Ok(())` when its
-//!   shutdown future completes, and takes tokio signal kinds.
+//!   shutdown future completes, and takes tokio signal kinds. The reload
+//!   validator is set with [`Reloadable::with_validate`], typed by the
+//!   compiler, where Go's `WithReloadValidate` option is checked by
+//!   `New` at run time.
 //! - **Scope.** [`crate::xdg`] ports only the home and config-home
 //!   resolution, without the write guard. The PKL wizard, `RunWizard` and
 //!   the config command are deferred until kit-rs has a console wizard and
@@ -120,7 +125,7 @@ pub use migrate::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use nearest::{nearest, nearest_with_depth, DEFAULT_MAX_DEPTH};
-pub use options::{Defaults, EnvOverride, Options};
+pub use options::{Defaults, EnvOverride, Finalize, Options};
 #[cfg(not(target_arch = "wasm32"))]
 pub use overrides::parse_config_args;
 pub use overrides::{apply_overrides, parse_overrides, with_project_marker, ParseOption};
