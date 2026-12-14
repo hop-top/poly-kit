@@ -144,8 +144,8 @@ Bus events (use the existing `domain.EventPublisher` shape):
 
 | Topic | When | Payload shape |
 |-------|------|---------------|
-| `kit.config.snapshot.reloaded` | reload swapped successfully | `ReloadedPayload` (mutable diff + source paths) |
-| `kit.config.snapshot.reload_failed` | reload vetoed or `Load` failed | `ReloadFailedPayload` (reason + offending paths + error) |
+| `kit.config.snapshot.reloaded` | reload swapped successfully | `ReloadedPayload` (changed paths, values for `,public` fields + source paths) |
+| `kit.config.snapshot.reload_failed` | reload vetoed, `Load` failed or validator rejected | `ReloadFailedPayload` (reason + offending paths + redacted error) |
 
 See `go/core/config/README.md`.
 
