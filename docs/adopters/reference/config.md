@@ -30,6 +30,28 @@ err = config.Load(&cfg, config.Options{
 })
 ```
 
+Values computed from the merged config (paths resolved against a data
+dir, derived ports, defaults that depend on other keys) belong in
+`Options.Finalize`, which `Load` runs last, after `Overrides`:
+
+```go
+opts.Finalize = config.FinalizeFor(func(c *AppConfig) error {
+    if c.DataDir == "" {
+        c.DataDir = filepath.Join(xdgData, "app")
+    }
+    return nil
+})
+```
+
+An error fails the load as `finalize config: ...`. Every `Load` runs it,
+including each hot reload, so resolve there rather than after `Load`
+returns: a reload compares its candidate against the live snapshot, and
+a value filled only at startup reads as an immutable change. For the
+same reason it must be deterministic: a finalizer that resolves the
+same input to different values (a timestamp, a random port) makes every
+reload of an immutable field fail. `FinalizeFor` fails the load when
+the destination is not `*AppConfig`; it never skips silently.
+
 If a product has a compatibility wrapper around this package, expose one
 adapter there and pass `root.ConfigArgs()` through directly. Avoid reading
 `viper.GetString("config")` or re-parsing the flag in each binary; that loses
@@ -326,7 +348,8 @@ held pointer on success.
 ```go
 var cfg AppConfig
 if err := config.Load(&cfg, opts); err != nil { return err }
-r := config.New(&cfg, opts, config.WithReloadPublisher(pub))
+r, err := config.New(&cfg, opts, config.WithReloadPublisher(pub))
+if err != nil { return err }
 
 // Readers use Snapshot(); never cache *AppConfig directly.
 endpoint := r.Snapshot().Endpoint
@@ -364,9 +387,26 @@ type AppConfig struct {
 }
 ```
 
-`public` inherits like mutability: on a struct field it covers every
-leaf beneath. It has no effect on an immutable field. Leave it off any
-field that may hold a secret.
+`public` inherits to every leaf beneath a struct field, independent of
+mutability: a struct tagged `reload:",public"` stays immutable itself,
+yet each reloadable leaf beneath it is public. Only reloadable leaves
+are ever published; an immutable leaf's values never leave the process.
+`,private` opts a field, or a struct and everything beneath it, back
+out under a public branch; a descendant may opt in again with
+`,public`, and on one tag `private` wins:
+
+```go
+type Limits struct {
+    Rate   int    `yaml:"rate"`                            // public (inherited)
+    APIKey string `yaml:"api_key" reload:",private"`       // private again
+}
+
+type AppConfig struct {
+    Limits Limits `yaml:"limits" reload:"true,public"`
+}
+```
+
+Leave `public` off any field that may hold a secret.
 
 Embedded structs traverse recursively. Anonymous embeds with no yaml
 tag inline at the parent level (matching yaml's "inline" behavior).
@@ -376,11 +416,15 @@ diffing uses `reflect.DeepEqual`. Per-element opt-in is out of scope.
 
 ### Validating a reload
 
-`WithReloadValidate` checks each candidate snapshot before it goes
-live. It runs after the immutable-field check and before the swap:
+`WithReloadValidate` checks every snapshot before it goes live: `New`
+runs it on the initial snapshot and returns its error (no Reloadable),
+so the live snapshot is always one it accepted. A reload runs, in
+order: `Load` (files, env, overrides, `Options.Finalize`), the
+validator, the immutable-field check, the swap. A failure at any step
+keeps the old snapshot:
 
 ```go
-r := config.New(&cfg, opts,
+r, err := config.New(&cfg, opts,
     config.WithReloadPublisher(pub),
     config.WithReloadValidate(func(c *AppConfig) error {
         if c.Workers < 1 {
@@ -394,8 +438,16 @@ r := config.New(&cfg, opts,
 An error keeps the old snapshot and Options. `Reload` returns it
 wrapped (`config reload: validate: ...`; `errors.Is` and `errors.As`
 see the validator's error), and a `reload_failed` event with reason
-`validation_error` is published. The validator's type must be
-`func(*T) error` for the Reloadable's `T`; `New` panics otherwise.
+`validation_error` is published. Because the validator runs first, it
+also sees candidates the immutable check would refuse, and its error
+then wins: an invalid candidate that also changes an immutable field
+fails with the validation error, not `ErrImmutableChanged`.
+
+The validator's type must be `func(*T) error` for the Reloadable's `T`,
+a typed nil included; `New` panics otherwise. A nil validator clears an
+earlier one. The validator and `Options.Finalize` run under the reload
+lock: neither may call `Reload` or `Options` on the same Reloadable
+(that deadlocks); `Snapshot` is safe.
 
 ### Atomic snapshot swap
 
@@ -416,7 +468,7 @@ Reload outcomes publish on two topics (when a publisher is attached via
 | Topic                                  | Payload                | When                              |
 |----------------------------------------|------------------------|-----------------------------------|
 | `kit.config.snapshot.reloaded`         | `ReloadedPayload`      | snapshot swapped successfully     |
-| `kit.config.snapshot.reload_failed`    | `ReloadFailedPayload`  | immutable veto, Load failure or validator rejection |
+| `kit.config.snapshot.reload_failed`    | `ReloadFailedPayload`  | immutable veto, Load, Finalize or validator failure, recovered panic |
 
 Events carry field paths, not config values:
 
@@ -424,12 +476,14 @@ Events carry field paths, not config values:
   value changed (empty, never null, on a no-op reload).
   `ReloadedPayload.Values` holds `{from, to}` only for the changed paths
   tagged `reload:"true,public"`.
-- `ReloadFailedPayload.Reason` is `immutable_changed`, `load_error` or
-  `validation_error`. `Offending` lists the immutable paths that vetoed
-  the reload; no value is published for them. `Error` is the error
-  text, passed through `redact.Default()` for load and validation
-  errors, since a decoder or a validator may quote a value. The error
-  `Reload` returns is not redacted.
+- `ReloadFailedPayload.Reason` is `immutable_changed`, `load_error`,
+  `finalize_error`, `validation_error` or `aborted`. `Offending` lists
+  the immutable paths that vetoed the reload; no value is published for
+  them. `Error` is the `ErrImmutableChanged` text (paths only) for a
+  veto and otherwise a fixed summary per reason (`config reload: load
+  failed`, `config reload: finalize failed`, ...). The cause text, which
+  a decoder, Finalize or a validator may fill with a config value, is
+  never published; only the error `Reload` returns carries it.
 
 Both payloads include the ordered `SourcePaths` Load considered
 (system, user, project, then ExtraConfigPaths) so subscribers can
@@ -443,7 +497,9 @@ satisfies `bus.ValidateTopic`.
 
 `WatchSignal(ctx, sigs...)` blocks the calling goroutine, calling
 `Reload(currentOpts)` on every signal. Errors from Reload are dropped
-on purpose — the bus failure event is the operator-facing channel. The
+on purpose — the bus failure event is the operator-facing channel. A
+reload that panics (in `Options.Finalize` or the validator) is
+recovered and published with reason `aborted`; the watch goes on. The
 signal set is caller-supplied: production wiring uses `syscall.SIGHUP`,
 tests use `SIGUSR1` / `SIGUSR2`.
 
