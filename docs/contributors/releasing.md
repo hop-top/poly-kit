@@ -126,7 +126,7 @@ untouched.
 
 New surface:
 
-- `config.New[T](initial *T, opts Options, pub EventPublisher) *Reloadable[T]`
+- `config.New[T](initial *T, opts Options, options ...ReloadOption) (*Reloadable[T], error)`
 - `(*Reloadable[T]).Snapshot() *T` — readers always go through
   this; the underlying pointer is `atomic.Pointer[T]` so there are
   no torn reads during a swap.
@@ -145,7 +145,7 @@ Bus events (use the existing `domain.EventPublisher` shape):
 | Topic | When | Payload shape |
 |-------|------|---------------|
 | `kit.config.snapshot.reloaded` | reload swapped successfully | `ReloadedPayload` (changed paths, values for `,public` fields + source paths) |
-| `kit.config.snapshot.reload_failed` | reload vetoed, `Load` failed or validator rejected | `ReloadFailedPayload` (reason + offending paths + redacted error) |
+| `kit.config.snapshot.reload_failed` | reload vetoed, `Load` failed or validator rejected | `ReloadFailedPayload` (reason + offending paths + fixed summary, no cause text) |
 
 See `go/core/config/README.md`.
 
