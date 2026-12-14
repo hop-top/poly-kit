@@ -166,7 +166,7 @@ func TestReload_SnapshotSwapsAtomically(t *testing.T) {
 
 	var loaded reloadCfg
 	require.NoError(t, config.Load(&loaded, opts))
-	r := config.New(&loaded, opts)
+	r := mustNew(t, &loaded, opts)
 	require.Equal(t, "https://api.example.com", r.Snapshot().Endpoint)
 
 	// Mutable-only change: bump endpoint + threshold.
@@ -196,7 +196,7 @@ func TestReload_VetoesImmutableChange(t *testing.T) {
 	var loaded reloadCfg
 	require.NoError(t, config.Load(&loaded, opts))
 	pub := &recordingPublisher{}
-	r := config.New(&loaded, opts, config.WithReloadPublisher(pub))
+	r := mustNew(t, &loaded, opts, config.WithReloadPublisher(pub))
 	pre := r.Snapshot()
 
 	// Flip an immutable field.
@@ -235,7 +235,7 @@ func TestReload_PublishesSuccessDiff(t *testing.T) {
 	var loaded reloadCfg
 	require.NoError(t, config.Load(&loaded, opts))
 	pub := &recordingPublisher{}
-	r := config.New(&loaded, opts, config.WithReloadPublisher(pub))
+	r := mustNew(t, &loaded, opts, config.WithReloadPublisher(pub))
 
 	updated := initial
 	updated.Endpoint = "https://api.example.net"
@@ -246,9 +246,10 @@ func TestReload_PublishesSuccessDiff(t *testing.T) {
 	require.Len(t, events, 1)
 	payload, ok := events[0].Payload.(config.ReloadedPayload)
 	require.True(t, ok, "want ReloadedPayload, got %T", events[0].Payload)
-	require.Contains(t, payload.MutableDiff, "endpoint")
-	assert.Equal(t, "https://api.example.com", payload.MutableDiff["endpoint"].From)
-	assert.Equal(t, "https://api.example.net", payload.MutableDiff["endpoint"].To)
+	// endpoint is reloadable but not ",public": its path is reported,
+	// its values are not.
+	assert.Equal(t, []string{"endpoint"}, payload.Changed)
+	assert.Empty(t, payload.Values)
 }
 
 func TestReload_LoadFailureLeavesSnapshot(t *testing.T) {
@@ -261,7 +262,7 @@ func TestReload_LoadFailureLeavesSnapshot(t *testing.T) {
 	var loaded reloadCfg
 	require.NoError(t, config.Load(&loaded, opts))
 	pub := &recordingPublisher{}
-	r := config.New(&loaded, opts, config.WithReloadPublisher(pub))
+	r := mustNew(t, &loaded, opts, config.WithReloadPublisher(pub))
 
 	bad := opts
 	bad.ExtraConfigPaths = []string{filepath.Join(dir, "does-not-exist.yaml")}
@@ -291,7 +292,7 @@ func TestReload_ConcurrentReadersSafe(t *testing.T) {
 
 	var loaded reloadCfg
 	require.NoError(t, config.Load(&loaded, opts))
-	r := config.New(&loaded, opts)
+	r := mustNew(t, &loaded, opts)
 
 	const readers = 4
 	stop := make(chan struct{})
@@ -341,4 +342,14 @@ func TestReload_ConcurrentReadersSafe(t *testing.T) {
 	assert.Zero(t, atomic.LoadInt64(&torn))
 	final := r.Snapshot()
 	assert.Equal(t, "https://49", final.Endpoint)
+}
+
+// mustNew is config.New for fixtures whose initial snapshot is valid.
+func mustNew[T any](
+	t *testing.T, initial *T, opts config.Options, options ...config.ReloadOption,
+) *config.Reloadable[T] {
+	t.Helper()
+	r, err := config.New(initial, opts, options...)
+	require.NoError(t, err)
+	return r
 }

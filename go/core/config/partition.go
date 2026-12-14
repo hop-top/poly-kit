@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"strings"
 	"sync"
 )
 
@@ -16,17 +17,37 @@ import (
 // fields opt in deliberately by tagging.
 const reloadTagName = "reload"
 
-// reloadTagValue is the only accepted truthy value for the reload tag.
-// Anything else (including empty) means immutable. We refuse to coerce
-// "1", "yes", or empty strings to keep the contract crisp.
+// reloadTagValue is the only accepted truthy value for the reload tag's
+// first segment. Anything else (including empty) means immutable. We
+// refuse to coerce "1", "yes", or empty strings to keep the contract
+// crisp.
 const reloadTagValue = "true"
 
-// partitionResult caches the (mutable, immutable) split per reflect.Type.
-// Computing it once per type keeps Reload allocation-light on repeat calls
-// against the same wrapper.
+// reloadPublicOption, after a comma in the reload tag
+// (`reload:"true,public"`), lets reload events carry the old and new
+// values of the field, or of every leaf beneath it for a struct. Without
+// it an event names a changed field but never shows its values.
+//
+// Publicness inherits independently of mutability: a struct tagged
+// `reload:",public"` stays immutable itself, yet each reloadable leaf
+// beneath it is public. Only reloadable leaves are ever published; an
+// immutable leaf's values never leave the process, public or not.
+const reloadPublicOption = "public"
+
+// reloadPrivateOption (`reload:"true,private"`, `reload:",private"`)
+// turns publicness off again for a field, or a struct and every leaf
+// beneath it, under a public branch. A descendant may opt back in with
+// ",public". On one tag, private wins over public.
+const reloadPrivateOption = "private"
+
+// partitionResult caches the (mutable, immutable) split per reflect.Type,
+// plus the mutable paths whose values events may carry. Computing it once
+// per type keeps Reload allocation-light on repeat calls against the
+// same wrapper.
 type partitionResult struct {
 	mutable   []string
 	immutable []string
+	public    map[string]bool
 	err       error
 }
 
@@ -63,30 +84,41 @@ func Partition[T any](v *T) (mutable, immutable []string, err error) {
 			"config.Partition: expected pointer to struct, got %s", rt.Kind(),
 		)
 	}
+	r := partitionFor(rt)
+	return cloneStrings(r.mutable), cloneStrings(r.immutable), r.err
+}
+
+// partitionFor returns the cached partition of struct type rt, computing
+// it on first use.
+func partitionFor(rt reflect.Type) *partitionResult {
 	if cached, ok := partitionCache.Load(rt); ok {
-		r := cached.(*partitionResult)
-		return cloneStrings(r.mutable), cloneStrings(r.immutable), r.err
+		return cached.(*partitionResult)
 	}
-	mut, imm, perr := partitionType(rt, "", false)
-	sort.Strings(mut)
-	sort.Strings(imm)
-	res := &partitionResult{mutable: mut, immutable: imm, err: perr}
+	res := &partitionResult{public: map[string]bool{}}
+	res.mutable, res.immutable, res.err = partitionType(rt, "", false, false, res.public)
+	sort.Strings(res.mutable)
+	sort.Strings(res.immutable)
 	partitionCache.Store(rt, res)
-	return cloneStrings(mut), cloneStrings(imm), perr
+	return res
 }
 
 // partitionType recursively walks rt and assigns each leaf path to either
 // the mutable or immutable bucket. parentMutable propagates a `reload:"true"`
 // tag from an enclosing struct field, so every leaf below an opted-in
-// branch inherits mutability.
-func partitionType(rt reflect.Type, prefix string, parentMutable bool) (mutable, immutable []string, err error) {
+// branch inherits mutability; parentPublic does the same for the
+// ",public" option. Mutable public leaves are added to public.
+func partitionType(
+	rt reflect.Type, prefix string, parentMutable, parentPublic bool, public map[string]bool,
+) (mutable, immutable []string, err error) {
 	for i := 0; i < rt.NumField(); i++ {
 		field := rt.Field(i)
 		if !field.IsExported() {
 			continue
 		}
 		path := fieldPath(prefix, field)
-		mutableHere := parentMutable || isReloadTagged(field)
+		tagMutable, tagPublic, tagPrivate := parseReloadTag(field)
+		mutableHere := parentMutable || tagMutable
+		publicHere := (parentPublic || tagPublic) && !tagPrivate
 
 		// Embedded struct: recurse. Anonymous embeds with no yaml tag
 		// inline at the parent level (matching yaml's "inline" behavior),
@@ -100,7 +132,7 @@ func partitionType(rt reflect.Type, prefix string, parentMutable bool) (mutable,
 			if field.Anonymous && field.Tag.Get("yaml") == "" {
 				subPrefix = prefix
 			}
-			subMut, subImm, subErr := partitionType(ft, subPrefix, mutableHere)
+			subMut, subImm, subErr := partitionType(ft, subPrefix, mutableHere, publicHere, public)
 			if subErr != nil {
 				return nil, nil, subErr
 			}
@@ -111,6 +143,9 @@ func partitionType(rt reflect.Type, prefix string, parentMutable bool) (mutable,
 
 		if mutableHere {
 			mutable = append(mutable, path)
+			if publicHere {
+				public[path] = true
+			}
 		} else {
 			immutable = append(immutable, path)
 		}
@@ -118,10 +153,22 @@ func partitionType(rt reflect.Type, prefix string, parentMutable bool) (mutable,
 	return mutable, immutable, nil
 }
 
-// isReloadTagged reports whether the field carries `reload:"true"`.
-// Any other value (including empty) means immutable.
-func isReloadTagged(f reflect.StructField) bool {
-	return f.Tag.Get(reloadTagName) == reloadTagValue
+// parseReloadTag reads the reload tag: mutable when its first segment is
+// exactly "true"; public or private when a later segment says so.
+// Unknown options are ignored, as encoding/json ignores them.
+func parseReloadTag(f reflect.StructField) (mutable, public, private bool) {
+	name, opts, _ := strings.Cut(f.Tag.Get(reloadTagName), ",")
+	for opts != "" {
+		var o string
+		o, opts, _ = strings.Cut(opts, ",")
+		switch o {
+		case reloadPublicOption:
+			public = true
+		case reloadPrivateOption:
+			private = true
+		}
+	}
+	return name == reloadTagValue, public, private
 }
 
 // fieldPath joins prefix with the field's yaml-tag-derived name (or
@@ -178,8 +225,9 @@ func isLeafStruct(rt reflect.Type) bool {
 }
 
 // FieldDiff carries the before/after values for a single dotted path. It
-// is the value type of the diff map produced by diffPaths and surfaced in
-// reload bus events.
+// is the value type of the diff map produced by diffPaths. Reload events
+// carry one only for a field tagged `reload:"true,public"` (see
+// ReloadedPayload.Values).
 type FieldDiff struct {
 	From any `json:"from"`
 	To   any `json:"to"`

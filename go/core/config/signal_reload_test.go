@@ -21,7 +21,7 @@ func TestWatchSignal_RejectsEmptyArgs(t *testing.T) {
 	opts := config.Options{ProjectConfigPath: path}
 	var loaded reloadCfg
 	require.NoError(t, config.Load(&loaded, opts))
-	r := config.New(&loaded, opts)
+	r := mustNew(t, &loaded, opts)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -37,7 +37,7 @@ func TestWatchSignal_RejectsNilSignal(t *testing.T) {
 	opts := config.Options{ProjectConfigPath: path}
 	var loaded reloadCfg
 	require.NoError(t, config.Load(&loaded, opts))
-	r := config.New(&loaded, opts)
+	r := mustNew(t, &loaded, opts)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -62,7 +62,7 @@ func TestWatchSignal_E2EReloadOnSignal(t *testing.T) {
 	var loaded reloadCfg
 	require.NoError(t, config.Load(&loaded, opts))
 	pub := &recordingPublisher{}
-	r := config.New(&loaded, opts, config.WithReloadPublisher(pub))
+	r := mustNew(t, &loaded, opts, config.WithReloadPublisher(pub))
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -129,7 +129,7 @@ func TestWatchSignal_VetoDoesNotKillWatcher(t *testing.T) {
 	var loaded reloadCfg
 	require.NoError(t, config.Load(&loaded, opts))
 	pub := &recordingPublisher{}
-	r := config.New(&loaded, opts, config.WithReloadPublisher(pub))
+	r := mustNew(t, &loaded, opts, config.WithReloadPublisher(pub))
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

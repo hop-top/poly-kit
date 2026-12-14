@@ -473,7 +473,7 @@ func TestLegacy_ReloadSourcePathsReportFileInUse(t *testing.T) {
 	var cfg legacyCfg
 	require.NoError(t, config.Load(&cfg, opts))
 	pub := &recordingPublisher{}
-	r := config.New(&cfg, opts, config.WithReloadPublisher(pub))
+	r := mustNew(t, &cfg, opts, config.WithReloadPublisher(pub))
 	writeFile(t, legacyJSON, `{"name": "newer"}`)
 	require.Error(t, r.Reload(opts), "name is immutable: veto proves the legacy file is re-read")
 
