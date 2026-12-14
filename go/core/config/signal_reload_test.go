@@ -173,3 +173,52 @@ func TestWatchSignal_VetoDoesNotKillWatcher(t *testing.T) {
 // platforms' test cases.
 var _ = filepath.Join
 var _ = os.Getpid
+
+// TestWatchSignal_RecoversPanickingReload: a validator (or Finalize) that
+// panics must not end the watch; the panic is published as aborted.
+func TestWatchSignal_RecoversPanickingReload(t *testing.T) {
+	dir := t.TempDir()
+	initial := reloadCfg{ListenAddr: ":8080", Endpoint: "https://before"}
+	path := writeReloadYAML(t, dir, initial)
+	opts := config.Options{ProjectConfigPath: path}
+	var loaded reloadCfg
+	require.NoError(t, config.Load(&loaded, opts))
+	pub := &recordingPublisher{}
+	r := mustNew(t, &loaded, opts, config.WithReloadPublisher(pub),
+		config.WithReloadValidate(func(c *reloadCfg) error {
+			if c.Endpoint == "https://panic" {
+				panic("validator blew up on secret-value")
+			}
+			return nil
+		}))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- r.WatchSignal(ctx, syscall.SIGUSR2) }()
+	time.Sleep(50 * time.Millisecond)
+
+	bad := initial
+	bad.Endpoint = "https://panic"
+	writeReloadYAML(t, dir, bad)
+	require.NoError(t, syscall.Kill(syscall.Getpid(), syscall.SIGUSR2))
+	p := waitForEvent(t, pub, string(config.DefaultReloadTopics.ReloadFailed), 1)[0].
+		Payload.(config.ReloadFailedPayload)
+	assert.Equal(t, config.ReloadFailReasonAborted, p.Reason)
+	assert.Equal(t, "config reload: aborted by a panic", p.Error)
+	assert.NotContains(t, payloadJSON(t, p), "secret-value")
+
+	good := initial
+	good.Endpoint = "https://after"
+	writeReloadYAML(t, dir, good)
+	require.NoError(t, syscall.Kill(syscall.Getpid(), syscall.SIGUSR2))
+	waitForEvent(t, pub, string(config.DefaultReloadTopics.Reloaded), 1)
+	assert.Equal(t, "https://after", r.Snapshot().Endpoint, "watch survived the panic")
+
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("WatchSignal did not exit after ctx cancel")
+	}
+}

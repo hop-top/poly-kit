@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
@@ -100,9 +101,23 @@ type Options struct {
 	// non-nil Viper.
 	EnvOverride func(cfg any)
 
-	// Overrides, when non-empty, is applied last (after EnvOverride) and wins
+	// Overrides, when non-empty, is applied after EnvOverride and wins
 	// over every other layer. Build it from CLI flags via ParseConfigArgs.
 	Overrides map[string]any
+
+	// Finalize, if non-nil, is called with the merged config last, after
+	// Overrides: the place to fill values computed from the merge
+	// (resolved paths, derived ports, defaults that depend on other
+	// keys). An error fails the load, wrapped as "finalize config: ...".
+	// Every Load runs it, so a Reloadable compares a resolved candidate
+	// against its resolved snapshot. It must be deterministic: the same
+	// merged input must resolve to the same values, or a reload sees an
+	// immutable field change on every run and is refused. It must not
+	// call Reload or Options on a Reloadable that loads through it (the
+	// reload lock is held; it deadlocks). Changes it makes are not
+	// recorded as origins by LoadWithOrigins. Build a typed one with
+	// FinalizeFor.
+	Finalize func(cfg any) error
 
 	// Project, when non-nil, restricts ProjectConfigPath only (forbidden
 	// keys, narrow-only lists); every other layer is unaffected. Nil keeps
@@ -284,6 +299,11 @@ func load(dst any, opts Options, rec *originRec) error {
 	if rec != nil {
 		rec.set(opts.Overrides, LayerOverride, "")
 	}
+	if opts.Finalize != nil {
+		if err := opts.Finalize(dst); err != nil {
+			return &finalizeError{err: err}
+		}
+	}
 	// We do NOT sync the merged dst back into viper at "Set" precedence —
 	// doing so would clobber env-bound values that AutomaticEnv resolves at
 	// runtime, and viper's precedence tree (override > flag > env > default)
@@ -356,3 +376,23 @@ func recordFile(rec *originRec, path string, layer LayerName, opts Options) erro
 	rec.set(doc, layer, path)
 	return nil
 }
+
+// FinalizeFor adapts a typed finalizer for Options.Finalize. Loading into
+// any destination other than *T fails with an error naming both types;
+// it is never skipped silently.
+func FinalizeFor[T any](fn func(*T) error) func(cfg any) error {
+	return func(cfg any) error {
+		c, ok := cfg.(*T)
+		if !ok {
+			return fmt.Errorf("FinalizeFor[%s] got %T", reflect.TypeFor[T](), cfg)
+		}
+		return fn(c)
+	}
+}
+
+// finalizeError marks a Load failure raised by Options.Finalize, so a
+// Reloadable can report it as finalize_error.
+type finalizeError struct{ err error }
+
+func (e *finalizeError) Error() string { return "finalize config: " + e.err.Error() }
+func (e *finalizeError) Unwrap() error { return e.err }

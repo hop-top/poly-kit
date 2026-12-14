@@ -142,8 +142,8 @@ func WithReloadSource(src string) ReloadOption {
 }
 
 // WithReloadValidate installs a validator. New runs it on the initial
-// snapshot, and Reload on every candidate it loads, before the
-// immutable-field check and the swap. So it
+// snapshot, and Reload on every candidate it loads (after
+// Options.Finalize), before the immutable-field check and the swap. So it
 // also sees candidates the immutable check would refuse, and its error
 // then wins: a candidate that is invalid and changes an immutable field
 // fails with the validator's error, not ErrImmutableChanged.
@@ -254,19 +254,18 @@ func (e *ErrImmutableChanged) Is(target error) bool {
 	return ok
 }
 
-// Reload re-runs Load against newOpts, partitions the result, and:
+// Reload re-runs Load against newOpts (files, env, overrides, then
+// Options.Finalize), partitions the result, and:
 //
-//   - returns the wrapped error from Load if loading fails — emitting a
-//     reload_failed event with a fixed summary (never the error text)
+//   - returns the wrapped error from Load if loading or Finalize fails —
+//     emitting a reload_failed event with a fixed summary (never the
+//     error text)
 //   - returns the wrapped validator error (without swapping) if the
 //     WithReloadValidate validator rejects the new snapshot — emitting a
 //     reload_failed event with reason validation_error
 //   - returns ErrImmutableChanged (without swapping) if any non-tagged
 //     field differs from the held snapshot — emitting a reload_failed
 //     event with the offending paths
-//   - returns the wrapped validator error (without swapping) if the
-//     WithReloadValidate validator rejects the new snapshot — emitting a
-//     reload_failed event with reason validation_error
 //   - otherwise atomically swaps the held snapshot to the new pointer,
 //     replaces the held Options with newOpts, and emits a reloaded event
 //     naming the changed reloadable paths (values for public ones only)
@@ -281,7 +280,12 @@ func (r *Reloadable[T]) Reload(newOpts Options) error {
 	old := r.cur.Load()
 	var fresh T
 	if err := Load(&fresh, newOpts); err != nil {
-		r.publishFailed(newOpts, ReloadFailReasonLoadError, nil, err)
+		reason := ReloadFailReasonLoadError
+		var fe *finalizeError
+		if errors.As(err, &fe) {
+			reason = ReloadFailReasonFinalizeError
+		}
+		r.publishFailed(newOpts, reason, nil, err)
 		return fmt.Errorf("config reload: %w", err)
 	}
 
@@ -382,6 +386,8 @@ func (r *Reloadable[T]) publishReloaded(
 var reloadFailSummary = map[ReloadFailReason]string{
 	ReloadFailReasonLoadError:       "config reload: load failed",
 	ReloadFailReasonValidationError: "config reload: validation failed",
+	ReloadFailReasonFinalizeError:   "config reload: finalize failed",
+	ReloadFailReasonAborted:         "config reload: aborted by a panic",
 }
 
 // publishFailed fires the failure topic. It carries paths, never field

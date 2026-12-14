@@ -20,6 +20,15 @@ const (
 	// WithReloadValidate rejected the freshly-loaded snapshot. The
 	// snapshot is unchanged.
 	ReloadFailReasonValidationError ReloadFailReason = "validation_error"
+
+	// ReloadFailReasonFinalizeError means Options.Finalize failed on the
+	// freshly-loaded snapshot. The snapshot is unchanged.
+	ReloadFailReasonFinalizeError ReloadFailReason = "finalize_error"
+
+	// ReloadFailReasonAborted means a reload started by WatchSignal
+	// panicked (in Finalize or the validator, say); the watcher
+	// recovered. The snapshot is unchanged.
+	ReloadFailReasonAborted ReloadFailReason = "aborted"
 )
 
 // ReloadedPayload is the bus payload for kit.config.snapshot.reloaded.
