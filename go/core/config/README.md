@@ -22,6 +22,7 @@ is [`cascade/`](cascade/README.md).
 - load into a `map[string]any` with nested maps merging across layers → `Options.DeepMergeMaps: true`
 - enforce monotonic multi-layer locks, narrowing, requirements, provenance and override checks → [`cascade/`](cascade/README.md)
 - hot reload → `config.New(&cfg, opts, config.WithReloadPublisher(pub))`, read via `Snapshot()`, `go r.WatchSignal(ctx, syscall.SIGHUP)`
+- vet a reload before it applies → `config.WithReloadValidate(func(c *Cfg) error { ... })`
 
 ## Quick start
 
@@ -52,7 +53,9 @@ err = config.Load(&cfg, config.Options{
 - Legacy file in use: `Get`/`List`/`Load`/`LoadWithOrigins`/reload all read it through one resolver. `OnLegacyConfig(used, canonical)` fires once per `Load`, `LoadWithOrigins` or reload that takes the user layer from a legacy file (after it merged), never from `Get`, `List`, `Set`, `Unset` or path listing. `MigrateOptions.WriteBack` is skipped for the legacy file (it would rewrite another tool's file, possibly JSON, as YAML); in-memory migration still applies. `Set`/`SetValue`/`Unset` on `ScopeUser` write the canonical file seeded from the legacy content (block-style YAML); the legacy file is never touched, and once canonical exists it shadows legacy. `Unset` of an absent key creates nothing.
 - `Paths`/`PathsForTool` are unchanged. `PathsForToolWithLegacy(cwd, tool, legacy)` and `WithLegacyUserPaths(chain, legacy)` add `ResolvedPath` entries with `Source` `"user-legacy"` right after `"user"`, `Exists` real; they show every candidate, including ones a present canonical file makes inert. Reload `SourcePaths` carries the file in use in the user slot.
 - Reload: fields are immutable unless tagged `reload:"true"`; a changed immutable field returns `*ErrImmutableChanged` and keeps the old snapshot. Treat every `*T` from `Snapshot()` as immutable.
+- Reload validator (`WithReloadValidate`): runs on the candidate after the immutable check, before the swap; an error keeps the old snapshot and Options, comes back wrapped (`errors.Is`/`As` see it) and publishes `reload_failed` with reason `validation_error`. Its type must be `func(*T) error` for the Reloadable's `T`; `New` panics otherwise.
 - Reload events `kit.config.snapshot.reloaded` / `kit.config.snapshot.reload_failed` publish only when `WithReloadPublisher` is set; `SourcePaths` order is system, user, project, then `ExtraConfigPaths`.
+- Reload events carry no config values by default. `ReloadedPayload.Changed` lists the changed reloadable paths; `Values` holds from/to only for fields tagged `reload:"true,public"` (or below a struct so tagged). `ReloadFailedPayload` carries the vetoing immutable paths in `Offending` and never a value; its `Error` is redacted with `redact.Default()` for load and validation errors. `ErrImmutableChanged` names paths, not values.
 
 ## Neighbours
 

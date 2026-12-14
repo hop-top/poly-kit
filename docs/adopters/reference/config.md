@@ -355,11 +355,47 @@ non-tagged field differs between the held and freshly-loaded snapshots.
 A struct field tagged `reload:"true"` short-circuits — every nested
 field beneath it is treated as mutable.
 
+Add `,public` to let reload events show a field's old and new values:
+
+```go
+type AppConfig struct {
+    APIKey   string `yaml:"api_key" reload:"true"`          // values never published
+    LogLevel string `yaml:"log_level" reload:"true,public"` // values published
+}
+```
+
+`public` inherits like mutability: on a struct field it covers every
+leaf beneath. It has no effect on an immutable field. Leave it off any
+field that may hold a secret.
+
 Embedded structs traverse recursively. Anonymous embeds with no yaml
 tag inline at the parent level (matching yaml's "inline" behavior).
 
 Maps and slices are leaves: a single tag governs the whole value, and
 diffing uses `reflect.DeepEqual`. Per-element opt-in is out of scope.
+
+### Validating a reload
+
+`WithReloadValidate` checks each candidate snapshot before it goes
+live. It runs after the immutable-field check and before the swap:
+
+```go
+r := config.New(&cfg, opts,
+    config.WithReloadPublisher(pub),
+    config.WithReloadValidate(func(c *AppConfig) error {
+        if c.Workers < 1 {
+            return errors.New("workers must be at least 1")
+        }
+        return nil
+    }),
+)
+```
+
+An error keeps the old snapshot and Options. `Reload` returns it
+wrapped (`config reload: validate: ...`; `errors.Is` and `errors.As`
+see the validator's error), and a `reload_failed` event with reason
+`validation_error` is published. The validator's type must be
+`func(*T) error` for the Reloadable's `T`; `New` panics otherwise.
 
 ### Atomic snapshot swap
 
@@ -380,12 +416,24 @@ Reload outcomes publish on two topics (when a publisher is attached via
 | Topic                                  | Payload                | When                              |
 |----------------------------------------|------------------------|-----------------------------------|
 | `kit.config.snapshot.reloaded`         | `ReloadedPayload`      | snapshot swapped successfully     |
-| `kit.config.snapshot.reload_failed`    | `ReloadFailedPayload`  | immutable veto OR Load failure    |
+| `kit.config.snapshot.reload_failed`    | `ReloadFailedPayload`  | immutable veto, Load failure or validator rejection |
 
-`ReloadFailedPayload.Reason` distinguishes `immutable_changed` from
-`load_error`. Both payloads include the ordered `SourcePaths` Load
-considered (system, user, project, then ExtraConfigPaths) so
-subscribers can attribute the change.
+Events carry field paths, not config values:
+
+- `ReloadedPayload.Changed` lists, sorted, every reloadable path whose
+  value changed (empty, never null, on a no-op reload).
+  `ReloadedPayload.Values` holds `{from, to}` only for the changed paths
+  tagged `reload:"true,public"`.
+- `ReloadFailedPayload.Reason` is `immutable_changed`, `load_error` or
+  `validation_error`. `Offending` lists the immutable paths that vetoed
+  the reload; no value is published for them. `Error` is the error
+  text, passed through `redact.Default()` for load and validation
+  errors, since a decoder or a validator may quote a value. The error
+  `Reload` returns is not redacted.
+
+Both payloads include the ordered `SourcePaths` Load considered
+(system, user, project, then ExtraConfigPaths) so subscribers can
+attribute the change.
 
 Topics may be overridden per adopter via `WithReloadTopics` or
 `WithReloadTopicPrefix`. The default prefix `kit.config.snapshot`
