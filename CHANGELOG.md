@@ -2,6 +2,8 @@
 
 ## [0.5.0-beta.23](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.22...kit/v0.5.0-beta.23) (2026-12-14)
 
+The hop-top team is happy to announce Kit 0.5.0-beta.23. This release includes maintenance release with bug fixes.
+
 
 ### ⚠ BREAKING CHANGES
 
@@ -11,6 +13,8 @@
 
 * **config:** keep values out of reload events; add reload validator ([b0dbaa0](https://github.com/hop-top/poly-kit/commit/b0dbaa0bfe73818585f3d3070b77e283a5e45236))
 * **config:** resolve config in Load before reload compares ([6cfba64](https://github.com/hop-top/poly-kit/commit/6cfba646ace8afb1cfb2302de1b8cb18980146cb))
+
+Full diff: [kit/v0.5.0-beta.22...kit/v0.5.0-beta.23](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.22...kit/v0.5.0-beta.23)
 
 ## [0.5.0-beta.22](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.21...kit/v0.5.0-beta.22) (2026-12-10)
 
