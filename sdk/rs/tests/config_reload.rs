@@ -107,10 +107,9 @@ fn reload_vetoes_immutable_change() {
         ev[0].payload["offending"],
         serde_json::json!(["listen_addr"])
     );
-    assert_eq!(
-        ev[0].payload["mutable_diff"]["listen_addr"],
-        serde_json::json!({"from": ":8080", "to": ":9090"})
-    );
+    // Paths only: the immutable field's values stay out of the event.
+    assert!(ev[0].payload.get("mutable_diff").is_none());
+    assert!(!ev[0].payload.to_string().contains(":9090"));
 }
 
 #[test]
@@ -122,10 +121,10 @@ fn reload_publishes_success_diff() {
     write_cfg(dir.path(), &up);
     r.reload(opts.clone()).unwrap();
     let ev = wait_for(&rec, "kit.config.snapshot.reloaded", 1);
-    assert_eq!(
-        ev[0].payload["mutable_diff"]["endpoint"],
-        serde_json::json!({"from": "https://api.example.com", "to": "https://api.example.net"})
-    );
+    // endpoint is reloadable but not public: its path is reported, its
+    // values are not.
+    assert_eq!(ev[0].payload["changed"], serde_json::json!(["endpoint"]));
+    assert!(ev[0].payload.get("values").is_none());
     let p = opts.project_config_path.display().to_string();
     assert_eq!(
         ev[0].payload["source_paths"],
@@ -149,11 +148,8 @@ fn reload_load_failure_leaves_snapshot() {
     let ev = wait_for(&rec, "kit.config.snapshot.reload_failed", 1);
     assert_eq!(ev[0].payload["reason"], "load_error");
     assert!(ev[0].payload.get("offending").is_none());
-    // The event carries the cause unwrapped, as in Go.
-    assert!(ev[0].payload["error"]
-        .as_str()
-        .unwrap()
-        .starts_with("load config "));
+    // The event carries a fixed summary, never the cause, as in Go.
+    assert_eq!(ev[0].payload["error"], "config reload: load failed");
 }
 
 #[test]

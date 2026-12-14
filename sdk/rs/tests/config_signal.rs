@@ -166,12 +166,12 @@ async fn watch_signal_publishes_a_panicked_reload() {
     ready_rx.await.expect("handlers installed");
     kill("-WINCH");
     let failed = wait_for(&rec, "kit.config.snapshot.reload_failed", 1);
-    let err = failed[0].payload["error"].as_str().unwrap().to_string();
-    assert!(
-        err.starts_with("config reload: task ") && err.contains("boom"),
-        "{err}"
+    assert_eq!(
+        failed[0].payload["error"],
+        "config reload: aborted by a panic"
     );
-    assert_eq!(failed[0].payload["reason"], "load_error");
+    assert_eq!(failed[0].payload["reason"], "aborted");
+    assert!(!failed[0].payload.to_string().contains("boom"));
     // The watch survives: the next signal reloads normally.
     kill("-WINCH");
     wait_for(&rec, "kit.config.snapshot.reloaded", 1);

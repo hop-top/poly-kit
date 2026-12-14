@@ -22,8 +22,9 @@ where
     ///
     /// Reload errors do not end the watch: the failure event is
     /// published and the next signal is awaited. A reload that panics is
-    /// published as `reload_failed` (`load_error`, `config reload: task
-    /// ... panicked ...`) and the watch goes on. Errors only for no
+    /// published as `reload_failed` (reason `aborted`, `config reload:
+    /// aborted by a panic`; the panic text is not published) and the
+    /// watch goes on. Errors only for no
     /// signals (`config.WatchSignal: at least one signal required`) or a
     /// signal handler that cannot be installed.
     ///

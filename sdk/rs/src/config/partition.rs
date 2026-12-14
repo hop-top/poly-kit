@@ -9,6 +9,8 @@
 //! (Go's untagged embed) contributes its leaves at the parent level;
 //! lists and maps are leaves compared whole.
 
+use std::collections::BTreeSet;
+
 use serde::Serialize;
 
 use super::Value;
@@ -18,6 +20,8 @@ use super::Value;
 pub struct Field {
     name: String,
     reload: bool,
+    public: bool,
+    private: bool,
     shape: Shape,
 }
 
@@ -34,6 +38,8 @@ impl Field {
         Field {
             name: name.into(),
             reload: false,
+            public: false,
+            private: false,
             shape: Shape::Leaf,
         }
     }
@@ -43,6 +49,8 @@ impl Field {
         Field {
             name: name.into(),
             reload: false,
+            public: false,
+            private: false,
             shape: Shape::Nested(fields),
         }
     }
@@ -58,6 +66,8 @@ impl Field {
         Field {
             name: String::new(),
             reload: false,
+            public: false,
+            private: false,
             shape: Shape::Inline(fields),
         }
     }
@@ -65,6 +75,27 @@ impl Field {
     /// Marks the field hot-reloadable (Go's `reload:"true"`).
     pub fn reloadable(mut self) -> Field {
         self.reload = true;
+        self
+    }
+
+    /// Lets reload events carry the field's old and new values, or
+    /// those of every leaf beneath a struct (Go's `reload:"true,public"`).
+    /// Without it an event names a changed field but never shows its
+    /// values. Publicness inherits independently of mutability: a
+    /// struct marked public but not reloadable stays immutable, yet each
+    /// reloadable leaf beneath it is public. Only reloadable leaves are
+    /// ever published.
+    pub fn public(mut self) -> Field {
+        self.public = true;
+        self
+    }
+
+    /// Turns publicness off again for this field, or a struct and every
+    /// leaf beneath it, under a public branch (Go's `,private`). A
+    /// descendant may opt back in with [`Field::public`]; on one field,
+    /// private wins.
+    pub fn private(mut self) -> Field {
+        self.private = true;
         self
     }
 }
@@ -137,15 +168,19 @@ fn listed(fields: &[Field], m: &super::Map, prefix: &str, out: &mut Vec<String>)
     }
 }
 
-fn walk(
-    fields: &[Field],
-    prefix: &str,
-    parent_mut: bool,
-    m: &mut Vec<String>,
-    i: &mut Vec<String>,
-) {
+/// Leaf paths split into reloadable (`m`), immutable (`i`) and the
+/// reloadable ones whose values events may carry (`public`).
+#[derive(Default)]
+struct Split {
+    m: Vec<String>,
+    i: Vec<String>,
+    public: BTreeSet<String>,
+}
+
+fn walk(fields: &[Field], prefix: &str, parent_mut: bool, parent_pub: bool, out: &mut Split) {
     for f in fields {
         let here = parent_mut || f.reload;
+        let public = (parent_pub || f.public) && !f.private;
         let path = if prefix.is_empty() {
             f.name.clone()
         } else {
@@ -154,28 +189,44 @@ fn walk(
         match &f.shape {
             Shape::Leaf => {
                 if here {
-                    m.push(path)
+                    if public {
+                        out.public.insert(path.clone());
+                    }
+                    out.m.push(path)
                 } else {
-                    i.push(path)
+                    out.i.push(path)
                 }
             }
-            Shape::Nested(sub) => walk(sub, &path, here, m, i),
-            Shape::Inline(sub) => walk(sub, prefix, here, m, i),
+            Shape::Nested(sub) => walk(sub, &path, here, public, out),
+            Shape::Inline(sub) => walk(sub, prefix, here, public, out),
         }
     }
+}
+
+fn split<T: ReloadFields>() -> Split {
+    let mut out = Split::default();
+    walk(&T::reload_fields(), "", false, false, &mut out);
+    out.m.sort();
+    out.i.sort();
+    out
 }
 
 /// The dotted leaf paths of `T`, split into (reloadable, immutable),
 /// each sorted.
 pub fn partition<T: ReloadFields>() -> (Vec<String>, Vec<String>) {
-    let (mut m, mut i) = (Vec::new(), Vec::new());
-    walk(&T::reload_fields(), "", false, &mut m, &mut i);
-    m.sort();
-    i.sort();
-    (m, i)
+    let s = split::<T>();
+    (s.m, s.i)
 }
 
-/// Before and after values at one path, as published in reload events.
+/// The reloadable leaf paths of `T` marked [`Field::public`].
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn public_paths<T: ReloadFields>() -> BTreeSet<String> {
+    split::<T>().public
+}
+
+/// Before and after values at one path. Reload events carry one only
+/// for a field marked [`Field::public`] (`values` on the `reloaded`
+/// event).
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct FieldDiff {
     pub from: Value,

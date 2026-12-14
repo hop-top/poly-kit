@@ -18,6 +18,11 @@ pub enum ErrorKind {
     /// Go `*ErrImmutableChanged`: a reload changed a field not marked
     /// reloadable. [`Error::immutable_paths`] lists them.
     ImmutableChanged,
+    /// [`Options::finalize`](super::Options::finalize) failed.
+    Finalize,
+    /// The reload validator ([`Reloadable::with_validate`](super::Reloadable::with_validate))
+    /// rejected the new snapshot.
+    Validation,
     /// A file that must exist does not (`os.ErrNotExist`).
     NotFound,
     /// Other filesystem failure.
