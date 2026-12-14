@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.0-alpha.14](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.13...kit-rs/v0.5.0-alpha.14) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **rs:** ReloadedPayload.mutable_diff replaced by changed and values; ReloadFailedPayload.mutable_diff removed; reload_failed error is a fixed summary per reason, not the cause text; a panicked watch_signal reload reports reason aborted, not load_error; ReloadFailReason is non_exhaustive with new variants FinalizeError and Aborted; new pub field Options.finalize breaks exhaustive Options struct literals.
+
+### Bug Fixes
+
+* **rs:** value-free reload events, reload validator, load finalize ([eb1bb80](https://github.com/hop-top/poly-kit/commit/eb1bb80b513afb68a648a89450aa7ef541a47ee6))
+
 ## [0.5.0-alpha.13](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.12...kit-rs/v0.5.0-alpha.13) (2026-12-10)
 
 The hop-top team is happy to announce Kit's Rust SDK 0.5.0-alpha.13. This release includes new features and bug fixes.
