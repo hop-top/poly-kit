@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -23,6 +24,9 @@ import (
 // struct tag; immutable changes are vetoed at reload time. See Partition
 // (added in a follow-up subtask) for the partitioning contract.
 //
+// Reload events name changed fields but carry their values only for
+// fields tagged `reload:"true,public"`; see ReloadedPayload.
+//
 // A Reloadable holds the live Options used to re-run Load. Callers may
 // pass a fresh Options to Reload — typically only ExtraConfigPaths varies
 // across reloads — and the new Options replaces the held one on success.
@@ -35,13 +39,16 @@ type Reloadable[T any] struct {
 	pub    domain.EventPublisher
 	topics ReloadTopics
 	source string
+	// validate, when set, vets each candidate snapshot before the swap.
+	validate func(*T) error
 }
 
 // ReloadTopics holds the per-action topic strings emitted by Reloadable.
 //
 // Reloadable publishes one event per reload outcome:
 //   - Reloaded     — Reload swapped the snapshot atomically
-//   - ReloadFailed — Reload was vetoed (immutable diff or load error)
+//   - ReloadFailed — Reload was refused (immutable diff, load error or
+//     validation error)
 //
 // Adopters override individual actions with WithReloadTopics or replace
 // both with WithReloadTopicPrefix.
@@ -72,6 +79,16 @@ type reloadConfig struct {
 	pub    domain.EventPublisher
 	topics ReloadTopics
 	source string
+	// validate is the last WithReloadValidate; New checks its T.
+	validate *validatorSpec
+}
+
+// validatorSpec records a WithReloadValidate call: the validator (nil
+// clears) and the type it was written for, so New can refuse a
+// mismatched one even when fn is a typed nil.
+type validatorSpec struct {
+	fn   any
+	want reflect.Type
 }
 
 // WithReloadPublisher attaches an EventPublisher used to emit reload
@@ -124,13 +141,42 @@ func WithReloadSource(src string) ReloadOption {
 	return func(c *reloadConfig) { c.source = src }
 }
 
+// WithReloadValidate installs a validator. New runs it on the initial
+// snapshot, and Reload on every candidate it loads, before the
+// immutable-field check and the swap. So it
+// also sees candidates the immutable check would refuse, and its error
+// then wins: a candidate that is invalid and changes an immutable field
+// fails with the validator's error, not ErrImmutableChanged.
+//
+// A non-nil error refuses the reload: the held snapshot and Options stay,
+// Reload returns the error wrapped (errors.Is and errors.As see it), and
+// a reload_failed event with reason validation_error is published. The
+// validator must not keep or mutate the candidate, and must not call
+// Reload or Options on the Reloadable: Reload holds its lock while the
+// validator runs, so either deadlocks. Snapshot is safe.
+//
+// T must match the Reloadable's type parameter; New panics otherwise,
+// a typed nil included. The last WithReloadValidate wins; a nil fn
+// clears an earlier one.
+func WithReloadValidate[T any](fn func(*T) error) ReloadOption {
+	spec := &validatorSpec{want: reflect.TypeFor[T]()}
+	if fn != nil {
+		spec.fn = fn
+	}
+	return func(c *reloadConfig) { c.validate = spec }
+}
+
 // New constructs a Reloadable seeded with initial. opts is the live
 // Options re-used by Reload when no fresh Options is supplied. Caller
 // keeps ownership of initial after the call; Reloadable does not mutate
 // it. Pass options to attach a publisher and customize topics.
 //
-// initial must be non-nil. Pass a freshly Load()-ed pointer.
-func New[T any](initial *T, opts Options, options ...ReloadOption) *Reloadable[T] {
+// initial must be non-nil. Pass a freshly Load()-ed pointer. New panics
+// when a WithReloadValidate validator takes a type other than *T. With a
+// validator, New runs it on initial and returns its error wrapped
+// ("config: validate initial snapshot: ...") and no Reloadable, so the
+// live snapshot is always one the validator accepted.
+func New[T any](initial *T, opts Options, options ...ReloadOption) (*Reloadable[T], error) {
 	if initial == nil {
 		panic("config.New: initial *T is nil")
 	}
@@ -147,8 +193,22 @@ func New[T any](initial *T, opts Options, options ...ReloadOption) *Reloadable[T
 		topics: cfg.topics,
 		source: cfg.source,
 	}
+	if v := cfg.validate; v != nil {
+		if v.want != reflect.TypeFor[T]() {
+			panic(fmt.Sprintf(
+				"config.New: WithReloadValidate validator is func(*%s) error, want func(*%s) error",
+				v.want, reflect.TypeFor[T](),
+			))
+		}
+		if v.fn != nil {
+			r.validate = v.fn.(func(*T) error)
+			if err := r.validate(initial); err != nil {
+				return nil, fmt.Errorf("config: validate initial snapshot: %w", err)
+			}
+		}
+	}
 	r.cur.Store(initial)
-	return r
+	return r, nil
 }
 
 // Snapshot returns the current snapshot pointer. Readers must treat the
@@ -174,7 +234,8 @@ func (r *Reloadable[T]) Options() Options {
 // snapshot held by the Reloadable is unchanged.
 //
 // The Paths slice lists the dotted field paths whose values differ. The
-// failure event published to the bus carries the same list.
+// failure event published to the bus carries the same list. Neither the
+// error text nor the event carries the fields' values.
 type ErrImmutableChanged struct {
 	Paths []string
 }
@@ -195,14 +256,20 @@ func (e *ErrImmutableChanged) Is(target error) bool {
 
 // Reload re-runs Load against newOpts, partitions the result, and:
 //
+//   - returns the wrapped error from Load if loading fails — emitting a
+//     reload_failed event with a fixed summary (never the error text)
+//   - returns the wrapped validator error (without swapping) if the
+//     WithReloadValidate validator rejects the new snapshot — emitting a
+//     reload_failed event with reason validation_error
 //   - returns ErrImmutableChanged (without swapping) if any non-tagged
 //     field differs from the held snapshot — emitting a reload_failed
 //     event with the offending paths
-//   - returns the wrapped error from Load if loading fails — emitting a
-//     reload_failed event with the error string
+//   - returns the wrapped validator error (without swapping) if the
+//     WithReloadValidate validator rejects the new snapshot — emitting a
+//     reload_failed event with reason validation_error
 //   - otherwise atomically swaps the held snapshot to the new pointer,
 //     replaces the held Options with newOpts, and emits a reloaded event
-//     with the mutable diff
+//     naming the changed reloadable paths (values for public ones only)
 //
 // Reload serializes concurrent calls via an internal mutex. Readers using
 // Snapshot() are not blocked by an in-flight reload; they observe either
@@ -214,19 +281,26 @@ func (r *Reloadable[T]) Reload(newOpts Options) error {
 	old := r.cur.Load()
 	var fresh T
 	if err := Load(&fresh, newOpts); err != nil {
-		r.publishLoadFailed(newOpts, err)
+		r.publishFailed(newOpts, ReloadFailReasonLoadError, nil, err)
 		return fmt.Errorf("config reload: %w", err)
+	}
+
+	if r.validate != nil {
+		if err := r.validate(&fresh); err != nil {
+			r.publishFailed(newOpts, ReloadFailReasonValidationError, nil, err)
+			return fmt.Errorf("config reload: validate: %w", err)
+		}
 	}
 
 	mutablePaths, immutablePaths, err := Partition(&fresh)
 	if err != nil {
-		r.publishLoadFailed(newOpts, err)
+		r.publishFailed(newOpts, ReloadFailReasonLoadError, nil, err)
 		return fmt.Errorf("config reload: partition new snapshot: %w", err)
 	}
 
 	immDiff, err := diffPaths(old, &fresh, immutablePaths)
 	if err != nil {
-		r.publishLoadFailed(newOpts, err)
+		r.publishFailed(newOpts, ReloadFailReasonLoadError, nil, err)
 		return fmt.Errorf("config reload: diff immutable: %w", err)
 	}
 	if len(immDiff) > 0 {
@@ -236,19 +310,19 @@ func (r *Reloadable[T]) Reload(newOpts Options) error {
 		}
 		sortStrings(offending)
 		errOut := &ErrImmutableChanged{Paths: offending}
-		r.publishImmutableVeto(newOpts, offending, immDiff, errOut)
+		r.publishFailed(newOpts, ReloadFailReasonImmutableChanged, offending, errOut)
 		return errOut
 	}
 
 	mutDiff, err := diffPaths(old, &fresh, mutablePaths)
 	if err != nil {
-		r.publishLoadFailed(newOpts, err)
+		r.publishFailed(newOpts, ReloadFailReasonLoadError, nil, err)
 		return fmt.Errorf("config reload: diff mutable: %w", err)
 	}
 
 	r.cur.Store(&fresh)
 	r.opts = newOpts
-	r.publishReloaded(newOpts, mutDiff)
+	r.publishReloaded(newOpts, mutDiff, partitionFor(reflect.TypeFor[T]()).public)
 	return nil
 }
 
@@ -278,35 +352,58 @@ func (r *Reloadable[T]) publish(topic bus.Topic, payload any) {
 	}()
 }
 
-// publishReloaded fires the success topic with the supplied diff,
-// using the typed ReloadedPayload struct.
-func (r *Reloadable[T]) publishReloaded(opts Options, diff map[string]FieldDiff) {
-	r.publish(r.topics.Reloaded, ReloadedPayload{
-		MutableDiff: diff,
-		SourcePaths: collectSourcePaths(opts),
-	})
-}
-
-// publishImmutableVeto fires the failure topic for an immutable-field
-// change. The would-have-been mutable diff is included so subscribers
-// can see the full delta, not just the offending paths.
-func (r *Reloadable[T]) publishImmutableVeto(
-	opts Options, offending []string, mutDiff map[string]FieldDiff, err error,
+// publishReloaded fires the success topic: every changed path in
+// Changed, values only for the paths in public.
+func (r *Reloadable[T]) publishReloaded(
+	opts Options, diff map[string]FieldDiff, public map[string]bool,
 ) {
-	r.publish(r.topics.ReloadFailed, ReloadFailedPayload{
-		Reason:      ReloadFailReasonImmutableChanged,
-		Offending:   offending,
-		Error:       err.Error(),
-		MutableDiff: mutDiff,
+	changed := make([]string, 0, len(diff))
+	var values map[string]FieldDiff
+	for path, d := range diff {
+		changed = append(changed, path)
+		if public[path] {
+			if values == nil {
+				values = map[string]FieldDiff{}
+			}
+			values[path] = d
+		}
+	}
+	sortStrings(changed)
+	r.publish(r.topics.Reloaded, ReloadedPayload{
+		Changed:     changed,
+		Values:      values,
 		SourcePaths: collectSourcePaths(opts),
 	})
 }
 
-// publishLoadFailed fires the failure topic for a Load error.
-func (r *Reloadable[T]) publishLoadFailed(opts Options, err error) {
+// reloadFailSummary is the Error text of a failure event per reason. A
+// decoder, Finalize or a validator may quote a config value in its error,
+// so the event never carries that text; the error Reload returns does.
+var reloadFailSummary = map[ReloadFailReason]string{
+	ReloadFailReasonLoadError:       "config reload: load failed",
+	ReloadFailReasonValidationError: "config reload: validation failed",
+}
+
+// publishFailed fires the failure topic. It carries paths, never field
+// values: an ErrImmutableChanged text holds paths only, and every other
+// reason publishes its fixed summary instead of the error text.
+func (r *Reloadable[T]) publishFailed(
+	opts Options, reason ReloadFailReason, offending []string, err error,
+) {
+	if r.pub == nil {
+		return
+	}
+	msg, ok := reloadFailSummary[reason]
+	if reason == ReloadFailReasonImmutableChanged {
+		msg, ok = err.Error(), true
+	}
+	if !ok {
+		msg = "config reload: failed"
+	}
 	r.publish(r.topics.ReloadFailed, ReloadFailedPayload{
-		Reason:      ReloadFailReasonLoadError,
-		Error:       err.Error(),
+		Reason:      reason,
+		Offending:   offending,
+		Error:       msg,
 		SourcePaths: collectSourcePaths(opts),
 	})
 }

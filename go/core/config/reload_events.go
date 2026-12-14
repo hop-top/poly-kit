@@ -15,39 +15,49 @@ const (
 	// error, missing required path, partition error). The snapshot is
 	// unchanged.
 	ReloadFailReasonLoadError ReloadFailReason = "load_error"
+
+	// ReloadFailReasonValidationError means the validator installed with
+	// WithReloadValidate rejected the freshly-loaded snapshot. The
+	// snapshot is unchanged.
+	ReloadFailReasonValidationError ReloadFailReason = "validation_error"
 )
 
 // ReloadedPayload is the bus payload for kit.config.snapshot.reloaded.
 //
-// MutableDiff carries one entry per dotted path whose value changed in
-// the new snapshot. When no mutable field changed, MutableDiff is empty
-// — the event still fires so subscribers can observe the no-op reload
-// (e.g. for liveness probes).
+// Events never carry a config value unless the field opts in. Changed
+// lists, sorted, every reloadable dotted path whose value changed in the
+// new snapshot; it never holds values. Values carries the before/after
+// pair only for the changed paths tagged `reload:"true,public"` (or below
+// a struct so tagged); a secret field is reported in Changed and nowhere
+// else. When nothing changed, Changed is empty (never nil) and the event
+// still fires so subscribers can observe the no-op reload (e.g. for
+// liveness probes).
 //
 // SourcePaths records the file paths Load consulted, in layer order
 // (system, user, project, then ExtraConfigPaths). Empty layers stay as
 // "" placeholders so subscribers can identify which slot was unset.
 type ReloadedPayload struct {
-	MutableDiff map[string]FieldDiff `json:"mutable_diff"`
+	Changed     []string             `json:"changed"`
+	Values      map[string]FieldDiff `json:"values,omitempty"`
 	SourcePaths []string             `json:"source_paths"`
 }
 
 // ReloadFailedPayload is the bus payload for kit.config.snapshot.reload_failed.
 //
-// Reason categorizes the failure. Offending lists the dotted paths that
-// triggered the veto when Reason == ReloadFailReasonImmutableChanged;
-// it is empty for ReloadFailReasonLoadError.
+// Reason categorizes the failure. Offending lists, sorted, the dotted
+// paths of the immutable fields whose change triggered the veto when
+// Reason == ReloadFailReasonImmutableChanged; it is empty otherwise. A
+// failure event carries no field values, public or not.
 //
-// MutableDiff is best-effort: when an immutable veto fires we also report
-// any mutable fields that would have changed, so operators can see the
-// full would-have-been delta. For a load error the diff is left empty.
-//
-// Error is the stringified error for human inspection; subscribers
-// should not parse it.
+// Error is a value-free summary for human inspection; subscribers should
+// not parse it. For immutable_changed it is the ErrImmutableChanged text
+// (paths only); for every other reason it is a fixed text per reason
+// ("config reload: load failed", ...), never the cause, since a decoder,
+// Finalize or a validator may quote a config value. The error Reload
+// returns carries the full text.
 type ReloadFailedPayload struct {
-	Reason      ReloadFailReason     `json:"reason"`
-	Offending   []string             `json:"offending,omitempty"`
-	Error       string               `json:"error"`
-	MutableDiff map[string]FieldDiff `json:"mutable_diff,omitempty"`
-	SourcePaths []string             `json:"source_paths"`
+	Reason      ReloadFailReason `json:"reason"`
+	Offending   []string         `json:"offending,omitempty"`
+	Error       string           `json:"error"`
+	SourcePaths []string         `json:"source_paths"`
 }
