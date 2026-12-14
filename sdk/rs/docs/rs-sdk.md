@@ -1336,7 +1336,8 @@ Layered YAML configuration, feature-gated. Ports Go `go/core/config`:
 paths, an env override hook and `-c key=value` overrides into a typed
 serde struct with yaml.v3's merge rules; `get`, `list`, `set`,
 `set_value` and `unset` read and write single keys; `Reloadable` hot
-reloads with an immutability veto and bus events.
+reloads with an immutability veto, an optional validator and bus
+events.
 
 ```toml
 [dependencies]
@@ -1348,6 +1349,50 @@ hop-top-kit = { version = "0.5.0-alpha.13", features = ["config"] } # x-release-
 | `config` | the module (builds on `bus`); YAML via `saphyr-parser` |
 | `config-signal` | `Reloadable::watch_signal` on tokio Unix signals |
 | `config-pkl` | PKL schema parsing, validation, completion, `resolve` via the `pkl` binary |
+
+`Options::finalize_for(|c: &mut Cfg| ...)` runs last in every `load`,
+after overrides, to fill values computed from the merge (resolved
+paths, derived ports); an `Err` fails the load as `finalize config:
+<err>` (`ErrorKind::Finalize`), and so does loading into a type other
+than `Cfg`, which is never skipped silently. A reload re-runs it, then
+the validator, then the immutable check, so resolve there rather than
+after `load`. It must be deterministic: a value that differs run to run
+makes every reload of an immutable field fail.
+
+Reload events carry no config values. `reloaded` lists the changed
+reloadable paths in `changed` and puts `{from, to}` in `values` only
+for reloadable leaves that are public: marked `Field::public()`, or
+below a struct so marked (reloadable or not) without a
+`Field::private()` in between. `reload_failed` names the vetoing
+immutable paths in `offending`, never their values; its `reason` is
+`immutable_changed`, `load_error`, `finalize_error`,
+`validation_error` or `aborted` (a panicking reload under
+`watch_signal`), and its `error` is the veto text (paths only) or a
+fixed summary per reason (`config reload: load failed`, ...), never the
+cause text. Only the error `reload` returns carries the cause.
+
+`with_validate` validates the current snapshot first and returns `Err`
+(`ErrorKind::Validation`) when it fails. On reload the validator runs
+before the immutable check, so it also sees candidates the check would
+refuse, and its error then wins. Finalize and the validator run under
+the reload lock: they must not call `reload` or `options` on the same
+`Reloadable` (deadlock); `snapshot` is safe.
+
+```rust
+impl ReloadFields for Cfg {
+    fn reload_fields() -> Vec<Field> {
+        vec![
+            Field::leaf("api_key").reloadable(),            // values never published
+            Field::leaf("log_level").reloadable().public(), // values published
+        ]
+    }
+}
+
+let r = Reloadable::new(cfg, opts, ReloadOptions::default().publisher(bus))
+    .with_validate(|c: &Cfg| {
+        if c.log_level.is_empty() { Err("log_level is required") } else { Ok(()) }
+    })?;
+```
 
 Merge, precedence, scalar typing, overrides and edits are pinned by the
 [`config-v1`](../../../contracts/config-v1/README.md) corpus
@@ -1364,8 +1409,14 @@ paths, writes and reload do not.
   `Options::env_lookup`) keeps viper's lookup order and implements the
   bus's `ConfigGetter`, as does a loaded `Value`.
 - Reload mutability comes from the `ReloadFields` trait, not
-  `reload:"true"` tags; pin each list with `check_reload_fields` in a
+  `reload:"true"` tags, and `Field::public()` / `Field::private()`
+  stand in for `reload:"true,public"` / `,private`; pin each list with `check_reload_fields` in a
   test. Config structs derive `Default` with `#[serde(default)]`.
+- The reload validator is `Reloadable::with_validate(f)`, where `f`
+  takes `&T` and returns `Result<(), E: Display>`; the compiler checks
+  `T`, where Go's `WithReloadValidate` option is checked by `New` at run
+  time; Go's `New` returns the initial-validation error, Rust's
+  `with_validate` does. A rejection fails with `ErrorKind::Validation`.
 - `watch_signal` is called on an `Arc<Reloadable<T>>` and reloads on
   tokio's blocking pool.
 - Timestamps stay text; decode errors name Rust types.
