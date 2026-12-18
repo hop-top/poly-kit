@@ -87,7 +87,7 @@ The Rust URI facade is feature-gated:
 
 ```toml
 [dependencies]
-hop-top-kit = { version = "0.5.0-alpha.14", features = ["uri"] } # x-release-please-version
+hop-top-kit = { version = "0.5.0-alpha.15", features = ["uri"] } # x-release-please-version
 ```
 
 `hop_top_kit::uri` delegates to `hop-top-cite` (`0.1.0`); it does not
@@ -449,7 +449,7 @@ disagree, **the fixtures win**.
 
 ```toml
 [dependencies]
-hop-top-kit = { version = "0.5.0-alpha.14", features = ["mcp"] } # x-release-please-version
+hop-top-kit = { version = "0.5.0-alpha.15", features = ["mcp"] } # x-release-please-version
 ```
 
 The protocol vocabulary — version constants, the `-3202x` error codes,
@@ -677,7 +677,7 @@ on it, and `httpcache` builds on `kv`.
 
 ```toml
 [dependencies]
-hop-top-kit = { version = "0.5.0-alpha.14", features = ["kv"] } # x-release-please-version
+hop-top-kit = { version = "0.5.0-alpha.15", features = ["kv"] } # x-release-please-version
 ```
 
 ```bash
@@ -1065,7 +1065,7 @@ consent file say so.
 
 ```toml
 [dependencies]
-hop-top-kit = { version = "0.5.0-alpha.14", features = ["telemetry"] } # x-release-please-version
+hop-top-kit = { version = "0.5.0-alpha.15", features = ["telemetry"] } # x-release-please-version
 ```
 
 ```bash
@@ -1167,7 +1167,7 @@ publish/subscribe dispatch.
 
 ```toml
 [dependencies]
-hop-top-kit = { version = "0.5.0-alpha.14", features = ["bus"] } # x-release-please-version
+hop-top-kit = { version = "0.5.0-alpha.15", features = ["bus"] } # x-release-please-version
 ```
 
 ```bash
@@ -1341,7 +1341,7 @@ events.
 
 ```toml
 [dependencies]
-hop-top-kit = { version = "0.5.0-alpha.14", features = ["config"] } # x-release-please-version
+hop-top-kit = { version = "0.5.0-alpha.15", features = ["config"] } # x-release-please-version
 ```
 
 | Feature | Adds |
