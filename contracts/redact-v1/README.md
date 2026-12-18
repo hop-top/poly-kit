@@ -45,6 +45,8 @@ Semantics the vectors pin:
 - Offsets are UTF-8 byte offsets. `pad` wraps input and output in `text` repeated `times` times; offsets exclude it.
 - Regex syntax is Go RE2: `\d`, `\s`, `\w` and `\b` are ASCII, `\s` excludes `\v`, `\Q…\E` quotes. The `re2-*` vectors fail a port that compiles patterns with Unicode Perl classes.
 
+The `ipv6-rule-*` vectors run the Presidio `ipv6` rule alone, carried inline, so the `ipv4` rule cannot cover a dotted tail. Each inline copy must equal the `rules.json` rule; the Go test `TestIPv6InlineVectorsCarryEmbeddedRule` fails when they drift. After changing that rule, update the copies with it.
+
 Runners are strict: unknown fields, a `version` other than `v1` and a corpus file no runner consumes fail the run. Secrets in `vectors.json` escape one character (`h`) so repository scanners stay quiet; the decoded strings are the fixtures.
 
 ## Runners

@@ -9,5 +9,6 @@ MIT License (see LICENSE).
 
 Modifications by the kit project: regex strings extracted from
 Presidio's Python recognizers and reformatted into a Go-friendly TOML
-schema. RE2-incompatible patterns dropped (see SOURCES.md). No rule
-semantics changed for retained patterns.
+schema. RE2-incompatible patterns dropped (see SOURCES.md). Retained
+patterns keep upstream semantics, except where SOURCES.md lists a
+deviation (ipv6).
