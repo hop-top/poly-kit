@@ -33,7 +33,6 @@ func TestIPv6Rule_RedactsWholeAddress(t *testing.T) {
 		"2001:db8::8a2e:370:7334",
 		"2001:db8:85a3::8a2e:370:7334",
 		"::1",
-		"::",
 		"::2:3:4:5:6:7:8",
 		"1:2:3:4:5:6:7::",
 		"1::8",
@@ -64,6 +63,11 @@ func TestIPv6Rule_LeavesNonAddresses(t *testing.T) {
 		"00:1A:2B:3C:4D:5E",
 		"00-1A-2B-3C-4D-5E",
 		"ratio 3:2",
+		"::",
+		"bind :: port",
+		"f :: Int -> Int",
+		"a :: b",
+		"(::)",
 	} {
 		assert.Equal(t, in, r.Apply(in), "input %q", in)
 	}

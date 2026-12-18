@@ -2845,27 +2845,6 @@
       "output": "ping <IP> ok"
     },
     {
-      "name": "default-pii-ipv6-unspecified",
-      "note": "bare :: between spaces",
-      "strategy": "tag",
-      "input": "bind :: port",
-      "findings": [
-        {
-          "rule": "ipv6",
-          "start": 5,
-          "end": 7
-        }
-      ],
-      "spans": [
-        {
-          "rule": "ipv6",
-          "start": 5,
-          "end": 7
-        }
-      ],
-      "output": "bind <IP> port"
-    },
-    {
       "name": "default-pii-ipv6-full",
       "note": "eight groups",
       "strategy": "tag",
@@ -2967,6 +2946,33 @@
       "findings": [],
       "spans": [],
       "output": "use std::vector and Foo::Bar or Vec::new"
+    },
+    {
+      "name": "default-pii-ipv6-not-bare-unspecified",
+      "note": "a bare :: carries no personal data and is left as is",
+      "strategy": "tag",
+      "input": "bind :: port",
+      "findings": [],
+      "spans": [],
+      "output": "bind :: port"
+    },
+    {
+      "name": "default-pii-ipv6-not-type-signature",
+      "note": "a :: in a type signature is not an address",
+      "strategy": "tag",
+      "input": "f :: Int -> Int",
+      "findings": [],
+      "spans": [],
+      "output": "f :: Int -> Int"
+    },
+    {
+      "name": "default-pii-ipv6-not-spaced-separator",
+      "note": "a :: between spaced words is not an address",
+      "strategy": "tag",
+      "input": "a :: b",
+      "findings": [],
+      "spans": [],
+      "output": "a :: b"
     },
     {
       "name": "default-pii-ipv6-not-clock",
