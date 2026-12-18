@@ -2,12 +2,16 @@
 
 ## [0.5.0-alpha.15](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.14...kit-rs/v0.5.0-alpha.15) (2026-12-18)
 
+The hop-top team is happy to announce Kit's Rust SDK 0.5.0-alpha.15. This release includes maintenance release with bug fixes.
+
 
 ### Bug Fixes
 
 * **redact:** leave a bare :: unredacted ([e922d7c](https://github.com/hop-top/poly-kit/commit/e922d7c8db2a39efaa3e82af786ceb5b51158593))
 * **redact:** redact whole compressed IPv6 addresses ([f0d96a7](https://github.com/hop-top/poly-kit/commit/f0d96a77b2b2f1a74da72b6c9288af1de7b3c282))
 * **redact:** widen ipv6 zone id, move ipv6 cases to shared vectors ([bf68f38](https://github.com/hop-top/poly-kit/commit/bf68f3810c15885722d8f2116ef274e67a243372))
+
+Full diff: [kit-rs/v0.5.0-alpha.14...kit-rs/v0.5.0-alpha.15](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.14...kit-rs/v0.5.0-alpha.15)
 
 ## [0.5.0-alpha.14](https://github.com/hop-top/poly-kit/compare/kit-rs/v0.5.0-alpha.13...kit-rs/v0.5.0-alpha.14) (2026-12-14)
 
