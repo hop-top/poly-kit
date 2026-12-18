@@ -2761,6 +2761,232 @@
       "output": "mail ***REDACTED*** from ***REDACTED***"
     },
     {
+      "name": "default-pii-ipv6-link-local",
+      "note": "one group after ::",
+      "strategy": "tag",
+      "input": "peer fe80::1 up",
+      "findings": [
+        {
+          "rule": "ipv6",
+          "start": 5,
+          "end": 12
+        }
+      ],
+      "spans": [
+        {
+          "rule": "ipv6",
+          "start": 5,
+          "end": 12
+        }
+      ],
+      "output": "peer <IP> up"
+    },
+    {
+      "name": "default-pii-ipv6-compressed-tail",
+      "note": "three groups after ::",
+      "strategy": "tag",
+      "input": "dst 2001:db8::8a2e:370:7334 ok",
+      "findings": [
+        {
+          "rule": "ipv6",
+          "start": 4,
+          "end": 27
+        }
+      ],
+      "spans": [
+        {
+          "rule": "ipv6",
+          "start": 4,
+          "end": 27
+        }
+      ],
+      "output": "dst <IP> ok"
+    },
+    {
+      "name": "default-pii-ipv6-compressed-middle",
+      "note": "groups on both sides of ::",
+      "strategy": "tag",
+      "input": "src 2001:db8:85a3::8a2e:370:7334.",
+      "findings": [
+        {
+          "rule": "ipv6",
+          "start": 4,
+          "end": 32
+        }
+      ],
+      "spans": [
+        {
+          "rule": "ipv6",
+          "start": 4,
+          "end": 32
+        }
+      ],
+      "output": "src <IP>."
+    },
+    {
+      "name": "default-pii-ipv6-loopback",
+      "note": "leading ::",
+      "strategy": "tag",
+      "input": "ping ::1 ok",
+      "findings": [
+        {
+          "rule": "ipv6",
+          "start": 5,
+          "end": 8
+        }
+      ],
+      "spans": [
+        {
+          "rule": "ipv6",
+          "start": 5,
+          "end": 8
+        }
+      ],
+      "output": "ping <IP> ok"
+    },
+    {
+      "name": "default-pii-ipv6-unspecified",
+      "note": "bare :: between spaces",
+      "strategy": "tag",
+      "input": "bind :: port",
+      "findings": [
+        {
+          "rule": "ipv6",
+          "start": 5,
+          "end": 7
+        }
+      ],
+      "spans": [
+        {
+          "rule": "ipv6",
+          "start": 5,
+          "end": 7
+        }
+      ],
+      "output": "bind <IP> port"
+    },
+    {
+      "name": "default-pii-ipv6-full",
+      "note": "eight groups",
+      "strategy": "tag",
+      "input": "at 2001:0db8:85a3:0000:0000:8a2e:0370:7334",
+      "findings": [
+        {
+          "rule": "ipv6",
+          "start": 3,
+          "end": 42
+        }
+      ],
+      "spans": [
+        {
+          "rule": "ipv6",
+          "start": 3,
+          "end": 42
+        }
+      ],
+      "output": "at <IP>"
+    },
+    {
+      "name": "default-pii-ipv6-ipv4-mapped",
+      "note": "IPv4-mapped; the ipv4 rule finds the dotted tail, the spans merge",
+      "strategy": "tag",
+      "input": "from ::ffff:192.0.2.1 now",
+      "findings": [
+        {
+          "rule": "ipv4",
+          "start": 12,
+          "end": 21
+        },
+        {
+          "rule": "ipv6",
+          "start": 5,
+          "end": 21
+        }
+      ],
+      "spans": [
+        {
+          "rule": "ipv6",
+          "start": 5,
+          "end": 21
+        }
+      ],
+      "output": "from <IP> now"
+    },
+    {
+      "name": "default-pii-ipv6-ipv4-embedded",
+      "note": "IPv4 embedded after a compressed prefix",
+      "strategy": "tag",
+      "input": "nat64 64:ff9b::192.0.2.1 seen",
+      "findings": [
+        {
+          "rule": "ipv4",
+          "start": 15,
+          "end": 24
+        },
+        {
+          "rule": "ipv6",
+          "start": 6,
+          "end": 24
+        }
+      ],
+      "spans": [
+        {
+          "rule": "ipv6",
+          "start": 6,
+          "end": 24
+        }
+      ],
+      "output": "nat64 <IP> seen"
+    },
+    {
+      "name": "default-pii-ipv6-zone",
+      "note": "zone id after a compressed address",
+      "strategy": "tag",
+      "input": "via fe80::1%eth0 link",
+      "findings": [
+        {
+          "rule": "ipv6",
+          "start": 4,
+          "end": 16
+        }
+      ],
+      "spans": [
+        {
+          "rule": "ipv6",
+          "start": 4,
+          "end": 16
+        }
+      ],
+      "output": "via <IP> link"
+    },
+    {
+      "name": "default-pii-ipv6-not-scope-resolution",
+      "note": "a :: between identifiers is not an address",
+      "strategy": "tag",
+      "input": "use std::vector and Foo::Bar or Vec::new",
+      "findings": [],
+      "spans": [],
+      "output": "use std::vector and Foo::Bar or Vec::new"
+    },
+    {
+      "name": "default-pii-ipv6-not-clock",
+      "note": "a time of day is not an address",
+      "strategy": "tag",
+      "input": "at 12:34:56 and 23:59:59.123",
+      "findings": [],
+      "spans": [],
+      "output": "at 12:34:56 and 23:59:59.123"
+    },
+    {
+      "name": "default-pii-ipv6-not-mac",
+      "note": "a MAC address has six groups and no ::",
+      "strategy": "tag",
+      "input": "mac 00:1A:2B:3C:4D:5E up",
+      "findings": [],
+      "spans": [],
+      "output": "mac 00:1A:2B:3C:4D:5E up"
+    },
+    {
       "name": "credit-card-uuid-tail-kept",
       "note": "Luhn-valid 4+12 digit UUID tail is part of a token",
       "strategy": "tag",
