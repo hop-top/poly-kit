@@ -8,7 +8,13 @@
 # Patterns hand-curated from
 # presidio-analyzer/presidio_analyzer/predefined_recognizers/*.py and
 # verified RE2-clean. Patterns that used backrefs or lookaround in
-# upstream were dropped (see SOURCES.md "Dropped patterns" section).
+# upstream were dropped (see SOURCES.md "Dropped patterns" section),
+# except ipv6. Its lookaround is approximated with \b and \B, pinned by
+# the redact-v1 vector ipv6-rule-boundary-approximation; upstream's
+# bare-"::" pattern is dropped, pinned by
+# default-pii-ipv6-not-bare-unspecified and
+# ipv6-rule-not-parenthesised-unspecified. SOURCES.md
+# "Provenance Note" lists every deviation and the vectors that pin it.
 
 [[rule]]
 id = "email"
