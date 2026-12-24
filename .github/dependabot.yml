@@ -51,7 +51,7 @@ updates:
 
   # "/" is the pnpm workspace: its lockfile covers sdk/ts,
   # engine/sdk/ts-kit-engine and examples/spaced/ts. The other directories
-  # are standalone examples outside it (package-lock.json or none).
+  # are standalone examples outside it (own pnpm-lock.yaml, or none).
   # @modelcontextprotocol/* server pins core exactly; vitest peers on vite and
   # @vitest/* ship in lockstep with it; typescript-eslint and
   # @typescript-eslint/* ship in lockstep; esbuild is pinned by vite's range.

@@ -883,7 +883,7 @@ lint-rs: ## Rust: cargo fmt --check + clippy (all features) when a Rust SDK chan
 # release-please CHANGELOG.md files get their own config: their entries are
 # commit text copied verbatim, so prose rules there are relaxed (see
 # .markdownlint-changelog.yaml); structure is still checked.
-MARKDOWNLINT := npx --yes markdownlint-cli2@$(MARKDOWNLINT_CLI2_VERSION)
+MARKDOWNLINT := pnpm dlx markdownlint-cli2@$(MARKDOWNLINT_CLI2_VERSION)
 
 lint-docs: ## Markdown: markdownlint on changed docs (version pinned in mise.toml)
 	@$(LINT_CHANGED) lint-docs --trigger examples/spaced/.markdownlint.yaml --trigger .config/mise.toml \

@@ -1,13 +1,13 @@
 .PHONY: build run test deps
 
 deps:
-	npm install
+	pnpm install --frozen-lockfile
 
 build: deps
-	npx tsc --noEmit
+	pnpm exec tsc --noEmit
 
 run: deps
-	npx tsx probe.ts
+	pnpm exec tsx probe.ts
 
 test: deps
-	npx vitest run
+	pnpm exec vitest run
