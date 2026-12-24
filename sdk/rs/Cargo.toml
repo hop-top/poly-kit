@@ -895,3 +895,7 @@ required-features = ["cli", "config"]
 [[example]]
 name = "mcp"
 required-features = ["mcp"]
+
+# Backtraces keep file and line. For a debugger: CARGO_PROFILE_DEV_DEBUG=full
+[profile.dev]
+debug = "line-tables-only"

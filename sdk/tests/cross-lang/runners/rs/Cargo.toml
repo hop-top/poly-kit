@@ -27,3 +27,7 @@ hop-top-kit = { path = "../../../../rs", features = ["telemetry", "output", "com
 # silently destroying the very thing these fixtures assert.
 serde_json = { version = "1", features = ["preserve_order"] }
 tokio = { version = "1", features = ["full"] }
+
+# Backtraces keep file and line. For a debugger: CARGO_PROFILE_DEV_DEBUG=full
+[profile.dev]
+debug = "line-tables-only"
