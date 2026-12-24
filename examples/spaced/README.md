@@ -29,9 +29,9 @@ spaced elon status
 Requires Node 22.12+.
 
 ```sh
-npx tsx ts/spaced.ts mission list
-npx tsx ts/spaced.ts elon status
-npx tsx ts/spaced.ts fleet list
+pnpm dlx --allow-build=esbuild tsx ts/spaced.ts mission list
+pnpm dlx --allow-build=esbuild tsx ts/spaced.ts elon status
+pnpm dlx --allow-build=esbuild tsx ts/spaced.ts fleet list
 ```
 
 ### Python

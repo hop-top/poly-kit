@@ -173,8 +173,8 @@ provider keys are only for opt-in live runs, declared in
 [varlock](https://varlock.dev):
 
 ```sh
-npx varlock@1.23.0 load            # show what resolves (values redacted)
-npx varlock@1.23.0 run -- cargo test --all-features -- --ignored
+pnpm dlx varlock@1.23.0 load            # show what resolves (values redacted)
+pnpm dlx varlock@1.23.0 run -- cargo test --all-features -- --ignored
 ```
 
 Keep values in the shell, a git-ignored `.env.local`, or a secret store

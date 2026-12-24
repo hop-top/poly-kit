@@ -161,8 +161,8 @@ Browser terminal, no Node APIs; pure function router bundled via
 esbuild.
 
 ```sh
-cd web && npm run build
-cd web && npx serve . --listen 3131
+cd web && pnpm install && pnpm run build
+cd web && pnpm exec serve . --listen 3131
 ```
 
 Open `http://localhost:3131`. Type commands in the terminal UI.

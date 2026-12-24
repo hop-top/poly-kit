@@ -72,7 +72,7 @@ Per-language skips when prerequisites are missing:
 | Lang | Requires                                                                  |
 |------|---------------------------------------------------------------------------|
 | py   | `python3`, `pyyaml` (auto-skipped otherwise)                              |
-| ts   | `node`, `sdk/ts/dist/telemetry/index.js` (run `npm run build`)  |
+| ts   | `node`, `sdk/ts/dist/telemetry/index.js` (run `pnpm run build`) |
 | rs   | `cargo`                                                                   |
 | php  | `php`, `sdk/experimental/php/vendor/autoload.php` (composer)    |
 
