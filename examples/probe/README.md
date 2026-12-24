@@ -29,7 +29,7 @@ Same behavior in Go, TypeScript, and Python.
 cd go && make run
 
 # TypeScript
-cd ts && npx tsx probe.ts
+cd ts && pnpm exec tsx probe.ts
 
 # Python
 cd sdk/py && python probe.py
@@ -43,7 +43,7 @@ make test
 
 # Individual
 cd go && make test
-cd ts && npx vitest run
+cd ts && pnpm exec vitest run
 cd sdk/py && python -m pytest -v
 ```
 
