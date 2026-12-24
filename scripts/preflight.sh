@@ -16,7 +16,6 @@
 #   yq        →  presence (lint-config)
 #   buf       →  presence (proto generation)
 #   lychee    →  presence (lint-links)
-#   markdownlint-cli2 → presence (lint-docs; uses npx)
 #
 # Detection ALSO covers the GOROOT/GOBIN-leak class of bugs that bit us
 # during the cli-php landing: `go env GOROOT` must resolve to the same
@@ -247,13 +246,6 @@ check_optional yq "lint-config uses yq as a fallback to jq" "brew install yq"
 check_present bats "mise install bats    # pinned in .config/mise.toml"
 check_optional buf "needed for 'make proto'; skip unless touching contracts/proto" "brew install buf"
 check_optional lychee "needed for 'make lint-links'" "brew install lychee   # or: cargo install lychee"
-
-# markdownlint-cli2 is invoked via npx — just verify npx is reachable.
-if ! command -v npx >/dev/null 2>&1; then
-  warn "npx" "not on PATH (needed for 'make lint-docs'); ships with node"
-else
-  ok "npx" "$(npx --version 2>/dev/null)"
-fi
 
 # ---------------------------------------------------------------------------
 # Summary

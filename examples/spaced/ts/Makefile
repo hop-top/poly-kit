@@ -8,16 +8,16 @@ help: ## List targets
 
 .PHONY: build
 build: ## Type-check
-	npx tsc --noEmit --skipLibCheck
+	pnpm exec tsc --noEmit --skipLibCheck
 
 .PHONY: start
 start: ## Run spaced
-	npx tsx spaced.ts
+	pnpm dlx --allow-build=esbuild tsx spaced.ts
 
 .PHONY: test
 test: ## Run tests
-	npx vitest run
+	pnpm exec vitest run
 
 .PHONY: lint
 lint: ## ESLint
-	npx eslint .
+	pnpm exec eslint .

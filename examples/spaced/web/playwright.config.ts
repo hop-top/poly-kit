@@ -9,8 +9,8 @@ export default defineConfig({
     headless: true,
   },
   webServer: {
-    // Build bundle then serve via npx serve.
-    command: 'npm run build && npx serve . --listen 3131 --no-clipboard',
+    // Build bundle then serve via serve.
+    command: 'pnpm run build && pnpm exec serve . --listen 3131 --no-clipboard',
     url: 'http://localhost:3131',
     reuseExistingServer: false,
     timeout: 30_000,

@@ -41,7 +41,7 @@ build-go: ## Build Go binary (runs from repo root where go.mod lives; output: bi
 
 .PHONY: build-ts
 build-ts: ## Type-check TypeScript entry (tsx runs JIT; no compile artifact)
-	cd $(REPO_ROOT)/sdk/ts && npx tsc --noEmit --skipLibCheck \
+	cd $(REPO_ROOT)/sdk/ts && pnpm exec tsc --noEmit --skipLibCheck \
 		--moduleResolution bundler --target esnext --module esnext \
 		$(SPACED_DIR)/ts/spaced.ts
 
@@ -51,7 +51,7 @@ build-py: ## Validate Python entry (syntax check via py_compile)
 
 .PHONY: build-web
 build-web: ## Bundle web demo via esbuild (output: web/web.js)
-	cd $(WEB_DIR) && npm run build
+	cd $(WEB_DIR) && pnpm run build
 
 # ── Run ───────────────────────────────────────────────────────────────────────
 
@@ -61,7 +61,7 @@ run-go: build-go ## Run Go binary (pass ARGS="..." for subcommands)
 
 .PHONY: run-ts
 run-ts: ## Run TypeScript CLI via tsx (pass ARGS="..." for subcommands)
-	cd $(SPACED_DIR) && npx tsx --tsconfig /dev/null \
+	cd $(SPACED_DIR) && pnpm dlx --allow-build=esbuild tsx --tsconfig /dev/null \
 		--experimental-specifier-resolution=node \
 		$(TS_ENTRY) $(ARGS)
 
@@ -73,7 +73,7 @@ run-py: ## Run Python CLI via venv (pass ARGS="..." for subcommands)
 
 .PHONY: serve-web
 serve-web: build-web ## Serve browser demo on port 3131
-	cd $(WEB_DIR) && npx serve . --listen $(WEB_PORT)
+	cd $(WEB_DIR) && pnpm exec serve . --listen $(WEB_PORT)
 
 # ── Test ──────────────────────────────────────────────────────────────────────
 
@@ -83,7 +83,7 @@ test: ## Run cross-language parity tests (from repo root)
 
 .PHONY: test-web
 test-web: build-web ## Run Playwright tests for web demo
-	cd $(WEB_DIR) && npx playwright test
+	cd $(WEB_DIR) && pnpm exec playwright test
 
 # ── Media ─────────────────────────────────────────────────────────────────────
 
@@ -120,7 +120,7 @@ lint: lint-md lint-links lint-shell ## Run all linters
 
 .PHONY: lint-md
 lint-md: ## Lint markdown files
-	npx markdownlint-cli2 "**/*.md" "#node_modules"
+	pnpm dlx markdownlint-cli2 "**/*.md" "#node_modules"
 
 .PHONY: lint-links
 lint-links: ## Check for broken links in docs

@@ -1,0 +1,5 @@
+# Standalone example: its own pnpm root, outside the repo workspace.
+allowBuilds:
+  esbuild: true
+overrides:
+  compression: 1.8.2

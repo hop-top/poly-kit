@@ -27,7 +27,7 @@ run-go:
 	cd go && make run
 
 run-ts:
-	cd ts && npx tsx probe.ts
+	cd ts && pnpm exec tsx probe.ts
 
 run-py:
 	cd py && python probe.py
