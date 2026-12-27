@@ -7,7 +7,7 @@
 	completion-regen test-parity test-parity-api test-parity-webhook test-parity-authn test-parity-breaker test-parity-bus test-parity-blob test-parity-bus-network test-parity-cli-root test-parity-completion test-parity-completion-spec test-parity-config test-parity-cascade test-parity-consent test-parity-kv test-parity-oauth-token test-parity-i18n test-parity-llm test-parity-mcp test-parity-netpolicy test-parity-rpc test-parity-redact test-parity-retry test-parity-statemachine test-parity-taxonomy test-parity-typeid test-parity-upgrade test-parity-cli test-parity-engine \
 	completion-regen test-parity test-parity-breaker test-parity-bus test-parity-bus-network test-parity-completion test-parity-completion-spec test-parity-config test-parity-consent test-parity-kv test-parity-oauth-token test-parity-i18n test-parity-llm test-parity-mcp test-parity-netpolicy test-parity-identity test-parity-redact test-parity-retry test-parity-statemachine test-parity-taxonomy test-parity-typeid test-parity-upgrade test-parity-cli test-parity-engine \
 	test-php test-php-sdk test-php-upgrade-integration test-php-engine test-py test-py-sdk test-py-engine test-py-upgrade-integration \
-	test-release test-rs test-rs-engine test-rs-upgrade-integration test-rs-wasm test-templates test-ts test-ts-sdk test-ts-engine test-ts-upgrade-integration \
+	test-release test-rs test-rs-engine test-rs-upgrade-integration test-rs-wasm test-templates test-ts test-ts-sdk test-ts-bus test-ts-bus-broker test-ts-engine test-ts-upgrade-integration \
 	test-affected test-bats test-workflow tools tools-golangci-lint tools-govulncheck tools-osv-scanner \
 	vuln vuln-go vuln-go-binary vuln-osv
 
@@ -251,10 +251,22 @@ test-go-race: ## Go tests under the race detector (go/, cmd/, internal/, example
 	fi; \
 	go test -race -buildvcs=false -count=1 -timeout 1200s $$pkgs
 
-test-ts: test-ts-sdk test-ts-engine ## TypeScript tests
+test-ts: test-ts-sdk test-ts-bus test-ts-engine ## TypeScript tests
 
 test-ts-sdk: ## TypeScript tests: sdk/ts
 	cd sdk/ts && pnpm vitest run --exclude src/sqlstore.test.ts --exclude 'src/upgrade/drivers/*.integration.test.ts'
+
+test-ts-bus: ## TypeScript tests: sdk/ts-bus (broker tests skip without KIT_BUS_KAFKA_BROKERS)
+	cd sdk/ts-bus && pnpm vitest run
+
+# Needs Docker: two Kafka brokers, removed afterwards. Not part of test-ts-bus,
+# where the broker tests skip: here a missing Docker fails.
+test-ts-bus-broker: ## TypeScript broker tests: sdk/ts-bus vs two Kafka brokers (needs docker, openssl)
+	@command -v docker >/dev/null || { echo "test-ts-bus-broker: docker is required" >&2; exit 1; }
+	@set -e; export KIT_BUS_KAFKA_DIR=$$(mktemp -d); brokers=$(CURDIR)/sdk/ts-bus/test/brokers.sh; \
+	trap '$$brokers down' EXIT; \
+	$$brokers up; eval "$$($$brokers env)"; \
+	cd sdk/ts-bus && pnpm vitest run --no-file-parallelism
 
 test-ts-upgrade-integration: ## TypeScript upgrade driver tests that need better-sqlite3 or Docker
 	cd sdk/ts && pnpm vitest run src/upgrade/drivers/ --testNamePattern '' --passWithNoTests=false
@@ -501,11 +513,13 @@ test-parity-alias: ## alias-v1 conformance corpus (Go, Rust, TypeScript and Pyth
 
 # Shared bus conformance corpus: the Go and Rust runners read the same
 # vectors under contracts/bus-v1.
-test-parity-bus: ## bus-v1 conformance corpus, CloudEvents, streams and sinks included (Go and Rust runners)
+test-parity-bus: ## bus-v1 conformance corpus, CloudEvents, streams and sinks included (Go and Rust runners; TypeScript sdk/ts-bus: names, ids, extensions, CloudEvents)
 	@echo "==> bus-v1 conformance: Go"
 	go test ./go/runtime/bus/ -run '^(TestConformance|TestCloudEventsConformance|TestStreamConformance|TestSinkConformance)' -count=1
 	@echo "==> bus-v1 conformance: Rust"
 	cd sdk/rs && cargo test --test bus_conformance --test bus_cloudevents_conformance --test 'bus_stream_conformance*' --test bus_sinks_conformance --all-features --locked
+	@echo "==> bus-v1 conformance: TypeScript (sdk/ts-bus)"
+	cd sdk/ts-bus && pnpm vitest run src/conformance.test.ts
 
 # Bus network across languages: Go hub <-> Rust client, Rust hub <-> Go
 # client and mixed three-node relays, with and without auth. The Go peer
@@ -750,8 +764,13 @@ lint-ts: ## TypeScript: eslint on changed files + tsc type-check of changed pack
 	@$(LINT_CHANGED) lint-ts:eslint --cd sdk/ts --full src/ \
 		--trigger sdk/ts/eslint.config.mjs --trigger sdk/ts/package.json --trigger pnpm-lock.yaml \
 		$(foreach e,$(TS_EXTS),':(glob)sdk/ts/src/**/*.$(e)') -- pnpm eslint --no-warn-ignored
+	@$(LINT_CHANGED) lint-ts:eslint-bus --cd sdk/ts-bus --full src/ \
+		--trigger sdk/ts-bus/eslint.config.mjs --trigger sdk/ts-bus/package.json --trigger pnpm-lock.yaml \
+		$(foreach e,$(TS_EXTS),':(glob)sdk/ts-bus/src/**/*.$(e)') -- pnpm eslint --no-warn-ignored
 	@$(LINT_CHANGED) lint-ts:typecheck --cd sdk/ts --gate --include-deleted --trigger pnpm-lock.yaml \
 		sdk/ts ':(exclude)*.md' -- pnpm run typecheck
+	@$(LINT_CHANGED) lint-ts:typecheck-bus --cd sdk/ts-bus --gate --include-deleted --trigger pnpm-lock.yaml \
+		sdk/ts-bus ':(exclude)*.md' -- pnpm run typecheck
 	@$(LINT_CHANGED) lint-ts:typecheck-engine --cd engine/sdk/ts-kit-engine --gate --include-deleted \
 		--trigger pnpm-lock.yaml engine/sdk/ts-kit-engine ':(exclude)*.md' -- pnpm run typecheck
 

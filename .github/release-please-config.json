@@ -91,6 +91,7 @@
         "sdk/tests/cross-lang/runners/rs",
         "sdk/tests/cross-lang/runners/ts",
         "sdk/ts",
+        "sdk/ts-bus",
         "templates"
       ],
       "extra-files": [
@@ -326,6 +327,16 @@
       "prerelease-type": "alpha.0",
       "versioning": "target",
       "initial-version": "0.5.0-alpha.0"
+    },
+    "sdk/ts-bus": {
+      "release-type": "node",
+      "component": "kit-bus-ts",
+      "changelog-path": "CHANGELOG.md",
+      "bump-minor-pre-major": true,
+      "prerelease": true,
+      "prerelease-type": "alpha.0",
+      "versioning": "target",
+      "initial-version": "0.1.0-alpha.0"
     }
   }
 }

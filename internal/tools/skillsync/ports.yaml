@@ -104,7 +104,7 @@ ports:
     keywords: [php]
 
 # Publish matrix components that get no skill: not kit ports.
-no_skill: [mcp-tasks, qmochi]
+no_skill: [kit-bus-ts, mcp-tasks, qmochi]
 
 # Files copied byte for byte into skills. from: repository-relative source;
 # to: destination inside the skill; skills: skill names, or [ports] for every

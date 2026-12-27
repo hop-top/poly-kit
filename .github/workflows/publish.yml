@@ -72,6 +72,13 @@ jobs:
           # (`make test-ts-upgrade-integration`). Mirrors local
           # `make test-ts-sdk`.
           test-command: pnpm install --frozen-lockfile --ignore-scripts && pnpm vitest run --exclude src/sqlstore.test.ts --exclude 'src/upgrade/drivers/*.integration.test.ts'
+        kit-bus-ts:
+          dir: sdk/ts-bus
+          ecosystem: ts
+          package: "@hop-top/kit-bus"
+          mirror: hop-top/kit-bus-ts
+          node-version: '24.22.1'
+          test-command: pnpm install --frozen-lockfile --ignore-scripts && pnpm vitest run
         qmochi:
           dir: incubator/qmochi
           ecosystem: go

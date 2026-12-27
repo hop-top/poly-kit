@@ -128,6 +128,7 @@ full_target() {
 pkg_target() {
     case "$1" in
         sdk/ts) echo test-ts-sdk ;;
+        sdk/ts-bus) echo test-ts-bus ;;
         engine/sdk/ts-kit-engine) echo test-ts-engine ;;
         sdk/py) echo test-py-sdk ;;
         engine/sdk/py-kit-engine) echo test-py-engine ;;

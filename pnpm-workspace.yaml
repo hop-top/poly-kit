@@ -2,6 +2,7 @@ packages:
   - engine/sdk/ts-kit-engine
   - examples/spaced/ts
   - sdk/ts
+  - sdk/ts-bus
 # strictDepBuilds (pnpm 11+): deps with install scripts must be explicitly
 # allowed (true) or denied (false). Without an entry, pnpm install exits 1.
 # See dotgithub SKILL.md "pnpm 11 strictDepBuilds blocks install on

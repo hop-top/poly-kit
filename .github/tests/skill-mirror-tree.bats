@@ -134,6 +134,7 @@ check_mirror() {
         'kit-py sdk/py' \
         'kit-rs sdk/rs' \
         'kit-ts sdk/ts' \
+        'kit-bus-ts sdk/ts-bus' \
         'qmochi incubator/qmochi')" ]
 }
 

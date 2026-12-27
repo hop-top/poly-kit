@@ -66,7 +66,7 @@ set -euo pipefail
 FULL=3
 GO_MODULE_DIRS=(go cmd contracts engine examples incubator)
 GO_RACE_PREFIXES=(go cmd internal examples)
-TS_PKGS=(sdk/ts engine/sdk/ts-kit-engine)
+TS_PKGS=(sdk/ts sdk/ts-bus engine/sdk/ts-kit-engine)
 PY_PKGS=(sdk/py engine/sdk/py-kit-engine)
 RS_PKGS=(sdk/rs)
 RS_ENGINE_PKGS=(engine/sdk/rs-kit-engine)
@@ -90,7 +90,7 @@ test-parity-authn go/transport/authn $RS
 test-parity-api go/transport/api $RS
 test-parity-webhook go/transport/webhook $RS
 test-parity-breaker go/core/breaker $RS
-test-parity-bus go/runtime/bus $RS
+test-parity-bus go/runtime/bus $RS,sdk/ts-bus
 test-parity-bus-network sdk/tests/cross-lang/bus-network/gonode $RS
 test-parity-config go/core/config $RS
 test-parity-cascade go/core/config/cascade
