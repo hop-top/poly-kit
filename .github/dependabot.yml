@@ -49,7 +49,7 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
 
-  # "/" is the pnpm workspace: its lockfile covers sdk/ts,
+  # "/" is the pnpm workspace: its lockfile covers sdk/ts, sdk/ts-bus,
   # engine/sdk/ts-kit-engine and examples/spaced/ts. The other directories
   # are standalone examples outside it (own pnpm-lock.yaml, or none).
   # @modelcontextprotocol/* server pins core exactly; vitest peers on vite and

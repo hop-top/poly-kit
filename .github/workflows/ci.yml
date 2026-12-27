@@ -73,6 +73,7 @@ jobs:
       bats: ${{ steps.scope.outputs.bats }}
       parity: ${{ steps.scope.outputs.parity }}
       templates: ${{ steps.scope.outputs.templates }}
+      ts-bus-broker: ${{ steps.scope.outputs.ts-bus-broker }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -106,6 +107,25 @@ jobs:
             fi
           fi
           echo "templates=$run" >> "$GITHUB_OUTPUT"
+          # The broker tests take a quarter of an hour, so not for every
+          # TypeScript change: the package, the contracts it is held to and
+          # this file. The nightly run (TEST_ALL) covers the rest.
+          # A path filter cannot pick out the job's Makefile recipe: nightly.
+          run=true
+          if [ -z "$TEST_ALL" ]; then
+            rc=0
+            changed=$(scripts/changed-files.sh --include-deleted \
+              --trigger .github/workflows/ci.yml -- sdk/ts-bus/ contracts/bus-v1/) || rc=$?
+            if [ "$rc" -eq 0 ] && [ -z "$changed" ]; then
+              run=false
+              {
+                echo "### ts-bus-broker: skipped"
+                echo
+                echo "No change in this pull request reaches sdk/ts-bus or contracts/bus-v1."
+              } >>"$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "ts-bus-broker=$run" >> "$GITHUB_OUTPUT"
 
   # ── Lint ───────────────────────────────────────────────────────
   go-lint:
@@ -477,7 +497,7 @@ jobs:
   # The TS SDKs develop on the mise Node pin but ship `engines.node`
   # >=22.12, and @types/node follows the pin, so a newer-Node API can
   # typecheck and still break on the floor. Same scope and suites as
-  # ts-test, on the floor itself, plus the sdk/ts build.
+  # ts-test, on the floor itself, plus the sdk/ts and sdk/ts-bus builds.
   ts-node-floor:
     needs: changes
     if: needs.changes.outputs.ts == 'true'
@@ -492,13 +512,36 @@ jobs:
         run: scripts/toolchain-pins.sh >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22.12'  # toolchain-parity: allow (engines.node floor of sdk/ts and ts-kit-engine)
+          node-version: '22.12'  # toolchain-parity: allow (engines.node floor of sdk/ts, sdk/ts-bus and ts-kit-engine)
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ steps.pins.outputs.pnpm }}
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: scripts/test-affected.sh ts
       - run: pnpm --dir sdk/ts build
+      - run: pnpm --dir sdk/ts-bus build
+
+  # sdk/ts-bus against real brokers (two, in Docker): commit, seek, rebuild
+  # and outage behaviour that nothing standing in for a broker shows.
+  ts-bus-broker:
+    needs: changes
+    if: needs.changes.outputs.ts-bus-broker == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: pins
+        run: scripts/toolchain-pins.sh >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.pins.outputs.node }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ steps.pins.outputs.pnpm }}
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: make test-ts-bus-broker
 
   py-test:
     needs: changes
@@ -1082,7 +1125,7 @@ jobs:
   # The failed jobs carry the red; this job fails only when it cannot
   # report.
   nightly-report:
-    needs: [changes, go-lint, ts-lint, py-lint, rs-lint, repo-lint, bats-tests, templates-e2e, template-pin-build, go-test, go-race, ts-test, ts-node-floor, py-test, py-floor, rs-test, rs-engine-test, rs-toolchains, rs-wasm, rs-mobile, rs-features, php-test, parity]
+    needs: [changes, go-lint, ts-lint, py-lint, rs-lint, repo-lint, bats-tests, templates-e2e, template-pin-build, go-test, go-race, ts-test, ts-node-floor, ts-bus-broker, py-test, py-floor, rs-test, rs-engine-test, rs-toolchains, rs-wasm, rs-mobile, rs-features, php-test, parity]
     if: ${{ github.event_name == 'schedule' && !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1154,7 +1197,7 @@ jobs:
   # cancellation and passes success and skipped.
   ci-ok:
     if: always()
-    needs: [changes, go-lint, ts-lint, py-lint, rs-lint, repo-lint, bats-tests, templates-e2e, template-pin-build, go-test, go-race, ts-test, ts-node-floor, py-test, py-floor, rs-test, rs-engine-test, rs-toolchains, rs-wasm, rs-mobile, rs-features, php-test, parity, nightly-report]
+    needs: [changes, go-lint, ts-lint, py-lint, rs-lint, repo-lint, bats-tests, templates-e2e, template-pin-build, go-test, go-race, ts-test, ts-node-floor, ts-bus-broker, py-test, py-floor, rs-test, rs-engine-test, rs-toolchains, rs-wasm, rs-mobile, rs-features, php-test, parity, nightly-report]
     uses: hop-top/.github/.github/workflows/ci-gate.yml@895393467cd6c819fb07a2ad88ca3e60e620be9a # v0.20.0
     with:
       needs: ${{ toJSON(needs) }}
