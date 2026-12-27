@@ -52,7 +52,7 @@ Paths are relative to each port's source root:
 | Port | Source root | Package |
 |------|-------------|---------|
 | Python | `sdk/py/hop_top_kit/` | `hop-top-kit` |
-| TypeScript | `sdk/ts/src/` | `@hop-top/kit` |
+| TypeScript | `sdk/ts/src/`; the event bus also in `sdk/ts-bus/src/` | `@hop-top/kit`, `@hop-top/kit-bus` |
 | Rust | `sdk/rs/src/` | `hop-top-kit` crate, one Cargo feature per module |
 | PHP | `sdk/experimental/php/src/` | `hop-top/kit`, namespace `HopTop\Kit` |
 
@@ -114,7 +114,7 @@ confirmed against the code.
 
 | Go package | Python | TypeScript | Rust | PHP | Notes |
 |------------|--------|------------|------|-----|-------|
-| `bus` | partial `bus`, `stream` | partial `bus`, `stream` | partial `bus/` | absent | Python and TypeScript: in-memory only, no network adapter. Rust: network, CloudEvents, sinks, async dispatch; no SQLite adapter. Corpus `bus-v1`: Go and Rust |
+| `bus` | partial `bus`, `stream` | partial `bus`, `stream` | partial `bus/` | absent | Python and TypeScript `@hop-top/kit`: in-memory only, no network adapter. TypeScript `@hop-top/kit-bus` (`sdk/ts-bus/`): asynchronous delivery, CloudEvents, memory and Kafka carriers (no Kafka carrier in Go). Rust: network, CloudEvents, sinks, async dispatch; no SQLite adapter. Corpus `bus-v1`: Go and Rust; `@hop-top/kit-bus` runs its topic, id, extension and CloudEvents files |
 | `telemetry` | ported `telemetry/` | ported `telemetry/` | ported `telemetry/` | ported `Telemetry/` | Envelope harness runs all four SDKs |
 | `sync` | absent | absent | partial `sync/` | absent | Rust: replicator, remotes, HTTP transport. No durable cursor, `BusPublisher`, SQLite repository. The engine clients under `engine/sdk/` are separate, see below |
 | `notify` | absent | absent | ported? `notify/` | absent | Webhook, email, OS sinks. No shared corpus |

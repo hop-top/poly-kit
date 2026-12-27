@@ -6,6 +6,7 @@ language-specific client libraries.
 
 - [py/](py/README.md): Python implementation.
 - [ts/](ts/README.md): TypeScript implementation.
+- [ts-bus/](ts-bus/README.md): TypeScript event bus with asynchronous delivery and Kafka (`@hop-top/kit-bus`).
 - [rs/](rs/README.md): Rust implementation (prerelease).
 - [experimental/](experimental/README.md): pre-alpha SDKs (PHP).
 

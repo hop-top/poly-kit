@@ -40,6 +40,7 @@ Conventions:
 |------|--------|
 | Go | `go/runtime/bus/cloudevents_conformance_test.go` (`TestCloudEventsConformance*`) |
 | Rust | `sdk/rs/tests/bus_cloudevents_conformance.rs` |
+| TypeScript | `sdk/ts-bus/src/conformance.test.ts` (`encode.json`, `decode.json`; no network frames) |
 
 ## See also
 

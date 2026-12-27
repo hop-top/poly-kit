@@ -68,8 +68,9 @@ Not in the corpus, because the languages cannot agree by construction: an embedd
 |------|--------|
 | Go | `go/runtime/bus/conformance_test.go` (`TestConformance*`, including `TestConformanceEvent*`) |
 | Rust | `sdk/rs/tests/bus_conformance.rs` (feature `bus`) |
+| TypeScript | `sdk/ts-bus/src/conformance.test.ts`: `match`, `validate`, `validate_topic`, `event_id`, `event_extensions`, `cloudevents/encode`, `cloudevents/decode` |
 
-A runner skips a section only for a capability the port lacks. Rust names each one in its `PENDING` constant (file, section), prints a skip line, and fails once the section would pass, so landing the capability forces the entry to be removed and the section asserted. Rust has none pending now.
+A runner skips a section only for a capability the port lacks. Rust names each one in its `PENDING` constant (file, section), prints a skip line, and fails once the section would pass, so landing the capability forces the entry to be removed and the section asserted. Rust has none pending now. TypeScript skips two `event_extensions.json` cases (`1.0`, `1e3`): a parsed JavaScript number has one form. Decoding keeps the literal, so those rules hold there.
 
 ## See also
 

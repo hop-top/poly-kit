@@ -151,7 +151,7 @@ full, and you can run any of them locally (one heavy suite at a time):
 | `make test-go-integration` | Every Go module, testcontainer suites included. The `go-test` job. |
 | `make test-go-integration PROPERTY_ITERATIONS=100` | Same, with the `engine/store` property tests at 100 iterations instead of 1000: what the `go-test` job runs on pull requests. Pushes and the nightly schedule keep the full count. |
 | `make test-go-race` | `go/`, `cmd/`, `internal/` and `examples/` under `-race`. The `go-race` job. |
-| `make test-ts`, `test-py`, `test-rs`, `test-php` | The SDK suites (`test-ts-sdk`, `test-ts-engine`, `test-py-sdk`, `test-py-engine`, `test-php-sdk`, `test-php-engine` per package). The Rust engine SDK is `make test-rs-engine`, its own CI job. |
+| `make test-ts`, `test-py`, `test-rs`, `test-php` | The SDK suites (`test-ts-sdk`, `test-ts-bus`, `test-ts-engine`, `test-py-sdk`, `test-py-engine`, `test-php-sdk`, `test-php-engine` per package; `test-ts-bus-broker` runs `sdk/ts-bus` against brokers in Docker, the `ts-bus-broker` job, which runs on changes to the package, `contracts/bus-v1` or `ci.yml`). The Rust engine SDK is `make test-rs-engine`, its own CI job. |
 | `make test-parity` | Every cross-language parity target. The `parity` job. |
 
 `test-go-race` exists because a concurrency guard is invisible to a

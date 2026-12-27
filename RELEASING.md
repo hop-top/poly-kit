@@ -366,6 +366,7 @@ last change you want in.
 | kit-py | `sdk/py` | Python | linked family |
 | kit-rs | `sdk/rs` | Rust | linked family, alpha -> beta -> rc |
 | kit-ts | `sdk/ts` | Node | linked family |
+| kit-bus-ts | `sdk/ts-bus` | Node | independent |
 | mcp-tasks | `extensions/mcp-tasks` | Go | independent |
 | qmochi | `incubator/qmochi` | Go | independent |
 
