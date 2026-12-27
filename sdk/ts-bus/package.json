@@ -1,0 +1,79 @@
+{
+  "name": "@hop-top/kit-bus",
+  "version": "0.1.0-alpha.0",
+  "description": "Kit's event bus with asynchronous delivery: CloudEvents, a memory carrier and a Kafka carrier",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hop-top/poly-kit.git",
+    "directory": "sdk/ts-bus"
+  },
+  "type": "commonjs",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./kafka": {
+      "import": {
+        "types": "./dist/kafka.d.mts",
+        "default": "./dist/kafka.mjs"
+      },
+      "require": {
+        "types": "./dist/kafka.d.ts",
+        "default": "./dist/kafka.js"
+      }
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "kafka": [
+        "./dist/kafka.d.ts"
+      ]
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup src/index.ts src/kafka.ts --format cjs,esm --splitting --dts --clean",
+    "lint": "eslint src/",
+    "lint:fix": "eslint src/ --fix",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "kafkajs": "^2.2.4"
+  },
+  "peerDependenciesMeta": {
+    "kafkajs": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "eslint": "^10.14.0",
+    "kafkajs": "2.2.4",
+    "tsup": "^8",
+    "typescript": "^5",
+    "typescript-eslint": "^8.72.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "license": "MIT"
+}
