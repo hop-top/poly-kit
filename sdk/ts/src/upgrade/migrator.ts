@@ -30,6 +30,7 @@ import {
   type MigrationRunPayload,
   type MigrationTopics,
 } from './events';
+import { Outbox } from '../bus/published.js';
 import { defaultRegistry, type Migration, type Registry } from './migration';
 import type { AppliedMigration, MigratorOptions, SchemaStatus } from './options';
 
@@ -88,6 +89,7 @@ export class Migrator {
   private readonly registry: Registry;
   private readonly topics: MigrationTopics;
   private readonly warn: (message: string) => void;
+  private readonly outbox = new Outbox();
 
   constructor(
     readonly tool: string,
@@ -133,10 +135,24 @@ export class Migrator {
    * version stays at the last step still applied. An aborted `signal`
    * stops before the next `up` (`up <v> canceled: context canceled`).
    * Rejects with the first failing schema's error, `migrate <schema>: ...`.
+   * Events are published as the run goes; before it settles, it waits for the
+   * publisher to take them (10 s each at most) and warns of those it did not.
    */
   async run(signal?: AbortSignal): Promise<void> {
+    try {
+      await this.migrate(signal);
+    } finally {
+      await this.outbox.flush();
+    }
+  }
+
+  private emit(topic: string, payload: object): void {
+    emit(this.outbox, this.opts.publisher, topic, payload, this.warn);
+  }
+
+  private async migrate(signal?: AbortSignal): Promise<void> {
     const start = performance.now();
-    emit(this.opts.publisher, this.topics.runStarted, {
+    this.emit(this.topics.runStarted, {
       tool: this.tool,
       to: this.target,
     } satisfies MigrationRunPayload);
@@ -146,7 +162,7 @@ export class Migrator {
         applied += await this.runSchema(d, signal);
       } catch (e) {
         const err = new UpgradeError(`migrate ${d.name()}: ${errorText(e)}`, e);
-        emit(this.opts.publisher, this.topics.runFailed, {
+        this.emit(this.topics.runFailed, {
           tool: this.tool,
           to: this.target,
           schema: d.name(),
@@ -156,7 +172,7 @@ export class Migrator {
         throw err;
       }
     }
-    emit(this.opts.publisher, this.topics.runCompleted, {
+    this.emit(this.topics.runCompleted, {
       tool: this.tool,
       to: this.target,
       applied,
@@ -350,7 +366,7 @@ export class Migrator {
       const r = recordError(v, e);
       throw new UpgradeError(`baseline: ${r.message}`, r);
     }
-    emit(this.opts.publisher, this.topics.baselined, {
+    this.emit(this.topics.baselined, {
       tool: this.tool,
       schema: d.name(),
       from: '',
@@ -367,7 +383,6 @@ export class Migrator {
     signal?: AbortSignal,
   ): Promise<{ fail?: StepFailure; n: number }> {
     const schema = d.name();
-    const pub = this.opts.publisher;
     const done: Migration[] = [];
     let from = current;
     const failed = (
@@ -379,13 +394,13 @@ export class Migrator {
     ): { fail: StepFailure; n: number } => {
       const payload: MigrationPayload = { ...ev, stage, error: errorText(err) };
       if (t !== undefined) payload.duration_ms = millisSince(t);
-      emit(pub, this.topics.failed, payload);
+      this.emit(this.topics.failed, payload);
       return { fail: { stage, version: ev.to, err, undo }, n: done.length };
     };
     for (const mig of pending) {
       const ev: MigrationPayload = { tool: this.tool, schema, from, to: mig.version };
       if (signal?.aborted) return failed(ev, undefined, 'canceled', abortError(signal), done);
-      emit(pub, this.topics.started, ev);
+      this.emit(this.topics.started, ev);
       let t = performance.now();
       try {
         await mig.up(signal);
@@ -396,7 +411,7 @@ export class Migrator {
         f.fail.upFailed = true;
         return f;
       }
-      emit(pub, this.topics.applied, { ...ev, duration_ms: millisSince(t) });
+      this.emit(this.topics.applied, { ...ev, duration_ms: millisSince(t) });
       if (mig.verify) {
         t = performance.now();
         try {
@@ -405,7 +420,7 @@ export class Migrator {
           // up completed: the rollback must undo this step too
           return failed(ev, t, 'verify', e, [...done, mig]);
         }
-        emit(pub, this.topics.verified, { ...ev, duration_ms: millisSince(t) });
+        this.emit(this.topics.verified, { ...ev, duration_ms: millisSince(t) });
       }
       t = performance.now();
       try {
@@ -425,7 +440,7 @@ export class Migrator {
       } catch (e) {
         return failed(ev, t, 'final', e, done);
       }
-      emit(pub, this.topics.verified, { ...ev, duration_ms: millisSince(t), final: true });
+      this.emit(this.topics.verified, { ...ev, duration_ms: millisSince(t), final: true });
     }
     return { n: done.length };
   }
@@ -447,7 +462,7 @@ export class Migrator {
         rollbackErr,
       ]);
     }
-    emit(this.opts.publisher, this.topics.reverted, {
+    this.emit(this.topics.reverted, {
       tool: this.tool,
       schema: d.name(),
       from: f.version,

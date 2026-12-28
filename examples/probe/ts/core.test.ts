@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as path from 'path';
 import { load } from '../../../sdk/ts/src/config';
-import { createBus, createEvent, type Event } from '../../../sdk/ts/src/bus';
+import { createMemoryBus, createEvent, type Event } from '../../../sdk/ts/src/bus';
 import { ProgressReporter } from '../../../sdk/ts/src/progress';
 import { checkTargets, type ProbeConfig } from './core';
 import { createServer, type Server } from 'http';
@@ -50,16 +50,16 @@ describe('checkTargets', () => {
         ],
       };
 
-      const b = createBus();
+      const b = createMemoryBus();
       const events: Event[] = [];
-      b.subscribe('kit.probe.#', (e) => events.push(e));
+      await b.subscribe('kit.probe.#', (e) => void events.push(e), { group: 'test' });
 
       const { Writable } = require('stream');
       const devNull = new Writable({ write: (_: any, __: any, cb: any) => cb() });
       const progress = new ProgressReporter(devNull, false);
 
       const results = await checkTargets(cfg, b, progress);
-      b.close();
+      await b.close();
 
       expect(results).toHaveLength(1);
       expect(results[0].ok).toBe(true);
@@ -87,16 +87,16 @@ describe('checkTargets', () => {
         ],
       };
 
-      const b = createBus();
+      const b = createMemoryBus();
       const topics: string[] = [];
-      b.subscribe('kit.probe.#', (e) => topics.push(e.topic));
+      await b.subscribe('kit.probe.#', (e) => void topics.push(e.topic), { group: 'test' });
 
       const { Writable } = require('stream');
       const devNull = new Writable({ write: (_: any, __: any, cb: any) => cb() });
       const progress = new ProgressReporter(devNull, false);
 
       const results = await checkTargets(cfg, b, progress);
-      b.close();
+      await b.close();
 
       expect(results).toHaveLength(1);
       expect(results[0].ok).toBe(false);

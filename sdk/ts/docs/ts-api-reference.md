@@ -328,8 +328,10 @@ Subpath imports follow the package's `exports` map (see
   action resolution, completions, registries, and OS handler metadata.
 - `@hop-top/kit/wizard` — headless sequential wizard engine (steps,
   validation, actions).
-- `@hop-top/kit/bus` — in-process event bus (`createBus`, `createEvent`,
-  `MemoryAdapter`, topic patterns).
+- `@hop-top/kit/bus` — event bus with asynchronous, at-least-once delivery
+  (`createMemoryBus`, `createEvent`, CloudEvents, topic patterns);
+  `@hop-top/kit/bus/kafka` is the Kafka carrier (`createKafkaBus`, with
+  `kafkajs` installed). See the [bus README](../src/bus/README.md).
 - `@hop-top/kit/tui` — TUI toolkit (parity, anim, prompts).
 - `@hop-top/kit/mcp` — dual-spec MCP surface (see [MCP surface](#mcp-surface)).
 - `@hop-top/kit/serve` — the serve hierarchy and service lifecycle (see
@@ -664,6 +666,10 @@ through the `logger` either way:
 `kit.serve.supervisor.{ready_reported,stopped}`. The service identifier
 travels in the payload, never in the topic, so a subscriber is not
 forced to re-bind when a tool gains a service.
+
+A publish that throws or rejects never fails the run: it is logged as
+`serve: event not published`. `run` returns once the publisher has taken
+every transition, or after 10 s for one it has not.
 
 ### What this port does not do
 

@@ -6,7 +6,8 @@ use the bus, and the topic-shape rules, see
 help, follow the links in that overview.
 
 Audience: authors of Go packages that publish or subscribe to kit
-events. TS and Python ports are planned but not yet implemented.
+events. TypeScript has [`@hop-top/kit/bus`](../../../sdk/ts/src/bus/README.md)
+(asynchronous delivery, CloudEvents, Kafka); no Python port of this API.
 
 ## Quick example
 

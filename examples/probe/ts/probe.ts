@@ -5,7 +5,7 @@
 
 import * as path from 'path';
 import { load } from '../../../sdk/ts/src/config';
-import { createBus } from '../../../sdk/ts/src/bus';
+import { createMemoryBus } from '../../../sdk/ts/src/bus';
 import { createLogger } from '../../../sdk/ts/src/log';
 import { ProgressReporter } from '../../../sdk/ts/src/progress';
 import { checkTargets, type ProbeConfig, type Result } from './core';
@@ -19,7 +19,7 @@ async function main(): Promise<void> {
   const cfgPath = path.resolve(__dirname, '..', 'probe.yaml');
   load(cfg, { projectConfigPath: cfgPath });
 
-  const b = createBus();
+  const b = createMemoryBus();
   const logger = createLogger();
   const progress = new ProgressReporter(
     process.stderr,
@@ -27,18 +27,19 @@ async function main(): Promise<void> {
   );
 
   // Subscribe to all probe events
-  b.subscribe('probe.#', (event) => {
+  await b.subscribe('kit.probe.#', (event) => {
     const p = event.payload as Record<string, unknown>;
     logger.info('event',
       'topic', event.topic,
       'target', p.target,
       'ok', p.ok,
     );
-  });
+  }, { group: 'probe-log' });
 
   const results = await checkTargets(cfg, b, progress);
+  // Delivers what was published before the summary is printed.
+  await b.close();
   printSummary(results);
-  b.close();
 }
 
 function printSummary(results: Result[]): void {

@@ -45,6 +45,7 @@ import {
   type Service,
   type ServiceConfig,
 } from './serve.js';
+import { createMemoryBus } from './bus/index.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -762,6 +763,53 @@ describe('Supervisor', () => {
     });
     const res = await sup.run(abortAfter(10), ['api'], enabled('api'));
     expect(res.outcome).toBe('clean-stop');
+  });
+
+  it('reports a rejected publish instead of dropping it or crashing', async () => {
+    const error = vi.fn();
+    const sup = new Supervisor(registryOf(fakeService('api')), {
+      publisher: { publish: () => Promise.reject(new Error('bus down')) },
+      logger: { info: () => {}, error },
+    });
+    const res = await sup.run(abortAfter(10), ['api'], enabled('api'));
+    expect(res.outcome).toBe('clean-stop');
+    expect(error).toHaveBeenCalledWith(
+      'serve: event not published', 'topic', 'kit.serve.supervisor.stopped', 'error', 'bus down',
+    );
+  });
+
+  it('stops waiting for the publisher on a second signal', async () => {
+    const error = vi.fn();
+    const second = new AbortController();
+    const sup = new Supervisor(registryOf(fakeService('api')), {
+      publisher: { publish: () => new Promise(() => {}) },
+      logger: { info: () => {}, error },
+      escalate: second.signal,
+    });
+    setTimeout(() => second.abort(), 100);
+    const started = Date.now();
+    const res = await sup.run(abortAfter(10), ['api'], enabled('api'));
+    expect(res.outcome).toBe('clean-stop');
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(error).toHaveBeenCalledWith(
+      'serve: event not published', 'topic', 'kit.serve.supervisor.stopped', 'error', expect.any(String),
+    );
+  }, 20_000);
+
+  it('has every event published on a kit bus before run returns', async () => {
+    const bus = createMemoryBus();
+    const topics: string[] = [];
+    await bus.subscribe('kit.serve.#', (e) => void topics.push(e.topic), { group: 'trace' });
+    let taken = 0;
+    const slow: Publisher = {
+      publish: (e) => new Promise<void>((r) => setTimeout(r, 30)).then(() => bus.publish(e)).then(() => void taken++),
+    };
+    const sup = new Supervisor(registryOf(fakeService('api')), { publisher: slow });
+    await sup.run(abortAfter(10), ['api'], enabled('api'));
+    expect(taken).toBe(5);
+    await bus.close();
+    expect(topics).toContain('kit.serve.service.ready_reported');
+    expect(topics).toContain('kit.serve.supervisor.stopped');
   });
 
   it('runs twice on one registry, each observing only its own signal', async () => {

@@ -92,12 +92,13 @@ describe('documented subpaths', () => {
 });
 
 describe('root barrel', () => {
-  it('re-exports every public subpath except sqlstore and the upgrade drivers as a namespace', () => {
+  it('re-exports every public subpath except sqlstore and the opt-in nested ones as a namespace', () => {
     // Kebab-case subpaths become camelCase namespaces (completion-values -> completionValues).
     const expected = Object.keys(pkg.exports)
-      // Driver subpaths (`upgrade/drivers/<name>`) are opt-in entries (a caller-provided
-      // client, or a native or heavy module); they are nested, so they have no namespace.
-      .filter((p) => p !== '.' && p !== './sqlstore' && !p.startsWith('./upgrade/drivers/'))
+      // Driver subpaths (`upgrade/drivers/<name>`) and `bus/kafka` are opt-in entries (a
+      // caller-provided client, or a native, heavy or optional module); they are nested,
+      // so they have no namespace.
+      .filter((p) => p !== '.' && p !== './sqlstore' && p !== './bus/kafka' && !p.startsWith('./upgrade/drivers/'))
       .map((p) => p.replace(/^\.\//, '').replace(/-([a-z])/g, (_, c: string) => c.toUpperCase()));
     for (const name of expected) {
       expect(kit, name).toHaveProperty(name);
@@ -107,6 +108,10 @@ describe('root barrel', () => {
 
   it('does not eagerly expose sqlstore (native deps stay behind the subpath)', () => {
     expect(kit).not.toHaveProperty('sqlstore');
+  });
+
+  it('does not expose the Kafka carrier (kafkajs is an optional peer)', () => {
+    expect(kit.bus).not.toHaveProperty('createKafkaBus');
   });
 
   it('does not expose the upgrade drivers (better-sqlite3 and tar stay behind their subpaths)', () => {

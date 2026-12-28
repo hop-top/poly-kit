@@ -5,11 +5,14 @@
  * are the Go JSON names.
  */
 
-import { createEvent, type Event } from '../bus';
+import { checkName } from '../bus/delivery.js';
+import { createEvent, type Event } from '../bus/event.js';
+import type { Outbox } from '../bus/published.js';
 
 /** Anything events can be published to; a kit `Bus` fits. */
 export interface EventPublisher {
-  publish(event: Event): void;
+  /** May return a promise: a run waits for it, for a bounded time. */
+  publish(event: Event): unknown;
 }
 
 /** Source set on every published event. */
@@ -50,14 +53,24 @@ const ACTIONS: Record<keyof MigrationTopics, string> = {
 /** `kit.core.migration.<action>`. */
 export const DEFAULT_MIGRATION_TOPICS: MigrationTopics = topicsFromPrefix('kit.core.migration');
 
-/** Every topic from a 3-segment prefix (`myapp.core.migration`). Throws a TypeError otherwise. */
+/**
+ * Every topic from a 3-segment prefix (`myapp.core.migration`). Throws a
+ * TypeError for a prefix whose topics kit's bus would refuse to publish.
+ */
 export function topicsFromPrefix(prefix: string): MigrationTopics {
-  const segs = prefix.split('.');
-  if (segs.length !== 3 || segs.some((s) => !/^[a-z0-9_-]+$/i.test(s))) {
-    throw new TypeError(`upgrade: migration topic prefix "${prefix}" must have 3 dot-separated segments`);
-  }
+  const fail = (why: string): never => {
+    throw new TypeError(`upgrade: migration topic prefix "${prefix}" ${why}`);
+  };
+  if (prefix.split('.').length !== 3) fail('must have 3 dot-separated segments');
   const out = {} as MigrationTopics;
-  for (const k of Object.keys(ACTIONS) as (keyof MigrationTopics)[]) out[k] = `${prefix}.${ACTIONS[k]}`;
+  for (const k of Object.keys(ACTIONS) as (keyof MigrationTopics)[]) {
+    out[k] = `${prefix}.${ACTIONS[k]}`;
+    try {
+      checkName(out[k]);
+    } catch (error) {
+      fail(`makes a topic the bus refuses: ${(error as Error).message}`);
+    }
+  }
   return out;
 }
 
@@ -106,12 +119,20 @@ export function millisSince(start: number): number {
   return Math.max(0, Math.floor(performance.now() - start));
 }
 
-/** Publishes best-effort: a missing publisher is a no-op and a throwing one never fails a run. */
-export function emit(pub: EventPublisher | undefined, topic: string, payload: object): void {
+/**
+ * Publishes best-effort: a missing publisher is a no-op, and one that throws,
+ * rejects or stalls never fails a run. `warn` hears of it.
+ */
+export function emit(
+  outbox: Outbox,
+  pub: EventPublisher | undefined,
+  topic: string,
+  payload: object,
+  warn: (message: string) => void,
+): void {
   if (!pub || topic === '') return;
-  try {
-    pub.publish(createEvent(topic, PUBLISH_SOURCE, payload));
-  } catch {
-    // dropped, like Go
-  }
+  outbox.send(
+    () => pub.publish(createEvent(topic, PUBLISH_SOURCE, payload)),
+    (error) => warn(`warning: event ${topic} not published: ${error instanceof Error ? error.message : String(error)}`),
+  );
 }

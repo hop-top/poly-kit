@@ -7,7 +7,8 @@ import * as fs from 'fs';
 import { registerSetFlag, FlagDisplay } from '../../../../sdk/ts/src/flagregister';
 import { isQuiet } from '../../../../sdk/ts/src/cli';
 import { createLogger } from '../../../../sdk/ts/src/log';
-import { Bus, createEvent } from '../../../../sdk/ts/src/bus';
+import { type Bus, createEvent } from '../../../../sdk/ts/src/bus';
+import { publish } from './publish';
 import {
   Wizard, textInput, select, confirm, summary,
   type Option,
@@ -33,7 +34,7 @@ export function launchCommand(bus?: Bus): Command {
 
   const tags = registerSetFlag(cmd, 'tag', 'Launch tags', FlagDisplay.Prefix);
 
-  cmd.action(function (missionName: string | undefined) {
+  cmd.action(async function (this: Command, missionName: string | undefined) {
       const opts = this.opts();
       const rootOpts = this.parent?.opts() ?? {};
       const logger = createLogger({ quiet: isQuiet(this), noColor: rootOpts.color === false });
@@ -48,7 +49,7 @@ export function launchCommand(bus?: Bus): Command {
         process.exit(1);
       }
 
-      bus?.publish(createEvent(
+      publish(bus, createEvent(
         'kit.spaced.launch.initiated', 'spaced',
         { mission: missionName },
       ));
@@ -59,6 +60,8 @@ export function launchCommand(bus?: Bus): Command {
         logger.error('mission not found', 'name', missionName);
         process.stderr.write(`  error: unknown mission: "${missionName}"\n`);
         process.stderr.write(`  Run 'spaced mission list' to see available missions.\n`);
+        // exit() ends the process at once: deliver what was published first.
+        await bus?.close();
         process.exit(1);
       }
 
@@ -122,7 +125,7 @@ export function launchCommand(bus?: Bus): Command {
         console.log(`  Report written to ${outFile}`);
       }
 
-      bus?.publish(createEvent('kit.spaced.launch.completed', 'spaced', report));
+      publish(bus, createEvent('kit.spaced.launch.completed', 'spaced', report));
     });
 
   // Value completers, answered by `spaced __complete` on tab.

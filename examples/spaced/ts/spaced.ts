@@ -13,7 +13,7 @@
 import { Option } from 'commander';
 import { createCLI, setCommandGroup } from '../../../sdk/ts/src/cli';
 import { completionCommand } from '../../../sdk/ts/src/completion';
-import { createBus } from '../../../sdk/ts/src/bus';
+import { createMemoryBus } from '../../../sdk/ts/src/bus';
 import { Client as TelemetryClient } from '../../../sdk/ts/src/telemetry/client';
 import { missionCommand }    from './commands/mission';
 import { launchCommand }     from './commands/launch';
@@ -116,14 +116,13 @@ program.hook('postAction', async (_thisCommand, actionCommand) => {
   await client.shutdown(2000);
 });
 
-const bus = createBus();
+const bus = createMemoryBus();
 
-bus.subscribe('kit.spaced.launch.#', (e) => {
-  console.log(`  [bus] ${e.topic} → ${JSON.stringify(e.payload)}`);
-});
-bus.subscribe('kit.spaced.daemon.#', (e) => {
-  console.log(`  [bus] ${e.topic} → ${JSON.stringify(e.payload)}`);
-});
+for (const object of ['launch', 'daemon']) {
+  void bus.subscribe(`kit.spaced.${object}.#`, (e) => {
+    console.log(`  [bus] ${e.topic} → ${JSON.stringify(e.payload)}`);
+  }, { group: `spaced-${object}` });
+}
 
 // Register all subcommands in alphabetical order
 program.addCommand(abortCommand());
@@ -165,5 +164,5 @@ const aliasStore = new AliasStore(
 aliasStore.load();
 bridgeAliases(program, aliasStore);
 
-program.parse(process.argv);
-bus.close();
+// close() delivers what the command published.
+void program.parseAsync(process.argv).then(() => bus.close());

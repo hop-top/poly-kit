@@ -30,7 +30,7 @@ view for contributors, with the gap behind each `partial`, is
 | SDK | Counts |
 |---|---|
 | Go | 75 done |
-| TypeScript | 37 none, 17 unverified, 11 done, 9 partial, 1 n/a |
+| TypeScript | 37 none, 16 unverified, 11 done, 10 partial, 1 n/a |
 | Python | 37 none, 19 unverified, 9 done, 9 partial, 1 n/a |
 | Rust | 30 none, 19 partial, 13 done, 12 unverified, 1 n/a |
 | PHP | 58 none, 5 unverified, 7 partial, 4 done, 1 n/a |
@@ -98,7 +98,7 @@ which only the Go and Rust (and sometimes TypeScript and Python) runners read.
 
 | Capability | Go | TS | Py | Rust | PHP | Evidence |
 |---|---|---|---|---|---|---|
-| Event bus | done | unverified | unverified | partial | none | make test-parity-bus + bus-network (Go<->Rs); rs:bus/ omits SQLite adapter, stream acceptor, pubacks (rs-sdk.md); ts:bus.ts py:bus.py |
+| Event bus | done | partial | unverified | partial | none | make test-parity-bus + bus-network (Go<->Rs); rs:bus/ omits SQLite adapter, stream acceptor, pubacks (rs-sdk.md); ts: bus/ pins names, ids, extensions and CloudEvents to bus-v1, with memory and Kafka carriers, no network adapter, sinks or SQLite; py:bus.py |
 | Job queue | done | none | none | none | none | no module in any SDK |
 | Notifications | done | none | none | unverified | none | rs:notify/ (Go tests ported; no corpus) |
 | Domain building blocks | done | none | none | partial | none | make test-parity-statemachine (Go/Rs); rs:domain/ has state machine only |

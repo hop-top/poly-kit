@@ -114,7 +114,7 @@ confirmed against the code.
 
 | Go package | Python | TypeScript | Rust | PHP | Notes |
 |------------|--------|------------|------|-----|-------|
-| `bus` | partial `bus`, `stream` | partial `bus`, `stream` | partial `bus/` | absent | Python and TypeScript: in-memory only, no network adapter. Rust: network, CloudEvents, sinks, async dispatch; no SQLite adapter. Corpus `bus-v1`: Go and Rust |
+| `bus` | partial `bus`, `stream` | partial `bus/`, `stream` | partial `bus/` | absent | Python: in-memory only, no network adapter. TypeScript: asynchronous delivery, CloudEvents, memory and Kafka carriers (no Kafka carrier in Go); no network adapter, sinks or SQLite. Rust: network, CloudEvents, sinks, async dispatch; no SQLite adapter. Corpus `bus-v1`: Go and Rust; TypeScript runs its topic, id, extension and CloudEvents files |
 | `telemetry` | ported `telemetry/` | ported `telemetry/` | ported `telemetry/` | ported `Telemetry/` | Envelope harness runs all four SDKs |
 | `sync` | absent | absent | partial `sync/` | absent | Rust: replicator, remotes, HTTP transport. No durable cursor, `BusPublisher`, SQLite repository. The engine clients under `engine/sdk/` are separate, see below |
 | `notify` | absent | absent | ported? `notify/` | absent | Webhook, email, OS sinks. No shared corpus |
