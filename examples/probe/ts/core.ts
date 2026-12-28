@@ -112,13 +112,13 @@ export async function checkTargets(
       ...(r.error ? { error: r.error } : {}),
     };
 
-    b.publish(createEvent('kit.probe.check.executed', 'probe/ts', payload));
+    await b.publish(createEvent('kit.probe.check.executed', 'probe/ts', payload));
 
     if (!r.ok) {
-      b.publish(createEvent('kit.probe.check.alerted', 'probe/ts', payload));
+      await b.publish(createEvent('kit.probe.check.alerted', 'probe/ts', payload));
       prevFailing.add(t.name);
     } else if (prevFailing.has(t.name)) {
-      b.publish(createEvent('kit.probe.check.recovered', 'probe/ts', payload));
+      await b.publish(createEvent('kit.probe.check.recovered', 'probe/ts', payload));
       prevFailing.delete(t.name);
     }
   }

@@ -3,7 +3,8 @@
  */
 
 import { Command } from 'commander';
-import { Bus, createEvent } from '../../../../sdk/ts/src/bus';
+import { type Bus, createEvent } from '../../../../sdk/ts/src/bus';
+import { publish } from './publish';
 import { DAEMONS, findDaemon } from '../data';
 
 function statusIcon(status: string): string {
@@ -142,7 +143,7 @@ export function daemonCommand(bus?: Bus): Command {
         process.exit(1);
       }
 
-      bus?.publish(createEvent(
+      publish(bus, createEvent(
         'kit.spaced.daemon.stopped', 'spaced',
         { daemon: id },
       ));

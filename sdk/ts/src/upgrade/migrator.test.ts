@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createBus } from '../bus';
+import { createMemoryBus } from '../bus';
 import {
   BackupUnsupportedError,
   Migrator,
@@ -231,11 +231,9 @@ describe('Migrator error paths', () => {
 
 describe('Migrator wiring', () => {
   it('publishes on a kit bus under a custom prefix and keeps the version file layout', async () => {
-    const bus = createBus();
+    const bus = createMemoryBus();
     const seen: string[] = [];
-    bus.subscribe('app.core.migration.#', (e) => {
-      seen.push(e.topic);
-    });
+    await bus.subscribe('app.core.migration.#', (e) => void seen.push(e.topic), { group: 'audit' });
     const reg = new Registry();
     reg.register({ schema: 'cfg', version: '1.1.0', up: () => {} });
     let stored = '1.0.0';
@@ -250,6 +248,7 @@ describe('Migrator wiring', () => {
       restore: () => {},
     });
     await m.run();
+    await bus.close();
     expect(m.version).toBe('1.1.0');
     expect(seen).toEqual([
       'app.core.migration.run_started',
@@ -258,6 +257,84 @@ describe('Migrator wiring', () => {
       'app.core.migration.run_completed',
     ]);
     expect(await readVersionFile(dir, 'cfg')).toBe('1.1.0');
+  });
+
+  const one = (): Registry => {
+    const reg = new Registry();
+    reg.register({ schema: 'cfg', version: '1.1.0', up: () => {} });
+    return reg;
+  };
+  const driver: SchemaDriver = {
+    name: () => 'cfg',
+    version: () => '1.0.0',
+    setVersion: () => {},
+    backup: () => {},
+    restore: () => {},
+  };
+
+  it('warns of each event a publisher rejects, and still completes', async () => {
+    const warnings: string[] = [];
+    const m = new Migrator('t', '1.1.0', {
+      registry: one(),
+      dataDir: dir,
+      publisher: { publish: () => Promise.reject(new Error('broker away')) },
+      warn: (w) => warnings.push(w),
+    });
+    m.addDriver(driver);
+    await m.run();
+    expect(warnings).toHaveLength(4);
+    expect(warnings[0]).toBe('warning: event kit.core.migration.run_started not published: broker away');
+  });
+
+  it('has its events taken before run settles, failed or not', async () => {
+    for (const up of [() => {}, () => Promise.reject(new Error('boom'))]) {
+      const taken: string[] = [];
+      const reg = new Registry();
+      reg.register({ schema: 'cfg', version: '1.1.0', up });
+      const m = new Migrator('t', '1.1.0', {
+        registry: reg,
+        dataDir: dir,
+        publisher: { publish: (e) => new Promise<void>((r) => setTimeout(r, 30)).then(() => void taken.push(e.topic)) },
+      });
+      m.addDriver(driver);
+      await m.run().catch(() => {});
+      expect(taken.at(-1)).toMatch(/run_(completed|failed)$/);
+    }
+  });
+
+  it('warns of a topic the kit bus refuses', async () => {
+    const warnings: string[] = [];
+    const m = new Migrator('t', '1.1.0', {
+      registry: one(),
+      dataDir: dir,
+      publisher: createMemoryBus(),
+      topics: { applied: 'app.core.migration.apply' },
+      warn: (w) => warnings.push(w),
+    });
+    m.addDriver(driver);
+    await m.run();
+    expect(warnings).toEqual([expect.stringMatching(/app\.core\.migration\.apply not published: publish refused/)]);
+  });
+
+  it.each([
+    'my-app.core.migration', 'App.core.migration', 'kit.my_tool.migration', '1kit.tool.migration',
+    `${'a'.repeat(120)}.core.migration`,
+  ])('refuses the prefix %s, which the bus would refuse to publish', (prefix) => {
+    expect(() => new Migrator('t', '1.0.0', { dataDir: dir, topicPrefix: prefix })).toThrow(TypeError);
+  });
+
+  it('takes a prefix with _ where the bus does', async () => {
+    const warnings: string[] = [];
+    const m = new Migrator('t', '1.1.0', {
+      registry: one(),
+      dataDir: dir,
+      publisher: createMemoryBus(),
+      topicPrefix: 'my_app.core.db_migration',
+      warn: (w) => warnings.push(w),
+    });
+    m.addDriver(driver);
+    await m.run();
+    expect(warnings).toEqual([]);
   });
 
   it('rollbackLatest is refused outside manual mode', async () => {

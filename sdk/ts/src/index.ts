@@ -20,7 +20,7 @@ export * as alias from './alias.js';
 export * as anthropic from './llm-anthropic.js';
 export * as api from './api.js';
 export * as auth from './auth.js';
-export * as bus from './bus.js';
+export * as bus from './bus/index.js';
 export * as cli from './cli.js';
 export * as completion from './completion.js';
 export * as completionValues from './completion-values.js';

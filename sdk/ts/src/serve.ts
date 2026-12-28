@@ -43,6 +43,7 @@
  */
 
 import type { Command } from 'commander';
+import { Outbox } from './bus/published.js';
 
 import {
   CODE_GENERIC,
@@ -725,7 +726,8 @@ export interface EventPayload {
  * with no bus still produces an operator-legible startup trace.
  */
 export interface Publisher {
-  publish(event: { topic: string; source: string; payload: EventPayload }): void;
+  /** May return a promise: a run waits for it, for a bounded time. */
+  publish(event: { topic: string; source: string; payload: EventPayload }): unknown;
 }
 
 /**
@@ -740,6 +742,8 @@ export interface ServeLogger {
 
 /** Publishes one lifecycle transition to both sinks. */
 class Emitter {
+  private readonly outbox = new Outbox();
+
   constructor(
     private readonly topics: Record<string, string>,
     private readonly source: string,
@@ -752,12 +756,24 @@ class Emitter {
     if (!this.pub) return;
     const topic = this.topics[`${object}.${action}`];
     if (!topic) return;
-    try {
-      this.pub.publish({ topic, source: this.source, payload });
-    } catch {
-      // An event sink is observability, not correctness: a publish
-      // failure never fails the lifecycle.
-    }
+    const pub = this.pub;
+    // An event sink is observability, not correctness: a publish failure
+    // never fails the lifecycle. It is said, not swallowed.
+    this.outbox.send(
+      () => pub.publish({ topic, source: this.source, payload }),
+      (error) => this.unpublished(topic, error),
+    );
+  }
+
+  /** Waits for the publisher to take what was emitted, or for `abort`. */
+  flush(abort?: AbortSignal): Promise<void> {
+    return this.outbox.flush(abort);
+  }
+
+  private unpublished(topic: string, error: unknown): void {
+    const why = error instanceof Error ? error.message : String(error);
+    if (this.log) this.log.error('serve: event not published', 'topic', topic, 'error', why);
+    else console.warn(`serve: event ${topic} not published: ${why}`);
   }
 
   private logEvent(object: string, action: string, payload: EventPayload): void {
@@ -1183,15 +1199,17 @@ export class Supervisor {
   }
 
   /** Assembles the result from everything the run observed. */
-  private finish(
+  private async finish(
     st: RunState,
     outcome: LifecycleOutcome,
     err?: CliError,
-  ): RunResult {
+  ): Promise<RunResult> {
     const error = err ?? (isFailure(outcome) ? failureError(outcome, st.failed) : undefined);
     this.emitter.emit(OBJECT_SUPERVISOR, ACTION_STOPPED, {
       reason: outcome, elapsed_ms: st.elapsedMs(),
     });
+    // A second signal ends this wait as it ends the drain.
+    await this.emitter.flush(this.escalate);
     return {
       outcome,
       error,

@@ -117,6 +117,38 @@ describe('published declarations', () => {
     expect(typeof req(spec)).toBe('object');
   });
 
+  // A fresh Node process: what requiring these from the built package pulls in.
+  it('./bus loads no dependency, and ./bus/kafka only kafkajs', () => {
+    const probe = `
+      const outside = () => [...new Set(Object.keys(require.cache)
+        .filter((file) => !file.startsWith(${JSON.stringify(stagedPkgDir)}))
+        .map((file) => file.split(/node_modules[\\/]/).pop().split(/[\\/]/)[0]))];
+      const bus = require('${pkg.name}/bus');
+      const alone = outside();
+      const kafka = require('${pkg.name}/bus/kafka');
+      const closed = kafka.createKafkaBus({ brokers: ['127.0.0.1:1'] });
+      closed.close()
+        .then(() => closed.publish(bus.createEvent('kit.test.record.created', 'kit.test', 1)))
+        .catch((error) => console.log(JSON.stringify({
+          alone, withKafka: outside(), sameError: error instanceof bus.BusClosedError,
+        })));
+    `;
+    const out = execFileSync(process.execPath, ['-e', probe], { cwd: stageDir, encoding: 'utf8' });
+    expect(JSON.parse(out)).toEqual({ alone: [], withKafka: ['kafkajs'], sameError: true });
+  });
+
+  it('the memory bus never keeps a process alive for a retry', () => {
+    const script = `
+      const { createMemoryBus, createEvent } = require('${pkg.name}/bus');
+      const bus = createMemoryBus({ onReport: () => {} });
+      bus.subscribe('kit.test.#', () => { console.log('called'); throw new Error('nope'); },
+        { group: 'g', retry: { initialMs: 60000 } });
+      bus.publish(createEvent('kit.test.record.created', 'kit.test', 1));
+    `;
+    const out = execFileSync(process.execPath, ['-e', script], { cwd: stageDir, encoding: 'utf8', timeout: 20_000 });
+    expect(out).toBe('called\n');
+  });
+
   it.each(Object.entries(modes).map(([name, m]) => [name, m.skipLibCheck] as const))(
     'type-check clean (moduleResolution %s, skipLibCheck %s)', (mode) => {
     const program = ts.createProgram(files, {
