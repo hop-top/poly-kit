@@ -44,17 +44,17 @@ completion's hidden `__complete` (scripts: `completionCommand(program)`).
 | [`src/output/`](src/output/README.md) | formatter registry and the Commander flag suite | a command renders one payload as table, json, yaml, csv or text |
 | [`src/mcp/`](src/mcp/README.md) | dual-spec MCP surface over a bridged command tree | MCP clients must call your commands as tools |
 | [`src/telemetry/`](src/telemetry/README.md) | consent-gated usage events, redaction, sinks | you record usage under user consent |
+| [`src/bus/`](src/bus/README.md) | event bus: CloudEvents, at-least-once; memory and [Kafka](src/bus/kafka/README.md) carriers | events must reach a handler |
 | [`src/id/`](src/id/README.md) | TypeID primitive | you mint or parse prefixed identifiers |
 | [`src/tui/`](src/tui/README.md) | TUI toolkit (parity, anim, prompts) | you build an interactive terminal surface |
 
-Non-directory subpaths: `cli` (CLI factory), `serve` (serve hierarchy and
-service lifecycle), `netpolicy` (`--offline` enforcement, guards
-`globalThis.fetch`), `xdg` (base directory paths), `config` (config-file
-loading), `sqlstore` (embedded SQLite key/value store), `upgrade` (semver
-upgrade detection), `llm`, `anthropic`, `openai`, `routellm`, `alias`, `uri`
-(facade over `@hop-top/cite`), `api`, `rpc`, `aim`, `scope`, `safety`,
-`provenance`, `stream`, `progress`, `auth`, `errcorrect`, `log`,
-`completion`, `completion-values`, `toolspec`, `compliance`, `wizard`, `bus`.
+Non-directory subpaths: `cli` (CLI factory), `serve` (serve hierarchy and service
+lifecycle), `netpolicy` (`--offline` enforcement, guards `globalThis.fetch`), `xdg` (base
+directory paths), `config` (config-file loading), `sqlstore` (embedded SQLite key/value
+store), `upgrade` (semver upgrade detection), `llm`, `anthropic`, `openai`, `routellm`,
+`alias`, `uri` (facade over `@hop-top/cite`), `api`, `rpc`, `aim`, `scope`, `safety`,
+`provenance`, `stream`, `progress`, `auth`, `errcorrect`, `log`, `completion`,
+`completion-values`, `toolspec`, `compliance`, `wizard`.
 
 `src/router/` and `src/triton/` are internal: not on the exports map.
 

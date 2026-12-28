@@ -6,6 +6,7 @@ TypeScript implementation source files.
 
 | Path | What it is | Start here when |
 |------|------------|-----------------|
+| [`bus/`](bus/README.md) | event bus: CloudEvents, memory and Kafka carriers | events must reach a handler, here or in another process |
 | [`id/`](id/README.md) | TypeID primitive, cross-language wire form | you mint or parse entity ids |
 | [`mcp/`](mcp/README.md) | dual-spec MCP surface, framework-free handler | you serve a Commander tree to MCP clients |
 | [`output/`](output/README.md) | formatter registry, output flag suite, error envelope | a command renders structured data |

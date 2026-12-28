@@ -17,9 +17,9 @@ TypeScript API reference (`sdk/ts/docs/ts-api-reference.md`).
 | `@hop-top/kit/upgrade` | release check, migrations | `createChecker`, `Migrator`, `migrateDocument` |
 
 Matrix cell `unverified`: `@hop-top/kit/safety`, `@hop-top/kit/netpolicy`,
-`@hop-top/kit/provenance`, `@hop-top/kit/telemetry`, and the event bus (no `exports` key for it
-when this was written: not importable). Redaction, consent and side-effect seams
-are `partial`; read their Evidence in coverage. Tell the user what is unpinned and test it.
+`@hop-top/kit/provenance`, `@hop-top/kit/telemetry`. Redaction, consent, side-effect
+seams and the event bus (`@hop-top/kit/bus`, `@hop-top/kit/bus/kafka`) are `partial`;
+read their Evidence in coverage. Tell the user what is unpinned and test it.
 
 ## Delegation gates (in `cli`)
 

@@ -13,12 +13,13 @@ A parity contract, shared corpus or cross-language test pins the SDK's behavior 
 - Guardrails and trust: Path scope, TypeID
 - AI and agents: Toolspec, 12-factor compliance check
 
-## partial (9)
+## partial (10)
 
 The SDK ships a subset: a documented gap, one leg of the capability, or a stub.
 
 - TUI components (CLI and console): parity.json blocks (status, spinner, anim, help, verbosity, streams); ts:tui/ py:tui/ rs:tui/ (progress, bar, spinner, status, confirm, app shell; no list or dialog); php Tui.php is an empty placeholder
 - Command surface bridge (Serving and transports): MCP leg only: ts:mcp/bridge.ts py:mcp/bridge.py rs:mcp/bridge.rs php:Mcp/Bridge.php
+- Event bus (Events, jobs and runtime): make test-parity-bus + bus-network (Go<->Rs); rs:bus/ omits SQLite adapter, stream acceptor, pubacks (rs-sdk.md); ts: bus/ pins names, ids, extensions and CloudEvents to bus-v1, with memory and Kafka carriers, no network adapter, sinks or SQLite; py:bus.py
 - Redaction (Guardrails and trust): make test-parity-redact (Go/Rs); ts:telemetry/redact.ts py:telemetry/redact.py php:Telemetry/Redactor.php cover telemetry only
 - Consent grants (Guardrails and trust): make test-parity-consent (Go/Rs, contracts/consent-v1); ts:telemetry/consent.ts py:telemetry/consent.py php:Telemetry/Consent.php are telemetry consent only
 - Side-effect seams (Guardrails and trust): ts:sideeffect.ts py:sideeffect.py rs:sideeffect/ (--dry-run flag and per-command tiers not wired) php:Cli/SideEffect.php; shared annotation tiers, no corpus
@@ -27,14 +28,14 @@ The SDK ships a subset: a documented gap, one leg of the capability, or a stub.
 - LLM providers (AI and agents): ts:llm-anthropic.ts llm-openai.ts (a Triton client exists in `src/triton/` but is not exported); py:llm_anthropic.py llm_openai.py rs:llm/ (anthropic, openai, google, ollama, triton); ts and py have no Google or Ollama adapter
 - LLM routing (AI and agents): ts:routellm.ts (the RouteLLM adapter; the native router in `src/router/` exists but is not exported) py:routellm_adapter.py routellm_grpc.py rs:llm/router/ rs:llm/routellm/
 
-## unverified (17)
+## unverified (16)
 
 A module exists but nothing in the repo pins it to Go; depth not checked.
 
 - CLI and console: Logging, Flag helpers, Autocorrect, URI scheme handlers, Wizard, Progress events
 - Config, storage and secrets: Layered config, XDG paths, SQLite JSON store
 - Serving and transports: REST API toolkit, ConnectRPC, Served middleware
-- Events, jobs and runtime: Event bus, Telemetry
+- Events, jobs and runtime: Telemetry
 - Guardrails and trust: Network policy, Delegation safety, Provenance
 
 ## none (37)
