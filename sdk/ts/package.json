@@ -341,10 +341,14 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@types/better-sqlite3": "^7.6.13"
+    "@types/better-sqlite3": "^7.6.13",
+    "kafkajs": "^2.2.4"
   },
   "peerDependenciesMeta": {
     "@types/better-sqlite3": {
+      "optional": true
+    },
+    "kafkajs": {
       "optional": true
     }
   },
@@ -377,6 +381,7 @@
     "@types/semver": "^7.8.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.14.0",
+    "kafkajs": "2.2.4",
     "pg": "^8.23.1",
     "tsup": "^8",
     "typeid-js": "^1.2.0",
