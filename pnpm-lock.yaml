@@ -108,8 +108,8 @@ importers:
         specifier: ^7.8.6
         version: 7.8.6
       tar:
-        specifier: 8.0.5
-        version: 8.0.5
+        specifier: 8.1.6
+        version: 8.1.6
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1524,8 +1524,8 @@ packages:
     resolution: {integrity: sha512-ujeqbceABgwMZxEJnk2HDY2DlnUZ+9oEcb1KzTVfYHio0UE6dG71n60d8D2I4qNvleWrrXpmjpt7vZeF1LnMZQ==}
     engines: {node: '>=6'}
 
-  tar@8.0.5:
-    resolution: {integrity: sha512-iYroSHv/iVs5Bfy7uXCZVTye64oecqEETP3jvxksDcJlf8E3hreHYyhT+Qu7b+JgniditLaQbk4ZujNAnPEX9w==}
+  tar@8.1.6:
+    resolution: {integrity: sha512-OVLuLW96E2xmF6Ch6ej2wp8l0weK3i/fqilEyzsk59B3lCIOEXo4UvM4nTJ/Im2n9f+7MnJTzDY3BItdNkt/+Q==}
     engines: {node: '>=22'}
 
   thenify-all@1.6.0:
@@ -2948,7 +2948,7 @@ snapshots:
       inherits: 2.0.4
       readable-stream: 3.6.2
 
-  tar@8.0.5: {}
+  tar@8.1.6: {}
 
   thenify-all@1.6.0:
     dependencies:
