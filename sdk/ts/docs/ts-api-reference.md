@@ -331,6 +331,9 @@ Subpath imports follow the package's `exports` map (see
 - `@hop-top/kit/bus` — in-process event bus (`createBus`, `createEvent`,
   `MemoryAdapter`, topic patterns).
 - `@hop-top/kit/tui` — TUI toolkit (parity, anim, prompts).
+- `@hop-top/kit/time` — time zones, local time and UTC, days, periods,
+  schedules and strict parsing; browser safe, loads nothing else (see
+  [time](../src/time/README.md)). Not in the Python, Rust or PHP kits yet.
 - `@hop-top/kit/mcp` — dual-spec MCP surface (see [MCP surface](#mcp-surface)).
 - `@hop-top/kit/serve` — the serve hierarchy and service lifecycle (see
   [Serve](#serve)).

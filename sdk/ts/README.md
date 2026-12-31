@@ -46,6 +46,7 @@ completion's hidden `__complete` (scripts: `completionCommand(program)`).
 | [`src/telemetry/`](src/telemetry/README.md) | consent-gated usage events, redaction, sinks | you record usage under user consent |
 | [`src/id/`](src/id/README.md) | TypeID primitive | you mint or parse prefixed identifiers |
 | [`src/tui/`](src/tui/README.md) | TUI toolkit (parity, anim, prompts) | you build an interactive terminal surface |
+| [`src/time/`](src/time/README.md) | time zones, days, periods, schedules; browser safe | a date or clock belongs to a place |
 
 Non-directory subpaths: `cli` (CLI factory), `serve` (serve hierarchy and
 service lifecycle), `netpolicy` (`--offline` enforcement, guards
@@ -53,8 +54,7 @@ service lifecycle), `netpolicy` (`--offline` enforcement, guards
 loading), `sqlstore` (embedded SQLite key/value store), `upgrade` (semver
 upgrade detection), `llm`, `anthropic`, `openai`, `routellm`, `alias`, `uri`
 (facade over `@hop-top/cite`), `api`, `rpc`, `aim`, `scope`, `safety`,
-`provenance`, `stream`, `progress`, `auth`, `errcorrect`, `log`,
-`completion`, `completion-values`, `toolspec`, `compliance`, `wizard`, `bus`.
+`provenance`, `stream`, `progress`, `auth`, `errcorrect`, `log`, `completion`, `completion-values`, `toolspec`, `compliance`, `wizard`, `bus`.
 
 `src/router/` and `src/triton/` are internal: not on the exports map.
 
