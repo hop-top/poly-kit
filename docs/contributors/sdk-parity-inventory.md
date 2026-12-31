@@ -85,6 +85,7 @@ confirmed against the code.
 
 | Go package | Python | TypeScript | Rust | PHP | Notes |
 |------------|--------|------------|------|-----|-------|
+| `civiltime` | absent | ported `time/` | absent | absent | Corpus `time-v1`: Go and TypeScript |
 | `id` | ported `id/` | ported `id/` | ported `id/` | ported `Id/` | TypeID corpus runs in all five |
 | `xdg` | ported? `xdg` | ported? `xdg` | partial `xdg/` | absent | Rust lacks cache and runtime dirs, file helpers and the write guard |
 | `config` | partial `config` | partial `config` | partial `config/` | absent | Python and TypeScript: YAML layers only, no Pkl, no hot reload. Rust: corpus-pinned, no Pkl wizard. `config-v1` covers Go and Rust |

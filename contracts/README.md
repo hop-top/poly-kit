@@ -16,8 +16,7 @@ Corpora bind every port, Go included; detail lives in each corpus README.
 - [config-v1/](config-v1/README.md): kit/core/config scalars, overrides, precedence, layered load. Go and Rust.
 - [cascade-v1/](cascade-v1/README.md): kit/core/config/cascade monotonic 4-operator lattice, provenance, decisions, override validation.
 - [netpolicy-v1/](netpolicy-v1/README.md): kit/core/netpolicy `--offline`: loopback, dial decision, URL guard, refusal texts. Go and Rust.
-- [completion-spec-v1/](completion-spec-v1/README.md): kit/console/cli Fig and Usage specs, byte for byte.
-  Go and Rust runners.
+- [completion-spec-v1/](completion-spec-v1/README.md): kit/console/cli Fig and Usage specs, byte for byte. Go and Rust runners.
 - [statemachine-v1/](statemachine-v1/README.md): kit/runtime/domain state machine transitions, error texts,
   veto wrap, payload JSON. Go and Rust.
 - [breaker-v1/](breaker-v1/README.md): kit/core/breaker on a fake clock.
@@ -31,6 +30,7 @@ Corpora bind every port, Go included; detail lives in each corpus README.
 - [kv-v1/](kv-v1/README.md): kit/storage/kv keys bind to SQLite as TEXT; one SDK writes, another reads. Atomic put-if-absent, compare-and-swap and bounded increment.
 - [identity-v1/](identity-v1/README.md): kit/core/identity HKDF-SHA256 key derivation over an Ed25519 seed.
 - [typeid-v1/](typeid-v1/README.md): kit `typeid`: the string every SDK makes from `(prefix, uuid)` and back.
+- [time-v1/](time-v1/README.md): kit/core/civiltime zones, local time to UTC and back, days, weeks and periods, schedules, parsing, on past clock changes. Go and TypeScript runners.
 - [i18n-v1/](i18n-v1/README.md): message catalogs of Unicode MessageFormat 2 messages with the official test suite vendored, CLDR plural and locale-fallback vectors; spec in [SPEC.md](i18n-v1/SPEC.md).
 - [alias-v1/](alias-v1/README.md): kit alias bridge options, name validation, cycle detection; four runners.
 - [proto/](proto/README.md): shared protobuf definitions, incl. the cmdsurface RPC schema

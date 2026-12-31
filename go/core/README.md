@@ -9,6 +9,7 @@ guardrails, upgrades, agent-CLI awareness.
 |------|------------|-----------------|
 | [`avatar/`](avatar/README.md) | avatar URL facade (dicebear built in) | you need a picture for a seed |
 | [`breaker/`](breaker/README.md) | runtime circuit breakers, byte and op caps | you must bound an operation's blast radius |
+| [`civiltime/`](civiltime/README.md) | time zones, days, periods, schedules | a date or clock belongs to a place |
 | [`compliance/`](compliance/README.md) | 12-factor AI CLI conformance checks | you verify a tool against the spec |
 | [`config/`](config/README.md) | layered YAML loader, PKL, hot reload | you read or write tool configuration |
 | [`consent/`](consent/README.md) | telemetry consent state machine | you need to know if the user opted in |
