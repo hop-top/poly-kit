@@ -6,10 +6,14 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.5.0-alpha.18](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.17...kit-ts/v0.5.0-alpha.18) (2026-12-31)
 
+The hop-top team is happy to announce Kit's TS SDK 0.5.0-alpha.18. This release includes new features.
+
 
 ### Features
 
 * **ts:** time subpath: zones, local time, periods, schedules, distance, parsing ([6164ef9](https://github.com/hop-top/poly-kit/commit/6164ef949bbb585be75ca5a83be60ea674641ba0))
+
+Full diff: [kit-ts/v0.5.0-alpha.17...kit-ts/v0.5.0-alpha.18](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.17...kit-ts/v0.5.0-alpha.18)
 
 ## [0.5.0-alpha.17](https://github.com/hop-top/poly-kit/compare/kit-ts/v0.5.0-alpha.16...kit-ts/v0.5.0-alpha.17) (2026-12-10)
 
