@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0-beta.25](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.24...kit/v0.5.0-beta.25) (2026-12-31)
+
+
+### Features
+
+* **time:** civil time package: zones, local time, periods, schedules, distance, parsing ([be950f6](https://github.com/hop-top/poly-kit/commit/be950f6f0c68ea57e5313c60075b65d246c21571))
+
 ## [0.5.0-beta.24](https://github.com/hop-top/poly-kit/compare/kit/v0.5.0-beta.23...kit/v0.5.0-beta.24) (2026-12-18)
 
 The hop-top team is happy to announce Kit 0.5.0-beta.24. This release includes maintenance release with bug fixes.
