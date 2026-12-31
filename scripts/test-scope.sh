@@ -103,6 +103,7 @@ test-parity-kv go/storage/kv/sqlite/... $RS,$PY
 test-parity-i18n contracts/i18n-v1
 test-parity-mcp go/transport/cmdsurface $RS,$TS,$PY,$PHP
 test-parity-taxonomy go/console/output/envelope $RS,$TS,$PY,$PHP
+test-parity-time go/core/civiltime $TS
 test-parity-statemachine go/runtime/domain $RS
 test-parity-redact go/core/redact $RS
 test-parity-identity go/core/identity $RS
