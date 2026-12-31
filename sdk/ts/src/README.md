@@ -12,6 +12,7 @@ TypeScript implementation source files.
 | [`output/formatters/`](output/formatters/README.md) | built-in json, yaml, table, csv, text | you need one formatter or add one |
 | [`router/`](router/README.md) | RouteLLM scorers, `Controller`, Hono handler (not exported) | you route prompts between strong and weak models |
 | [`telemetry/`](telemetry/README.md) | mode gate, install id, consent, redactor, `Client` | you emit usage telemetry |
+| [`time/`](time/README.md) | time zones, days, periods, schedules (`@hop-top/kit/time`) | a date or clock belongs to a place |
 | [`triton/`](triton/README.md) | KServe v2 HTTP client (not exported) | you call a Triton-hosted model |
 | [`tui/`](tui/README.md) | status, badge, spinner, progress, prompts | a TTY needs styled widgets |
 | `gen/` | generated Connect stubs, do not edit | never; regenerate instead |

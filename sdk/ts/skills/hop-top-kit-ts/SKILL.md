@@ -71,7 +71,7 @@ when taken from a release or Homebrew (`cmd/kit/README.md`).
 - `--ignore-scripts` leaves `better-sqlite3` unbuilt: `sqlstore` and the sqlite driver fail at load.
 - Subpath names by area: cli, output, completion, completion-values, alias, tui, errcorrect, log,
   progress, stream; config, xdg, sqlstore; serve, mcp, api, rpc, netpolicy, auth; safety, scope,
-  provenance, telemetry, id, upgrade; llm, anthropic, openai, routellm, toolspec, aim, compliance.
+  provenance, telemetry, id, upgrade, time; llm, anthropic, openai, routellm, toolspec, aim, compliance.
 
 ## Gotchas
 
