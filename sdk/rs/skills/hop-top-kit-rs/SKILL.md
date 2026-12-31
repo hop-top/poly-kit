@@ -25,7 +25,7 @@ Tier: experimental.
 - Config, storage and secrets. Lacks: Project registry, Secrets.
 - Serving and transports. Lacks: Service command group, Transport service seam, Served observability, Bridge payloads.
 - Events, jobs and runtime. Lacks: Job queue, Peer mesh.
-- Guardrails and trust. Lacks: Path scope, Operating mode, Provenance, Audit log, Avatars.
+- Guardrails and trust. Lacks: Path scope, Operating mode, Provenance, Audit log, Civil time, Avatars.
 - AI and agents. Lacks: Toolspec, Command reflection, Agent CLI invocation, Extensions.
 - Conformance and integrations. Has only: nothing.
 <!-- skills-sync:end coverage -->

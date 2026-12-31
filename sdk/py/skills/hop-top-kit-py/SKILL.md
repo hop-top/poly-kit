@@ -29,7 +29,7 @@ Tier: supported.
 - Config, storage and secrets. Lacks: Project registry, Blob store, HTTP cache, Secrets.
 - Serving and transports. Has only: Serve lifecycle, Command surface bridge, MCP server, Served middleware.
 - Events, jobs and runtime. Has only: Event bus, Telemetry.
-- Guardrails and trust. Lacks: Breaker, Event policy engine, Operating mode, Audit log, Identity, Utilities, Avatars.
+- Guardrails and trust. Lacks: Breaker, Event policy engine, Operating mode, Audit log, Identity, Civil time, Utilities, Avatars.
 - AI and agents. Lacks: Command reflection, Agent CLI invocation, Extensions.
 - Conformance and integrations. Has only: nothing.
 <!-- skills-sync:end coverage -->

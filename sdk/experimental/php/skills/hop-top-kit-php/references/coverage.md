@@ -33,7 +33,7 @@ A module exists but nothing in the repo pins it to Go; depth not checked.
 - Events, jobs and runtime: Telemetry
 - Guardrails and trust: Network policy
 
-## none (58)
+## none (59)
 
 No module for the capability in the SDK tree.
 
@@ -41,7 +41,7 @@ No module for the capability in the SDK tree.
 - Config, storage and secrets: Layered config, XDG paths, Project registry, Key-value store, Blob store, SQLite connections, SQLite JSON store, HTTP cache, Secrets
 - Serving and transports: Service command group, Transport service seam, ConnectRPC, Unix socket, Served authentication, Served observability, Bridge payloads
 - Events, jobs and runtime: Event bus, Job queue, Notifications, Domain building blocks, Entity sync, Peer mesh
-- Guardrails and trust: Path scope, Breaker, Event policy engine, Operating mode, Provenance, Audit log, Identity, Utilities, Avatars
+- Guardrails and trust: Path scope, Breaker, Event policy engine, Operating mode, Provenance, Audit log, Identity, Civil time, Utilities, Avatars
 - AI and agents: LLM client, LLM providers, LLM routing, Toolspec, Command reflection, Agent CLI invocation, Extensions, 12-factor compliance check
 - Conformance and integrations: Conformance assertions, Conformance harness, Scenario and story DSL, Cassettes and grading client, Repo host drivers
 

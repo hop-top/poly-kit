@@ -48,7 +48,7 @@ A module exists but nothing in the repo pins it to Go; depth not checked.
 - Guardrails and trust: Delegation safety, Event policy engine
 - AI and agents: LLM routing
 
-## none (30)
+## none (31)
 
 No module for the capability in the SDK tree.
 
@@ -56,7 +56,7 @@ No module for the capability in the SDK tree.
 - Config, storage and secrets: Project registry, Secrets
 - Serving and transports: Service command group, Transport service seam, Served observability, Bridge payloads
 - Events, jobs and runtime: Job queue, Peer mesh
-- Guardrails and trust: Path scope, Operating mode, Provenance, Audit log, Avatars
+- Guardrails and trust: Path scope, Operating mode, Provenance, Audit log, Civil time, Avatars
 - AI and agents: Toolspec, Command reflection, Agent CLI invocation, Extensions
 - Conformance and integrations: Conformance assertions, Conformance harness, Scenario and story DSL, Cassettes and grading client, Repo host drivers
 
