@@ -87,6 +87,7 @@ under `incubator/` until promoted.
 
 | Package | Role |
 |---|---|
+| `core/civiltime` | Time zones, local time and UTC, days, periods, schedules, strict parsing; stdlib only |
 | `core/config` | Layered loader: system → user → project → env; Pkl support; SIGHUP/signal-driven hot reload via `Reloadable[T]` + `reload:"true"` partition |
 | `core/consent` | Telemetry consent state machine + persisted decision (`<XDG_CONFIG_HOME>/kit/config.yaml` under `kit.telemetry.consent`; legacy `kit/telemetry.yaml` read as fallback); `DO_NOT_TRACK` / env / flag / prompt precedence |
 | `core/identity` | Local-first Ed25519 identity; JWT; symmetric encryption |
