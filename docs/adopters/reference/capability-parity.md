@@ -29,11 +29,11 @@ view for contributors, with the gap behind each `partial`, is
 
 | SDK | Counts |
 |---|---|
-| Go | 75 done |
-| TypeScript | 37 none, 17 unverified, 11 done, 9 partial, 1 n/a |
-| Python | 37 none, 19 unverified, 9 done, 9 partial, 1 n/a |
-| Rust | 30 none, 19 partial, 13 done, 12 unverified, 1 n/a |
-| PHP | 58 none, 5 unverified, 7 partial, 4 done, 1 n/a |
+| Go | 76 done |
+| TypeScript | 37 none, 17 unverified, 12 done, 9 partial, 1 n/a |
+| Python | 38 none, 19 unverified, 9 done, 9 partial, 1 n/a |
+| Rust | 31 none, 19 partial, 13 done, 12 unverified, 1 n/a |
+| PHP | 59 none, 5 unverified, 7 partial, 4 done, 1 n/a |
 
 Rust and PHP serve lifecycle parity is complete for the 13 behaviors in
 `contracts/parity/serve.json`; the MCP wire is pinned for all four SDKs.
