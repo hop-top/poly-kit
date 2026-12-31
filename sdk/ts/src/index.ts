@@ -43,6 +43,7 @@ export * as scope from './scope.js';
 export * as serve from './serve.js';
 export * as stream from './stream.js';
 export * as telemetry from './telemetry/index.js';
+export * as time from './time/index.js';
 export * as toolspec from './toolspec.js';
 export * as tui from './tui/index.js';
 export * as upgrade from './upgrade/index.js';
